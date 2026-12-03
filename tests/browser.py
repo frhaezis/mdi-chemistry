@@ -190,7 +190,10 @@ OUT.mkdir(exist_ok=True)
 with tempfile.TemporaryDirectory() as scratch:
     TEST_SITE=pathlib.Path(scratch)/'mdi-chemistry'
     shutil.copytree(ROOT/'dist', TEST_SITE)
-    manifest=json.loads((TEST_SITE/'data/homework.json').read_text())
+    coursework=ROOT/'site/data/homework.json'
+    shutil.copyfile(coursework,TEST_SITE/'data/homework.json')
+    (TEST_SITE/'data/service.json').write_text('{"mode":"local"}')
+    manifest=json.loads(coursework.read_text())
     with serve(scratch) as root:
         run(root, manifest)
 print('OK: 118 elements, zoom/search, models and cloud selection, retries and local storage, nine answers, report download, role switching and PIN, archive rollover')
