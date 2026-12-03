@@ -1,4 +1,4 @@
-import {atomFigure,shapes,drawCloud} from './models.js';
+import {atomFigure,nucleusModel,shapes,drawCloud} from './models.js';
 
 const $=(s,root=document)=>root.querySelector(s);
 const el=(tag,cls,content)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(content!==undefined)n.textContent=content;return n};
@@ -10,7 +10,7 @@ const sup='⁰¹²³⁴⁵⁶⁷⁸⁹';
 const config=(str)=>str.replace(/([spdf])(\d+)/g,(_,l,k)=>l+[...k].map(d=>sup[d]).join(''));
 const cats={alkali:'Щелочные металлы',earth:'Щёлочноземельные',transition:'Переходные металлы',post:'Другие металлы',metalloid:'Металлоиды',nonmetal:'Неметаллы',noble:'Благородные газы',lanth:'Лантаноиды',act:'Актиноиды',unknown:'Класс не установлен'};
 const bySymbol=new Map();
-let elements,current,assignments,tableMounted=false;
+let elements,isotopes,current,assignments,tableMounted=false;
 const storageKey='elementarium:homework:v1';
 const teacherKey='elementarium:teacher:v1';
 const studentRouteKey='elementarium:student-route:v1';
@@ -108,11 +108,12 @@ function showElement(e,which='atom',startOrbit){
   const h=el('h2','',e.name);h.id='element-title';
   const descriptor=`Период ${e.period}${e.group?` · Группа ${e.group}`:''} · ${cats[e.cat]}`;
   append(heading,badge,append(el('div'),h,el('p','muted small',descriptor)));
-  const tabs=el('div','dialog-tabs'), modelArea=el('div'), orbArea=el('div');
-  let rendered=false;
+  const tabs=el('div','dialog-tabs'), modelArea=el('div'), orbArea=el('div'), nucleusArea=el('div');
+  let rendered=false, nucleusRendered=false;
   const atomTab=btn('Модель атома',()=>switchTo('atom'));
   const orbitTab=btn('Орбитальная диаграмма',()=>switchTo('orbit'));
-  append(tabs,atomTab,orbitTab);
+  const nucleusTab=btn('Ядро',()=>switchTo('nucleus'));
+  append(tabs,atomTab,orbitTab,nucleusTab);
   const shellMap=new Map();
   for(const [n,,k] of e.orbitals)shellMap.set(n,(shellMap.get(n)||0)+k);
   const shells=[...shellMap.values()];
@@ -127,15 +128,69 @@ function showElement(e,which='atom',startOrbit){
   atomText.append(btn('Открыть полную диаграмму',()=>{switchTo('orbit');orbitTab.focus()},'button primary'));
   const figure=append(el('div','atom-figure'),atomFigure(e.z,shells),el('p','muted small','Уровни энергии, а не траектории.'));
   append(modelArea,append(atomLayout,figure,atomText));
-  append(body,close,heading,tabs,modelArea,orbArea);
+  append(body,close,heading,tabs,modelArea,orbArea,nucleusArea);
   dialog.replaceChildren(body);
   function switchTo(tab){
-    modelArea.hidden=tab!=='atom';orbArea.hidden=tab!=='orbit';
+    modelArea.hidden=tab!=='atom';orbArea.hidden=tab!=='orbit';nucleusArea.hidden=tab!=='nucleus';
     atomTab.setAttribute('aria-pressed',String(tab==='atom'));orbitTab.setAttribute('aria-pressed',String(tab==='orbit'));
+    nucleusTab.setAttribute('aria-pressed',String(tab==='nucleus'));
+    if(tab==='nucleus'&&!nucleusRendered){nucleusRendered=true;showNucleus(nucleusArea,e)}
     if(tab==='orbit'&&!rendered){rendered=true;orbitalPanel(orbArea,e,startOrbit)}
   }
   switchTo(which);
   if(!dialog.open){dialog.showModal();close.focus();dialog.addEventListener('close',()=>{if(opening?.isConnected)opening.focus()},{once:true})}
+}
+const isotopicNumber=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:10,useGrouping:false});
+function showNucleus(parent,e){
+  const all=isotopes[e.z];
+  const natural=all.filter(i=>i[2]!==null);
+  const reference=Number(e.mass.replaceAll(/[^\d,]/g,'').replace(',','.'));
+  const principal=natural.length?natural.reduce((a,b)=>a[2]>=b[2]?a:b):all.reduce((a,b)=>Math.abs(a[0]-reference)<=Math.abs(b[0]-reference)?a:b);
+  const model=el('div','nucleus-card nucleus-model'), details=el('div','nucleus-card nucleus-details');
+  const label=el('label','','Изотоп'), picker=el('select');picker.id='isotope-choice';label.htmlFor=picker.id;
+  const naturalSet=el('optgroup');naturalSet.label='Природная доля указана';
+  const restSet=el('optgroup');restSet.label='Природная доля не указана';
+  for(const [a,,percent] of all){
+    const option=el('option','',`${e.s}-${a}${percent===null?'':` · ${isotopicNumber.format(percent)} %`}`);
+    option.value=a;(percent===null?restSet:naturalSet).append(option);
+  }
+  if(naturalSet.childElementCount)picker.append(naturalSet);
+  if(restSet.childElementCount)picker.append(restSet);
+  picker.value=principal[0];
+  const canvas=el('canvas');canvas.width=400;canvas.height=320;canvas.setAttribute('role','img');
+  const rotation=el('input');rotation.type='range';rotation.min=0;rotation.max=360;rotation.value=20;rotation.id='nucleus-rotation';
+  const rotationLabel=el('label','small muted','Поворот модели');rotationLabel.htmlFor=rotation.id;
+  const legend=append(el('div','nucleus-legend'),el('span','nucleus-proton','Протон'),el('span','nucleus-neutron','Нейтрон'));
+  append(model,canvas,legend,append(el('div','nucleus-rotation'),rotationLabel,rotation),
+    el('p','muted small','Шары показывают состав ядра. Их расположение и размеры условны. Электроны находятся вне ядра.'));
+  const numbers=el('dl','nucleus-stats'), nuclide=el('div','nuclide'), selection=el('div','nucleus-selection');
+  const abundance=el('p','small muted');abundance.setAttribute('role','status');
+  const source=link('Данные об изотопном составе CIAAW','https://ciaaw.org/isotopic-abundances.htm');
+  source.target='_blank';source.rel='noopener';
+  append(details,el('h3','','Состав ядра'),append(selection,label,picker),nuclide,numbers,abundance,
+    el('p','small muted','Доли приблизительны и зависят от образца. Прочерк означает отсутствие справочного значения, а не 0 %.'),
+    el('p','small',undefined));
+  details.lastChild.append(source);
+  let draw;
+  function refresh(){
+    const [a,mass,percent]=all.find(i=>String(i[0])===picker.value);
+    const n=a-e.z;
+    nuclide.replaceChildren(append(el('span','nuclide-numbers'),el('sup','',a),el('sub','',e.z)),el('strong','',e.s));
+    nuclide.setAttribute('aria-label',`${e.name}-${a}`);
+    const rows=[['Протоны Z',e.z],['Нейтроны N',n],['Электроны в нейтральном атоме',e.z],['Массовое число A',a],
+      ['Заряд ядра',`+${e.z}e`],['Масса атома изотопа',`${isotopicNumber.format(mass)} а.е.м.`],
+      ['Природная доля',percent===null?'—':`${isotopicNumber.format(percent)} %`]];
+    if(!e.mass.startsWith('['))rows.push(['Относительная атомная масса элемента',e.mass]);
+    numbers.replaceChildren(...rows.map(([t,v])=>append(el('div'),el('dt','',t),el('dd','',v))));
+    abundance.textContent=natural.length?'У изотопов одного элемента число протонов одинаковое, число нейтронов различается.':'Для этого элемента в справочнике нет стандартных природных долей изотопов.';
+    canvas.setAttribute('aria-label',`Модель ядра ${e.name}-${a}. Протонов: ${e.z}. Нейтронов: ${n}.`);
+    draw=nucleusModel(canvas,e.z,a);
+    draw(Number(rotation.value));
+  }
+  picker.addEventListener('change',refresh);
+  rotation.addEventListener('input',()=>draw(Number(rotation.value)));
+  append(parent,append(el('div','nucleus-layout'),model,details));
+  refresh();
 }
 function orbitalPanel(parent,e,start){
   const pane=el('div','orbit-layout'),diagram=el('div','orbit-card'), cloud=el('div','cloud-panel');
@@ -387,7 +442,8 @@ async function load(path){
   const r=await fetch(path,{cache:'no-cache'});if(!r.ok)throw new Error(`${path}: ${r.status}`);return r.json();
 }
 try{
-  const [records,catalog]=await Promise.all([load('data/elements.json'),load('data/homework.json')]);
+  const [records,catalog,isotopeRecords]=await Promise.all([load('data/elements.json'),load('data/homework.json'),load('data/isotopes.json')]);
+  isotopes=isotopeRecords;
   elements=records;for(const e of elements)bySymbol.set(e.s,e);
   assignments=catalog.assignments;current=assignments.find(a=>a.id===catalog.current);
   if(!current||elements.length!==118)throw new Error('Invalid element or homework catalog');
