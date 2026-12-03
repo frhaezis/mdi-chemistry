@@ -1,0 +1,308 @@
+import {atomFigure,shapes,drawCloud} from './models.js';
+
+const $=(s,root=document)=>root.querySelector(s);
+const el=(tag,cls,content)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(content!==undefined)n.textContent=content;return n};
+const append=(parent,...nodes)=>{parent.append(...nodes);return parent};
+const btn=(text,fn,cls='button')=>{const b=el('button',cls,text);b.type='button';b.addEventListener('click',fn);return b};
+const link=(text,href,cls)=>{const a=el('a',cls,text);a.href=href;return a};
+const list=(items)=>append(el('ul'),...items.map(t=>el('li','',t)));
+const sup='⁰¹²³⁴⁵⁶⁷⁸⁹';
+const config=(str)=>str.replace(/([spdf])(\d+)/g,(_,l,k)=>l+[...k].map(d=>sup[d]).join(''));
+const cats={alkali:'Щелочные металлы',earth:'Щёлочноземельные',transition:'Переходные металлы',post:'Другие металлы',metalloid:'Металлоиды',nonmetal:'Неметаллы',noble:'Благородные газы',lanth:'Лантаноиды',act:'Актиноиды',unknown:'Класс не установлен'};
+const bySymbol=new Map();
+let elements,current,assignments,tableMounted=false;
+const storageKey='elementarium:homework:v1';
+let progress={},storageWorks=true;
+try { progress=JSON.parse(localStorage.getItem(storageKey)||'{}')||{}; } catch { storageWorks=false; }
+function save(){try{localStorage.setItem(storageKey,JSON.stringify(progress))}catch{storageWorks=false}}
+function work(a){return progress[a.id]??={answers:{}}}
+const questionsOf=a=>a.parts.flatMap(p=>p.questions);
+const solved=(a,p=questionsOf(a))=>p.filter(q=>work(a).answers[q.id]?.correct).length;
+const dialog=$('#element-dialog');
+function dialogHeading(d){$('.close',d)?.addEventListener('click',()=>d.close());d.addEventListener('click',e=>{if(e.target===d)d.close()})}
+dialogHeading($('#sources-dialog'));
+$('#sources-open').addEventListener('click',()=>$('#sources-dialog').showModal());
+dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.close()});
+
+function makeTable(task=false,picks=[]){
+  const outer=el('div','table-panel'+(task?' task-table':''));
+  const bar=el('div','table-tools'), group=el('div','tool-group'),scroll=el('div','table-scroll'), grid=el('div','periodic');
+  scroll.setAttribute('aria-label','Периодическая таблица элементов');scroll.tabIndex=0;
+  let ratio=1, tiles=[], userSearch=false;
+  const fit=()=>Math.min(1,Math.max(.69,(scroll.clientWidth-24-88)/(18*68)));
+  const update=()=>{
+    const s=fit()*ratio, width=Math.round(18*68*s+88);
+    grid.style.setProperty('--grid-width',width+'px');
+    grid.style.setProperty('--grid-font',Math.max(9,12.3*s)+'px');
+    label.textContent=Math.round(ratio*100)+'%';
+    minus.disabled=ratio<=.86;plus.disabled=ratio>=2.19;
+  };
+  const change=(x)=>{const old=grid.offsetWidth, anchor=(scroll.scrollLeft+scroll.clientWidth/2)/old;ratio=Math.max(.85,Math.min(2.2,x));update();scroll.scrollLeft=Math.max(0,anchor*grid.offsetWidth-scroll.clientWidth/2)};
+  const minus=btn('−',()=>change(ratio-.15),'icon');
+  const plus=btn('+',()=>change(ratio+.15),'icon');
+  minus.setAttribute('aria-label','Уменьшить таблицу');plus.setAttribute('aria-label','Увеличить таблицу');
+  const label=el('output','zoom-label','100%');label.setAttribute('aria-label','Масштаб от подгонки по ширине');
+  append(group,minus,label,plus,btn('По ширине',()=>{ratio=1;update();scroll.scrollLeft=0},'tool-btn'));
+  const name=el('label','search','Найти элемент');const input=el('input');input.type='search';input.placeholder='Например, Cl или хлор';append(name,input);
+  append(bar,name,group);
+  const position=(node,col,row)=>{node.style.gridColumn=col;node.style.gridRow=row;return node};
+  for(let n=1;n<=18;n++)grid.append(position(el('div','axis',n),n+1,1));
+  for(let n=1;n<=7;n++)grid.append(position(el('div','axis period-label',n),1,n+1));
+  for(const [str,y,cat] of [['57–71',6,'lanth'],['89–103',7,'act']]){const n=el('div','placeholder',str);n.dataset.cat=cat;grid.append(position(n,4,y+1))}
+  for(const e of elements){
+    const tile=btn('',()=>showElement(e),'element');
+    tile.dataset.cat=e.cat;tile.dataset.symbol=e.s;
+    tile.setAttribute('aria-label',`${e.name}, ${e.s}, Z ${e.z}, заряд ядра +${e.z}e, масса ${e.mass}`);
+    const top=append(el('span','element-top'),el('span','',e.z),el('span','',`+${e.z}`));
+    append(tile,top,el('strong','',e.s),el('span','el-name',e.name),el('span','el-mass',e.mass));
+    tile.title=`${e.name} · Z=${e.z} · заряд ядра +${e.z}e · Aᵣ ${e.mass}`;
+    grid.append(position(tile,e.x+1,e.y+1));tiles.push([tile,e]);
+  }
+  const legend=el('div','legend');
+  for(const [key,value] of Object.entries(cats)){const item=append(el('span'),el('i','swatch'),document.createTextNode(value));item.dataset.cat=key;legend.append(item)}
+  legend.append(el('span','mass-note','В ячейке: Z, заряд ядра в e, символ, название и масса. [A] — изотоп.'));
+  const status=el('p','table-status empty-status');status.setAttribute('role','status');
+  function filter(){
+    const q=input.value.trim().toLowerCase().replaceAll('ё','е');
+    const hits=tiles.filter(([,a])=>q&&(a.name.toLowerCase().replaceAll('ё','е').includes(q)||a.s.toLowerCase().includes(q)||String(a.z)===q||(a.s==='I'&&q==='йод')));
+    const matched=new Set(hits.map(([,a])=>a.s));
+    tiles.forEach(([node,a])=>{node.classList.toggle('dim',Boolean(q)&&!matched.has(a.s));node.classList.toggle('hit',q?matched.has(a.s):!userSearch&&picks.includes(a.s))});
+    status.classList.toggle('empty-status',!q);
+    status.textContent=q?(hits.length?`Найдено: ${hits.length}. Enter открывает первый результат.`:'Совпадений нет. Попробуйте символ, название или порядковый номер.'):'';
+    return hits;
+  }
+  input.addEventListener('input',()=>{userSearch=true;filter()});
+  input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();filter()[0]?.[0].click()}});
+  append(scroll,grid);append(outer,bar,scroll,legend,status);
+  new ResizeObserver(()=>{if(scroll.clientWidth)update()}).observe(scroll);
+  filter();update();return outer;
+}
+
+function showElement(e,which='atom',startOrbit){
+  const opening=document.activeElement;
+  const body=el('div','dialog-body');
+  const close=btn('×',()=>dialog.close(),'icon close');close.setAttribute('aria-label','Закрыть');
+  const heading=el('div','element-heading'),badge=el('span','badge',e.s);badge.dataset.cat=e.cat;
+  const h=el('h2','',e.name);h.id='element-title';
+  const descriptor=`Период ${e.period}${e.group?` · Группа ${e.group}`:''} · ${cats[e.cat]}`;
+  append(heading,badge,append(el('div'),h,el('p','muted small',descriptor)));
+  const tabs=el('div','dialog-tabs'), modelArea=el('div'), orbArea=el('div');
+  let rendered=false;
+  const atomTab=btn('Модель атома',()=>switchTo('atom'));
+  const orbitTab=btn('Орбитальная диаграмма',()=>switchTo('orbit'));
+  append(tabs,atomTab,orbitTab);
+  const shellMap=new Map();
+  for(const [n,,k] of e.orbitals)shellMap.set(n,(shellMap.get(n)||0)+k);
+  const shells=[...shellMap.values()];
+  const atomLayout=el('div','atom-layout');
+  const atomText=el('div','info-card');
+  append(atomText,el('h3','','Нейтральный атом'),
+    el('p','',`Заряд ядра +${e.z}e · ${e.z} протонов · ${e.z} электронов`),
+    el('p','muted small',e.mass.startsWith('[')?`${e.mass} — массовое число одного из изотопов`:`Относительная атомная масса ${e.mass}`),
+    el('h3','','Сокращённая конфигурация'),el('p','config',config(e.short)),
+    el('p','muted small',`Электронов по уровням от ядра наружу: ${shells.join(' · ')}.`));
+  if(e.z>=104)atomText.append(el('p','muted small','Для сверхтяжёлого элемента конфигурация может быть расчётной.'));
+  atomText.append(btn('Открыть полную диаграмму',()=>{switchTo('orbit');orbitTab.focus()},'button primary'));
+  const figure=append(el('div','atom-figure'),atomFigure(e.z,shells),el('p','muted small','Уровни энергии, а не траектории.'));
+  append(modelArea,append(atomLayout,figure,atomText));
+  append(body,close,heading,tabs,modelArea,orbArea);
+  dialog.replaceChildren(body);
+  function switchTo(tab){
+    modelArea.hidden=tab!=='atom';orbArea.hidden=tab!=='orbit';
+    atomTab.setAttribute('aria-pressed',String(tab==='atom'));orbitTab.setAttribute('aria-pressed',String(tab==='orbit'));
+    if(tab==='orbit'&&!rendered){rendered=true;orbitalPanel(orbArea,e,startOrbit)}
+  }
+  switchTo(which);
+  if(!dialog.open){dialog.showModal();close.focus();dialog.addEventListener('close',()=>{if(opening?.isConnected)opening.focus()},{once:true})}
+}
+function orbitalPanel(parent,e,start){
+  const pane=el('div','orbit-layout'),diagram=el('div','orbit-card'), cloud=el('div','cloud-panel');
+  const title=el('h3'), orbitalChoices=el('div','chips'), rows=new Map();
+  const canvas=el('canvas');canvas.width=360;canvas.height=290;
+  canvas.setAttribute('role','img');
+  const hint=el('p','muted small','Больше точек — выше относительная плотность. Цвета обозначают разные фазы, не заряды. Радиальное распределение условное.');
+  diagram.append(el('p','muted small','Ячейка — орбиталь, стрелка — электрон. Показаны все заполненные подуровни и свободные ячейки внутри них.'));
+  for(const [n,l,k] of e.orbitals){
+    const row=el('div','orbital-row'), id=n+l;
+    const selector=btn(id,()=>select(id),'tool-btn sub-btn');
+    selector.setAttribute('aria-label',`Облака подуровня ${id}`);
+    row.append(selector);rows.set(id,selector);
+    for(let i=0;i<shapes[l].length;i++){
+      const s=(i<k?'↑':'')+(i+shapes[l].length<k?'↓':'');
+      const box=el('span','orbital-box',s);box.setAttribute('role','img');box.setAttribute('aria-label',s?`Электронов: ${s.length}`:'Пустая орбиталь');row.append(box);
+    }
+    diagram.append(row);
+  }
+  append(cloud,title,el('p','muted small','Учебная модель угловой формы орбиталей'),canvas,hint,orbitalChoices);
+  append(parent,append(pane,diagram,cloud));
+  function select(id){
+    const l=id.at(-1), controls=shapes[l].map((name,i)=>btn(name,()=>paint(i),'tool-btn'));
+    const paint=i=>{
+      controls.forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));
+      canvas.setAttribute('aria-label',`Точечная схема орбитали ${shapes[l][i]} подуровня ${id}`);
+      drawCloud(canvas,l,i);
+    };
+    rows.forEach((b,key)=>b.setAttribute('aria-pressed',String(id===key)));
+    title.textContent=`Облака подуровня ${id}`;
+    orbitalChoices.replaceChildren(...controls);
+    paint(0);
+  }
+  select(rows.has(start)?start:[...rows.keys()].at(-1));
+}
+
+function makeQuestion(a,q,i,sideUpdate){
+  const card=el('article','question');card.dataset.question=q.id;
+  const title=el('h3','',`${i+1}. ${q.title}`);
+  const para=el('p','',q.prompt);
+  append(card,title,para);
+  const resources=el('div','resources');
+  for(const s of q.elements??[]){
+    const data=bySymbol.get(s);
+    resources.append(btn(q.orbit?`${s} · ${q.orbit}`:`Модель ${s}`,()=>showElement(data,q.orbit?'orbit':'atom',q.orbit),'button'));
+  }
+  if(q.figure){
+    const block=append(el('div','task-diagram'),el('h4','',q.figure.title),el('p','molecule',q.figure.formula),el('p','small muted',q.figure.note));
+    block.hidden=true;
+    const toggle=btn('Открыть схему',()=>{block.hidden=!block.hidden;toggle.setAttribute('aria-expanded',String(!block.hidden));toggle.textContent=block.hidden?'Открыть схему':'Скрыть схему'},'button figure-btn');
+    block.id=`figure-${q.id}`;toggle.setAttribute('aria-controls',block.id);toggle.setAttribute('aria-expanded','false');
+    append(resources,toggle);append(card,resources,block);
+  } else if(resources.childElementCount)card.append(resources);
+  const form=el('form'), field=el('fieldset'), msg=el('p','feedback');
+  title.id=`question-${q.id}`;field.setAttribute('aria-labelledby',title.id);
+  msg.id=`feedback-${q.id}`;msg.setAttribute('role','status');
+  const submit=el('button','button primary','Проверить ответ');
+  submit.type='submit';submit.setAttribute('aria-describedby',msg.id);
+  const inputs=q.options.map((o,j)=>{
+    const radio=el('input');radio.type='radio';radio.name=q.id;radio.value=j;
+    field.append(append(el('label','option'),radio,el('span','',o)));return radio;
+  });
+  const restore=()=>{
+    const r=work(a).answers[q.id];
+    if(!r)return;
+    inputs[r.choice].checked=true;
+    msg.textContent=r.correct?`Верно. ${q.explain}`:`Проверь ещё раз. ${q.hint}`;
+    msg.classList.toggle('ok',r.correct);
+    submit.textContent=r.correct?'Ответ принят':'Проверить ещё раз';
+    submit.disabled=r.correct;field.disabled=r.correct;
+  };
+  restore();
+  form.addEventListener('submit',ev=>{
+    ev.preventDefault();
+    const j=inputs.findIndex(r=>r.checked);
+    if(j<0){msg.textContent='Выбери один вариант и нажми «Проверить ответ».';return}
+    const answers=work(a).answers, prev=answers[q.id];
+    if(prev?.correct)return;
+    answers[q.id]={choice:j,correct:j===q.answer,attempts:(prev?.attempts??0)+1};
+    save();restore();sideUpdate();
+  });
+  return append(card,append(form,field,submit,msg));
+}
+
+function exportReport(a){
+  const all=questionsOf(a), answers=work(a).answers;
+  const lines=[
+    'Элементариум — отчёт для преподавателя',a.title,
+    `Зачтено заданий: ${solved(a)} из ${all.length}.`,'',
+    'Что подтвердили ответы с выбором вариантов:'
+  ];
+  const passed=all.filter(q=>answers[q.id]?.correct);
+  lines.push(...(passed.length?passed.map(q=>`• ${q.evidence} (${answers[q.id].attempts===1?'верно с первой попытки':'верно после подсказки'}, попыток: ${answers[q.id].attempts})`):['• Пока нет зачтённых ответов.']));
+  const pending=all.filter(q=>!answers[q.id]?.correct);
+  if(pending.length)lines.push('','Что в этой работе пока не подтверждено:',...pending.map(q=>`• ${q.title}`));
+  lines.push('','Что не проверялось:',...a.unchecked.map(t=>`• ${t}`),'','Отчёт не подтверждает самостоятельность выполнения.','');
+  const url=URL.createObjectURL(new Blob(['\uFEFF',lines.join('\n')],{type:'text/plain;charset=utf-8'}));
+  const aTag=link('Скачать',url);aTag.download=`elementarium-${a.id}-report.txt`;
+  document.body.append(aTag);aTag.click();aTag.remove();setTimeout(()=>URL.revokeObjectURL(url),15000);
+}
+
+function showHomework(id,requested){
+  const host=$('#view-homework');
+  const a=assignments.find(x=>x.id===id)||current, base=`#homework/${a.id}/`;
+  const total=questionsOf(a).length;
+  const nextUnfinished=a.parts.findIndex(p=>solved(a,p.questions)!==p.questions.length);
+  const parsed=/^\d+$/.test(requested??'')?Number(requested)-1:-1;
+  const part=requested==='result'?-1:(parsed>=0&&parsed<a.parts.length?parsed:nextUnfinished);
+  const header=append(el('div','route-header'),
+    el('p','eyebrow',`${a===current?'ТЕКУЩАЯ РАБОТА':'АРХИВНАЯ РАБОТА'} / ${a.number} · ${a.duration}`),
+    el('h1','section-title',a.title),el('p','intro',a.description));
+  const side=el('aside','home-side'), status=el('p','muted small'),meter=append(el('div','meter'),el('div'));meter.setAttribute('aria-hidden','true');
+  const storage=el('p','small muted');
+  append(side,el('h2','','Маршрут'),status,meter);
+  const routeLinks=a.parts.map((p,i)=>{
+    const node=link(`${i+1}. ${p.title}`,base+(i+1),'route-link');
+    if(i===part)node.setAttribute('aria-current','step');
+    node.append(el('small'));side.append(node);return node;
+  });
+  const result=link('Памятка и отчёт',base+'result','route-link');if(part===-1)result.setAttribute('aria-current','step');
+  append(side,result,storage);
+  const content=el('section','lesson');
+  let completeLabel;
+  function refresh(){
+    const n=solved(a);
+    status.textContent=`Зачтено: ${n} из ${total}`;meter.firstChild.style.width=`${n/total*100}%`;
+    routeLinks.forEach((v,i)=>{const qs=a.parts[i].questions;v.lastChild.textContent=`${solved(a,qs)} из ${qs.length}`});
+    storage.textContent=storageWorks?'Ответы остаются в этом браузере.':'Хранилище недоступно. Не закрывай вкладку до экспорта.';
+    if(completeLabel)completeLabel.textContent=solved(a,a.parts[part].questions)===a.parts[part].questions.length?'Часть завершена.':'Можно вернуться к любому заданию позже.';
+  }
+  if(part===-1){
+    const n=solved(a);
+    append(content,el('h2','',n===total?'Работа пройдена':'Памятка и отчёт'),
+      el('p','lesson-intro',n===total?`Зачтено ${n} из ${total} заданий. Скачай отчёт и передай его преподавателю.`:`Зачтено ${n} из ${total}. Можно вернуться к оставшимся заданиям или скачать промежуточный отчёт.`),el('h3','','Что стоит запомнить'),list(a.memo),
+      el('h3','','Что не проверялось'),list(a.unchecked),
+      btn('Скачать отчёт (.txt)',()=>exportReport(a),'button primary'),
+      el('p','small muted report-note','Сайт не отправляет отчёт. Файл остаётся на твоём устройстве.'));
+  }else{
+    const p=a.parts[part], qs=el('div','questions');
+    append(content,el('p','eyebrow',`ЧАСТЬ ${part+1} ИЗ ${a.parts.length}`),el('h2','',p.title),el('p','lesson-intro',p.intro));
+    const details=append(el('details','table-details'),el('summary','','Таблица для заданий этой части'));
+    details.addEventListener('toggle',()=>{if(details.open&&details.childElementCount===1)details.append(makeTable(true,[...new Set(p.questions.flatMap(q=>q.elements??[]))]))});
+    content.append(details,qs);
+    for(const [i,q] of p.questions.entries())qs.append(makeQuestion(a,q,i,refresh));
+    const controls=el('div','lesson-bottom');
+    if(part>0) controls.append(link('Предыдущая часть',base+part,'button'));
+    controls.append(part+1<a.parts.length?link('Следующая часть',base+(part+2),'button'):link('Памятка и отчёт',base+'result','button primary'));
+    content.append(controls);completeLabel=el('p','muted small');content.append(completeLabel);
+  }
+  refresh();
+  host.replaceChildren(header,append(el('div','home-layout'),side,content));
+}
+
+function showArchive(){
+  const target=$('#view-archive'), archive=assignments.filter(a=>a!==current);
+  const item=a=>append(el('article','archive-item'),el('h3','',a.title),
+    el('p','muted small',`${a.duration} · зачтено на этом устройстве ${solved(a)} из ${questionsOf(a).length}`),
+    link('Открыть задания',`#homework/${a.id}`,'button'));
+  const arch=append(el('section','archive-card'),el('h2','','Домашние работы'),
+    el('p','eyebrow','ТЕКУЩАЯ'),item(current),el('p','eyebrow','ПРЕДЫДУЩИЕ'),
+    ...(archive.length?archive.map(item):[el('p','muted','Это первая работа. После смены задания она появится здесь.')]));
+  const topics=append(el('section','archive-card'),el('h2','','Сводка для подготовки ДЗ'),
+    el('p','muted','Темы, которые проверяют опубликованные задания. Это не сведения об успеваемости ученика.'));
+  for(const a of assignments)topics.append(append(el('article','archive-item'),el('h3','',`ДЗ ${a.number} · ${a.title}`),list(a.coverage)));
+  target.replaceChildren(append(el('div','route-header'),el('p','eyebrow','ПРАКТИКУМ'),el('h1','section-title','Архив и темы')),
+    append(el('div','archive-grid'),arch,topics));
+}
+function route(){
+  const [raw,id,part]=location.hash.slice(1).split('/');
+  const active=['archive','homework'].includes(raw)?raw:'table';
+  for(const name of ['table','homework','archive'])$('#view-'+name).hidden=name!==active;
+  document.querySelectorAll('[data-nav]').forEach(n=>{if(n.dataset.nav===active)n.setAttribute('aria-current','page');else n.removeAttribute('aria-current')});
+  if(active==='table'){
+    if(!tableMounted){$('#table-target').append(makeTable());tableMounted=true}
+  }else if(active==='homework')showHomework(id,part);
+  else showArchive();
+}
+async function load(path){
+  const r=await fetch(path,{cache:'no-cache'});if(!r.ok)throw new Error(`${path}: ${r.status}`);return r.json();
+}
+try{
+  const [records,catalog]=await Promise.all([load('data/elements.json'),load('data/homework.json')]);
+  elements=records;for(const e of elements)bySymbol.set(e.s,e);
+  assignments=catalog.assignments;current=assignments.find(a=>a.id===catalog.current);
+  if(!current||elements.length!==118)throw new Error('Invalid element or homework catalog');
+  $('.hero-index span').textContent=current.number;
+  $('.hero-card h2').textContent=current.shortTitle??current.title;
+  window.addEventListener('hashchange',()=>{route();window.scrollTo(0,0)});
+  route();
+}catch(e){
+  console.error(e);const error=$('#app-error');error.textContent='Не удалось загрузить данные. Обновите страницу. При локальном запуске откройте сайт через HTTP-сервер.';error.hidden=false;
+}
