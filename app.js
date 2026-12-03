@@ -12,6 +12,28 @@ const cats={alkali:'Щелочные металлы',earth:'Щёлочнозем
 const bySymbol=new Map();
 let elements,current,assignments,tableMounted=false;
 const storageKey='elementarium:homework:v1';
+const teacherKey='elementarium:teacher:v1';
+const studentRouteKey='elementarium:student-route:v1';
+const teacherPinDigest='e7042ac7d09c7bc41c8cfa5749e41858f6980643bc0db1a83cc793d3e24d3f77';
+let teacherUnlocked=false, studentRoute='#table';
+try {
+  teacherUnlocked=sessionStorage.getItem(teacherKey)==='unlocked';
+  const storedRoute=sessionStorage.getItem(studentRouteKey);
+  if(/^#(?:table|archive|homework(?:\/[^#]*)?)$/.test(storedRoute??''))studentRoute=storedRoute;
+}catch{}
+function setTeacherAccess(value){
+  teacherUnlocked=value;
+  try { if(value) sessionStorage.setItem(teacherKey,'unlocked'); else sessionStorage.removeItem(teacherKey); }catch{}
+}
+function chooseRole(teacher){
+  if(!assignments)return;
+  if(!teacher)setTeacherAccess(false);
+  const target=teacher?'#teacher':studentRoute;
+  if(location.hash!==target)location.hash=target;else route();
+}
+$('#mode-student').addEventListener('click',()=>chooseRole(false));
+$('#mode-teacher').addEventListener('click',()=>chooseRole(true));
+
 let progress={},storageWorks=true;
 try { progress=JSON.parse(localStorage.getItem(storageKey)||'{}')||{}; } catch { storageWorks=false; }
 function save(){try{localStorage.setItem(storageKey,JSON.stringify(progress))}catch{storageWorks=false}}
@@ -275,20 +297,79 @@ function showArchive(){
   const arch=append(el('section','archive-card'),el('h2','','Домашние работы'),
     el('p','eyebrow','ТЕКУЩАЯ'),item(current),el('p','eyebrow','ПРЕДЫДУЩИЕ'),
     ...(archive.length?archive.map(item):[el('p','muted','Это первая работа. После смены задания она появится здесь.')]));
+  target.replaceChildren(append(el('div','route-header'),el('p','eyebrow','ПРАКТИКУМ'),el('h1','section-title','Архив домашних работ')),arch);
+}
+function showTeacher(){
+  const target=$('#view-teacher');
+  if(!teacherUnlocked){
+    const header=append(el('div','route-header'),el('p','eyebrow','РЕЖИМ УЧИТЕЛЯ'),el('h1','section-title','Вход для учителя'));
+    const form=el('form','archive-card teacher-form'),label=el('label','','ПИН-код учителя'), input=el('input');
+    const feedback=el('p','feedback');
+    input.type='password';input.id='teacher-pin';input.inputMode='numeric';input.autocomplete='off';input.maxLength=5;input.required=true;
+    label.htmlFor=input.id;feedback.id='teacher-feedback';feedback.setAttribute('role','status');
+    input.setAttribute('aria-describedby',feedback.id);
+    const submit=el('button','button primary','Войти');
+    append(form,el('p','muted','Введите пятизначный ПИН-код, чтобы открыть сводку по заданиям.'),label,input,submit,feedback);
+    form.addEventListener('submit',async e=>{
+      e.preventDefault();
+      if(!/^[0-9]{5}$/.test(input.value)){
+        feedback.textContent='Введите ровно пять цифр.';input.focus();return;
+      }
+      submit.disabled=true;
+      try{
+        const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(input.value));
+        if(!form.isConnected||location.hash!=='#teacher')return;
+        const hex=Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('');
+        if(hex!==teacherPinDigest){
+          feedback.textContent='Неверный ПИН-код. Попробуйте ещё раз.';
+          input.select();input.focus();return;
+        }
+        setTeacherAccess(true);showTeacher();$('#teacher-title').focus();
+      }catch{
+        feedback.textContent='Не удалось проверить ПИН-код. Откройте сайт по HTTPS.';
+      }finally{submit.disabled=false}
+    });
+    target.replaceChildren(header,form);
+    return;
+  }
+  const title=el('h1','section-title','Кабинет учителя');
+  title.id='teacher-title';title.tabIndex=-1;
+  const header=append(el('div','route-header'),el('p','eyebrow','РЕЖИМ УЧИТЕЛЯ'),title,
+    el('p','intro','Текущее задание и сводка для подготовки следующей работы. Ответы учеников сюда не передаются.'));
+  const currentCard=append(el('section','archive-card teacher-current'),el('h2','','Текущая домашняя работа'),
+    el('h3','',current.title),el('p','muted',current.description),
+    el('p','muted small',`Частей: ${current.parts.length} · заданий: ${questionsOf(current).length} · ${current.duration}`),
+    link('Открыть в режиме ученика',`#homework/${current.id}`,'button'));
   const topics=append(el('section','archive-card'),el('h2','','Сводка для подготовки ДЗ'),
-    el('p','muted','Темы, которые проверяют опубликованные задания. Это не сведения об успеваемости ученика.'));
-  for(const a of assignments)topics.append(append(el('article','archive-item'),el('h3','',`ДЗ ${a.number} · ${a.title}`),list(a.coverage)));
-  target.replaceChildren(append(el('div','route-header'),el('p','eyebrow','ПРАКТИКУМ'),el('h1','section-title','Архив и темы')),
-    append(el('div','archive-grid'),arch,topics));
+    el('p','muted','Что проверялось в опубликованных работах и какие темы остались за рамками.'));
+  for(const a of [current,...assignments.filter(x=>x!==current)]){
+    const details=el('details','archive-item teacher-topics');details.open=a===current;
+    append(details,el('summary','',`ДЗ ${a.number} · ${a.title}`),el('h3','','Что проверяется'),list(a.coverage),
+      el('h3','','Что не проверялось'),list(a.unchecked));
+    topics.append(details);
+  }
+  const exit=btn('Выйти из кабинета',()=>chooseRole(false));
+  target.replaceChildren(header,append(el('div','archive-grid'),currentCard,topics),append(el('div','teacher-actions'),exit));
 }
 function route(){
   const [raw,id,part]=location.hash.slice(1).split('/');
-  const active=['archive','homework'].includes(raw)?raw:'table';
-  for(const name of ['table','homework','archive'])$('#view-'+name).hidden=name!==active;
+  const active=['archive','homework','teacher'].includes(raw)?raw:'table';
+  const teacher=active==='teacher';
+  if(!teacher){
+    studentRoute=raw==='main'?studentRoute:(location.hash||'#table');
+    try { sessionStorage.setItem(studentRouteKey,studentRoute); }catch{}
+    if(teacherUnlocked)setTeacherAccess(false);
+    $('#view-teacher').replaceChildren();
+  }
+  $('#student-nav').hidden=teacher;
+  $('#mode-student').setAttribute('aria-pressed',String(!teacher));
+  $('#mode-teacher').setAttribute('aria-pressed',String(teacher));
+  for(const name of ['table','homework','archive','teacher'])$('#view-'+name).hidden=name!==active;
   document.querySelectorAll('[data-nav]').forEach(n=>{if(n.dataset.nav===active)n.setAttribute('aria-current','page');else n.removeAttribute('aria-current')});
   if(active==='table'){
     if(!tableMounted){$('#table-target').append(makeTable());tableMounted=true}
   }else if(active==='homework')showHomework(id,part);
+  else if(active==='teacher')showTeacher();
   else showArchive();
 }
 async function load(path){

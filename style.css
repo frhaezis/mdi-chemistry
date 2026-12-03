@@ -10,3 +10,17 @@ dialog{color:var(--text);background:var(--panel);border:1px solid #466185;border
 @media(max-width:690px){.top-inner{gap:7px;flex-wrap:wrap;padding:9px 0}.top-inner nav{gap:0;flex-wrap:wrap}.top-inner nav a{padding:5px 8px}.page{padding-top:23px}.hero,.home-layout,.atom-layout,.orbit-layout,.archive-grid{grid-template-columns:1fr}.hero{gap:14px}.hero-card{max-width:390px}.footer{align-items:flex-start}.footer-brand{display:block}.lesson,.home-side,.dialog-body{padding:13px}.orbit-card{max-height:275px}.table-tools{padding-inline:10px}}
 
 .period-label{color:#8fadd4}.task-diagram h4{margin:0 0 .4rem}.archive-item + .eyebrow{margin-top:20px}
+
+.top-inner{gap:clamp(12px,2.4vw,36px);flex-wrap:wrap}
+.role-switch{display:flex;align-items:center;gap:3px;margin-left:auto;padding:3px;border:1px solid var(--line);border-radius:9px;background:#0d1626;white-space:nowrap}
+.role-switch button{min-height:34px;padding:4px 10px;border:1px solid transparent;border-radius:6px;color:var(--muted);background:none;font-size:.88rem;font-weight:650}
+.role-switch button:hover{color:var(--text);background:#25364f}
+.role-switch button[aria-pressed=true]{color:var(--text);background:#263955;border-color:#446082}
+.teacher-form{display:grid;justify-items:start;gap:10px;max-width:460px}
+.teacher-form input{width:min(100%,14rem);color:var(--text);background:#0d1626;border:1px solid #536a8a;border-radius:7px;padding:8px 11px}
+.teacher-form label{font-weight:650}
+.teacher-form .feedback{margin-top:0}
+.teacher-current h3{margin:14px 0 7px}.teacher-current .button{margin-top:14px}
+.teacher-topics summary{cursor:pointer;color:var(--accent);font-weight:650;margin-bottom:12px}
+.teacher-topics h3{font-size:1rem}.teacher-actions{margin-top:16px}
+@media(max-width:690px){.top-inner nav{order:2;width:100%}.role-switch{margin-left:0}}

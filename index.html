@@ -14,10 +14,13 @@
   <header class="top">
     <div class="top-inner">
       <a class="brand" href="#table"><img src="icon.svg" alt="" width="34" height="34"><span>Элементариум</span></a>
-      <nav aria-label="Разделы">
+      <nav id="student-nav" aria-label="Разделы ученика">
         <a href="#table" data-nav="table">Таблица</a><a href="#homework" data-nav="homework">Домашняя работа</a><a href="#archive" data-nav="archive">Архив</a>
       </nav>
-      <span class="top-label">ПРАКТИКУМ ПО ХИМИИ</span>
+      <div class="role-switch" role="group" aria-label="Режим работы">
+        <button id="mode-student" type="button" aria-pressed="true">Я ученик</button>
+        <button id="mode-teacher" type="button" aria-pressed="false">Я учитель</button>
+      </div>
     </div>
   </header>
   <main id="main" class="page" tabindex="-1">
@@ -30,6 +33,7 @@
     </section>
     <section id="view-homework" hidden></section>
     <section id="view-archive" hidden></section>
+    <section id="view-teacher" hidden></section>
     <p id="app-error" role="alert" hidden></p>
   </main>
   <footer class="footer">
