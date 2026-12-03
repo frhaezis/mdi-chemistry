@@ -1,4 +1,5 @@
 import {atomFigure,nucleusModel,shapes,drawCloud} from './models.js';
+import {api,loginCard,teacherReports,studentAccounts,submissionCard,accountActions} from './reports-ui.js';
 
 const $=(s,root=document)=>root.querySelector(s);
 const el=(tag,cls,content)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(content!==undefined)n.textContent=content;return n};
@@ -11,6 +12,10 @@ const config=(str)=>str.replace(/([spdf])(\d+)/g,(_,l,k)=>l+[...k].map(d=>sup[d]
 const cats={alkali:'Щелочные металлы',earth:'Щёлочноземельные',transition:'Переходные металлы',post:'Другие металлы',metalloid:'Металлоиды',nonmetal:'Неметаллы',noble:'Благородные газы',lanth:'Лантаноиды',act:'Актиноиды',unknown:'Класс не установлен'};
 const bySymbol=new Map();
 let elements,isotopes,current,assignments,tableMounted=false;
+let service={mode:'local'},session={signedIn:false,teacher:false},routing=0;
+const hosted=()=>service.mode==='hosted';
+const integrated=()=>service.mode!=='local';
+const navigate=hash=>{if(location.hash!==hash)location.hash=hash;else route()};
 const storageKey='elementarium:homework:v1';
 const teacherKey='elementarium:teacher:v1';
 const studentRouteKey='elementarium:student-route:v1';
@@ -36,7 +41,7 @@ $('#mode-teacher').addEventListener('click',()=>chooseRole(true));
 
 let progress={},storageWorks=true;
 try { progress=JSON.parse(localStorage.getItem(storageKey)||'{}')||{}; } catch { storageWorks=false; }
-function save(){try{localStorage.setItem(storageKey,JSON.stringify(progress))}catch{storageWorks=false}}
+function save(){if(!hosted())try{localStorage.setItem(storageKey,JSON.stringify(progress))}catch{storageWorks=false}}
 function work(a){return progress[a.id]??={answers:{}}}
 const questionsOf=a=>a.parts.flatMap(p=>p.questions);
 const solved=(a,p=questionsOf(a))=>p.filter(q=>work(a).answers[q.id]?.correct).length;
@@ -274,14 +279,22 @@ function makeQuestion(a,q,i,sideUpdate){
     submit.disabled=r.correct;field.disabled=r.correct;
   };
   restore();
-  form.addEventListener('submit',ev=>{
+  form.addEventListener('submit',async ev=>{
     ev.preventDefault();
     const j=inputs.findIndex(r=>r.checked);
     if(j<0){msg.textContent='Выбери один вариант и нажми «Проверить ответ».';return}
     const answers=work(a).answers, prev=answers[q.id];
     if(prev?.correct)return;
-    answers[q.id]={choice:j,correct:j===q.answer,attempts:(prev?.attempts??0)+1};
-    save();restore();sideUpdate();
+    const answer={choice:j,correct:j===q.answer,attempts:(prev?.attempts??0)+1,firstChoice:prev?.firstChoice??j};
+    if(hosted()){
+      submit.disabled=true;field.disabled=true;
+      try{
+        const result=await api('student/draft',{assignment:a.id,question:q.id,answer});
+        answers[q.id]=result.answer;
+      }catch(error){msg.textContent=error.message;msg.classList.remove('ok');return}
+      finally{submit.disabled=false;field.disabled=false}
+    }else{answers[q.id]=answer;save()}
+    restore();sideUpdate();
   });
   return append(card,append(form,field,submit,msg));
 }
@@ -329,16 +342,17 @@ function showHomework(id,requested){
     const n=solved(a);
     status.textContent=`Зачтено: ${n} из ${total}`;meter.firstChild.style.width=`${n/total*100}%`;
     routeLinks.forEach((v,i)=>{const qs=a.parts[i].questions;v.lastChild.textContent=`${solved(a,qs)} из ${qs.length}`});
-    storage.textContent=storageWorks?'Ответы остаются в этом браузере.':'Хранилище недоступно. Не закрывай вкладку до экспорта.';
+    storage.textContent=hosted()?'Проверенные ответы сохраняются в аккаунте.':storageWorks?'Ответы остаются в этом браузере.':'Хранилище недоступно. Не закрывай вкладку до экспорта.';
     if(completeLabel)completeLabel.textContent=solved(a,a.parts[part].questions)===a.parts[part].questions.length?'Часть завершена.':'Можно вернуться к любому заданию позже.';
   }
   if(part===-1){
     const n=solved(a);
     append(content,el('h2','',n===total?'Работа пройдена':'Памятка и отчёт'),
-      el('p','lesson-intro',n===total?`Зачтено ${n} из ${total} заданий. Скачай отчёт и передай его преподавателю.`:`Зачтено ${n} из ${total}. Можно вернуться к оставшимся заданиям или скачать промежуточный отчёт.`),el('h3','','Что стоит запомнить'),list(a.memo),
+      el('p','lesson-intro',n===total?`Зачтено ${n} из ${total} заданий. ${hosted()?'Можно отправить работу учителю.':'Скачай отчёт и передай его преподавателю.'}`:`Зачтено ${n} из ${total}. Можно вернуться к оставшимся заданиям или скачать промежуточный отчёт.`),el('h3','','Что стоит запомнить'),list(a.memo),
       el('h3','','Что не проверялось'),list(a.unchecked),
       btn('Скачать отчёт (.txt)',()=>exportReport(a),'button primary'),
-      el('p','small muted report-note','Сайт не отправляет отчёт. Файл остаётся на твоём устройстве.'));
+      el('p','small muted report-note',hosted()?'Можно скачать копию отчёта. Чтобы учитель увидел работу, нажми «Сдать ДЗ».':'Сайт не отправляет отчёт. Файл остаётся на твоём устройстве.'));
+    if(hosted())content.append(submissionCard(a,session,n===total));
   }else{
     const p=a.parts[part], qs=el('div','questions');
     append(content,el('p','eyebrow',`ЧАСТЬ ${part+1} ИЗ ${a.parts.length}`),el('h2','',p.title),el('p','lesson-intro',p.intro));
@@ -358,7 +372,7 @@ function showHomework(id,requested){
 function showArchive(){
   const target=$('#view-archive'), archive=assignments.filter(a=>a!==current);
   const item=a=>append(el('article','archive-item'),el('h3','',a.title),
-    el('p','muted small',`${a.duration} · зачтено на этом устройстве ${solved(a)} из ${questionsOf(a).length}`),
+    el('p','muted small',`${a.duration} · ${hosted()?'':'зачтено на этом устройстве '}${hosted()?questionsOf(a).length+' заданий':solved(a)+' из '+questionsOf(a).length}`),
     link('Открыть задания',`#homework/${a.id}`,'button'));
   const arch=append(el('section','archive-card'),el('h2','','Домашние работы'),
     el('p','eyebrow','ТЕКУЩАЯ'),item(current),el('p','eyebrow','ПРЕДЫДУЩИЕ'),
@@ -367,7 +381,7 @@ function showArchive(){
 }
 function showTeacher(){
   const target=$('#view-teacher');
-  if(!teacherUnlocked){
+  if(!hosted()&&!teacherUnlocked){
     const header=append(el('div','route-header'),el('p','eyebrow','РЕЖИМ УЧИТЕЛЯ'),el('h1','section-title','Вход для учителя'));
     const form=el('form','archive-card teacher-form'),label=el('label','','ПИН-код учителя'), input=el('input');
     const feedback=el('p','feedback');
@@ -401,11 +415,11 @@ function showTeacher(){
   const title=el('h1','section-title','Кабинет учителя');
   title.id='teacher-title';title.tabIndex=-1;
   const header=append(el('div','route-header'),el('p','eyebrow','РЕЖИМ УЧИТЕЛЯ'),title,
-    el('p','intro','Текущее задание и сводка для подготовки следующей работы. Ответы учеников сюда не передаются.'));
+    el('p','intro',hosted()?'Создавайте аккаунты учеников и смотрите отчёты по сданным работам.':'Текущее задание и сводка для подготовки следующей работы. Ответы учеников сюда не передаются.'));
   const currentCard=append(el('section','archive-card teacher-current'),el('h2','','Текущая домашняя работа'),
     el('h3','',current.title),el('p','muted',current.description),
     el('p','muted small',`Частей: ${current.parts.length} · заданий: ${questionsOf(current).length} · ${current.duration}`),
-    link('Открыть в режиме ученика',`#homework/${current.id}`,'button'));
+    ...(hosted()?[]:[link('Открыть в режиме ученика',`#homework/${current.id}`,'button')]));
   const topics=append(el('section','archive-card'),el('h2','','Сводка для подготовки ДЗ'),
     el('p','muted','Что проверялось в опубликованных работах и какие темы остались за рамками.'));
   for(const a of [current,...assignments.filter(x=>x!==current)]){
@@ -415,11 +429,13 @@ function showTeacher(){
     topics.append(details);
   }
   const exit=btn('Выйти из кабинета',()=>chooseRole(false));
-  target.replaceChildren(header,append(el('div','archive-grid'),currentCard,topics),append(el('div','teacher-actions'),exit));
+  if(hosted())target.replaceChildren(header,append(el('div','archive-grid'),studentAccounts(),currentCard),teacherReports(assignments,current),topics,accountActions());
+  else target.replaceChildren(header,append(el('div','archive-grid'),currentCard,topics),append(el('div','teacher-actions'),exit));
 }
-function route(){
-  const [raw,id,part]=location.hash.slice(1).split('/');
-  const active=['archive','homework','teacher'].includes(raw)?raw:'table';
+async function route(){
+  const version=++routing,pieces=location.hash.slice(1).split('/');
+  const [raw,id,part]=pieces;
+  let active=['archive','homework','teacher','login','account'].includes(raw)?raw:'table';
   const teacher=active==='teacher';
   if(!teacher){
     studentRoute=raw==='main'?studentRoute:(location.hash||'#table');
@@ -427,28 +443,72 @@ function route(){
     if(teacherUnlocked)setTeacherAccess(false);
     $('#view-teacher').replaceChildren();
   }
-  $('#student-nav').hidden=teacher;
+  if(service.mode==='external'&&active!=='table'){
+    const dest=new URL(service.origin);
+    dest.hash=active==='teacher'?'#teacher':location.hash;
+    location.assign(dest.href);return;
+  }
+  let wantedRole='student',studentTarget='#homework';
+  if(hosted()){
+    if(teacher&&!session.teacher){active='login';wantedRole='teacher'}
+    else if(['homework','archive','account'].includes(active)&&(!session.signedIn||session.teacher)){
+      if(active==='homework'||active==='archive')studentTarget=location.hash;
+      active='login';
+    }else if(active==='login'&&session.signedIn){
+      navigate(session.teacher?'#teacher':'#account');return;
+    }else if(active==='login'&&id==='teacher')wantedRole='teacher';
+  }
+  $('#student-nav').hidden=active==='teacher';
+  $('.role-switch').hidden=integrated();
+  $('#account-nav').hidden=!integrated();
+  $('#account-nav').href=session.signedIn?(session.teacher?'#teacher':'#account'):'#login';
+  $('#account-nav').textContent=session.signedIn?(session.teacher?'Кабинет учителя':'Мой аккаунт'):'Войти';
   $('#mode-student').setAttribute('aria-pressed',String(!teacher));
   $('#mode-teacher').setAttribute('aria-pressed',String(teacher));
-  for(const name of ['table','homework','archive','teacher'])$('#view-'+name).hidden=name!==active;
+  for(const name of ['table','homework','archive','teacher','login','account'])$('#view-'+name).hidden=name!==active;
   document.querySelectorAll('[data-nav]').forEach(n=>{if(n.dataset.nav===active)n.setAttribute('aria-current','page');else n.removeAttribute('aria-current')});
   if(active==='table'){
     if(!tableMounted){$('#table-target').append(makeTable());tableMounted=true}
-  }else if(active==='homework')showHomework(id,part);
-  else if(active==='teacher')showTeacher();
-  else showArchive();
+  }else if(active==='homework'){
+    if(hosted()){
+      const a=assignments.find(x=>x.id===id)||current,target=$('#view-homework');
+      target.replaceChildren(el('p','muted','Загружаем ответы…'));
+      try{
+        const {answers}=await api('student/draft?assignment='+encodeURIComponent(a.id));
+        if(version!==routing)return;
+        work(a).answers=answers;
+      }catch(e){if(version===routing)target.replaceChildren(el('p','feedback',e.message),btn('Попробовать снова',route));return}
+    }
+    showHomework(id,part);
+  }else if(active==='teacher')showTeacher();
+  else if(active==='login'){
+    $('#view-login').replaceChildren(el('p','eyebrow','ЛИЧНЫЙ ДОСТУП'),el('h1','section-title','Учебный аккаунт'),loginCard(wantedRole,studentTarget));
+  }else if(active==='account'){
+    const {firstName,lastName}=session.profile;
+    $('#view-account').replaceChildren(el('p','eyebrow','РЕЖИМ УЧЕНИКА'),el('h1','section-title','Мой аккаунт'),
+      append(el('section','archive-card account-row'),el('h2','',firstName+' '+lastName),link('Открыть домашнюю работу','#homework','button primary')),
+      accountActions());
+  }else showArchive();
 }
 async function load(path){
   const r=await fetch(path,{cache:'no-cache'});if(!r.ok)throw new Error(`${path}: ${r.status}`);return r.json();
 }
 try{
-  const [records,catalog,isotopeRecords]=await Promise.all([load('data/elements.json'),load('data/homework.json'),load('data/isotopes.json')]);
-  isotopes=isotopeRecords;
+  const [records,isotopeRecords,configuration]=await Promise.all([load('data/elements.json'),load('data/isotopes.json'),load('data/service.json')]);
+  isotopes=isotopeRecords;service=configuration;
   elements=records;for(const e of elements)bySymbol.set(e.s,e);
-  assignments=catalog.assignments;current=assignments.find(a=>a.id===catalog.current);
-  if(!current||elements.length!==118)throw new Error('Invalid element or homework catalog');
-  $('.hero-index span').textContent=current.number;
-  $('.hero-card h2').textContent=current.shortTitle??current.title;
+  if(elements.length!==118)throw new Error('Invalid element catalog');
+  if(hosted()){
+    progress={};
+    try{session=await api('session')}catch{}
+  }
+  if(!integrated()||(hosted()&&session.signedIn)){
+    const catalog=await load('data/homework.json');
+    assignments=catalog.assignments;current=assignments.find(a=>a.id===catalog.current);
+    if(!current)throw new Error('Invalid homework catalog');
+    $('.hero-index span').textContent=current.number;
+    $('.hero-card h2').textContent=current.shortTitle??current.title;
+  }
   window.addEventListener('hashchange',()=>{route();window.scrollTo(0,0)});
   route();
 }catch(e){

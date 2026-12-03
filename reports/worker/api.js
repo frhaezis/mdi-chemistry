@@ -1,0 +1,200 @@
+const json=(value,status=200)=>Response.json(value,{status,headers:{
+  'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Cross-Origin-Resource-Policy':'same-origin'
+}});
+const fail=(error,status)=>json({error},status);
+const hex=bytes=>Array.from(new Uint8Array(bytes),n=>n.toString(16).padStart(2,'0')).join('');
+const keyFor=async id=>hex(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(id)));
+const compact=(s,n)=>typeof s==='string'?s.normalize('NFC').trim().replace(/\s+/gu,' ').slice(0,n+1):'';
+const qs=a=>a.parts.flatMap(p=>p.questions);
+const has=(x,key)=>Object.prototype.hasOwnProperty.call(x,key);
+
+async function tinyJSON(request){
+  if(request.headers.get('content-type')?.split(';')[0]!=='application/json')throw new Error('format');
+  if(Number(request.headers.get('content-length'))>16000)throw new Error('format');
+  const chunks=[];let size=0;
+  if(!request.body)throw new Error('format');
+  const reader=request.body.getReader();
+  try{
+    while(true){
+      const {done,value}=await reader.read();if(done)break;
+      size+=value.byteLength;
+      if(size>16000){await reader.cancel();throw new Error('format')}
+      chunks.push(value);
+    }
+  }finally{reader.releaseLock()}
+  const bytes=new Uint8Array(size);
+  let offset=0;
+  for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.length}
+  const out=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));
+  if(!out||Array.isArray(out)||typeof out!=='object')throw new Error('format');
+  return out;
+}
+async function record(bucket,key){const x=await bucket.get(key);return x?x.json():null}
+function validName(input){
+  const firstName=compact(input.firstName,60),lastName=compact(input.lastName,60);
+  const allow=/^[\p{L}\p{M}][\p{L}\p{M} .’'\-]{0,59}$/u;
+  return allow.test(firstName)&&allow.test(lastName)?{firstName,lastName}:null;
+}
+function resultsFor(assignment,input){
+  const questions=qs(assignment);
+  if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).length!==questions.length)return null;
+  const results=[];
+  for(const q of questions){
+    if(!has(input,q.id))return null;
+    const a=input[q.id];
+    if(!a||Number(a.choice)!==a.choice||a.choice!==q.answer||!Number.isInteger(a.attempts)||a.attempts<1||a.attempts>500)return null;
+    if(a.firstChoice!==undefined&&(!Number.isInteger(a.firstChoice)||a.firstChoice<0||a.firstChoice>=q.options.length||
+      (a.firstChoice===q.answer)!==(a.attempts===1)))return null;
+    results.push({id:q.id,attempts:a.attempts,firstChoice:a.firstChoice??(a.attempts===1?a.choice:null)});
+  }
+  return results;
+}
+function summaryFor(assignment,reports){
+  return qs(assignment).map((q,i)=>{
+    const firstOptions=q.options.map(()=>0);
+    let incorrect=0,afterFeedback=0,unknownFirstChoice=0;
+    for(const r of reports){
+      const a=r.r[i];
+      if(!a)continue;
+      if(a[0]>1){incorrect++;afterFeedback++}
+      if(a[1]===null)unknownFirstChoice++;
+      else if(firstOptions[a[1]]!==undefined)firstOptions[a[1]]++;
+    }
+    return {id:q.id,title:q.title,incorrect,afterFeedback,unknownFirstChoice,firstOptions};
+  }).sort((a,b)=>b.incorrect-a.incorrect);
+}
+async function readReports(bucket,assignment){
+  const reports=[];let cursor;
+  do{
+    const page=await bucket.list({prefix:`submission/v1/${assignment.id}/`,limit:250,cursor,include:['customMetadata']});
+    for(const o of page.objects){
+      const meta=o.customMetadata?.report;
+      if(meta)reports.push(JSON.parse(meta));
+    }
+    cursor=page.truncated?page.cursor:undefined;
+  }while(cursor);
+  const learners=reports.map(({firstName,lastName,submittedAt,receipt,r})=>({
+    firstName,lastName,submittedAt,receipt,retryCount:r.filter(q=>q[0]>1).length,
+    questions:qs(assignment).map((q,i)=>({id:q.id,attempts:r[i][0],firstChoice:r[i][1]}))
+  })).sort((a,b)=>b.submittedAt.localeCompare(a.submittedAt));
+  return {learners,questions:summaryFor(assignment,reports)};
+}
+export function application(assets,catalog){
+  const assignments=new Map(catalog.assignments.map(a=>[a.id,a]));
+  return {async fetch(request,env){
+    const url=new URL(request.url),path=url.pathname,method=request.method;
+    if(!path.startsWith('/api/')){
+      if(method!=='GET'&&method!=='HEAD')return new Response('Method not allowed',{status:405});
+      if(path==='/data/homework.json'&&!(await currentUser(request,env)))return fail('Войдите, чтобы открыть ДЗ.',401);
+      const asset=assets[path==='/'?'/index.html':path];
+      if(!asset)return new Response('Не найдено',{status:404});
+      return new Response(method==='HEAD'?null:asset.body,{headers:{'Content-Type':asset.type,
+        'Cache-Control':path==='/data/homework.json'?'no-store':path==='/'||path.endsWith('.html')?'no-cache':'public, max-age=300',
+        'X-Content-Type-Options':'nosniff','Referrer-Policy':'same-origin'}});
+    }
+    try{
+      if(method==='POST'&&request.headers.get('origin')!==url.origin)return fail('Запрос с другого сайта отклонён.',403);
+      if(method==='POST'&&path.startsWith('/api/auth/')){
+        let input;try{input=await tinyJSON(request)}catch{return fail('Неверные данные.',400)}
+        return await passwordAuth(request,env,path,input,json,fail);
+      }
+      const user=await currentUser(request,env),teacher=user?.teacher??false;
+      if(path==='/api/session'&&method==='GET')return json({signedIn:!!user,teacher,profile:user&&!teacher?{firstName:user.firstName,lastName:user.lastName}:null});
+      if(!user)return fail('Сначала войдите с индивидуальным паролем.',401);
+      if(path.startsWith('/api/teacher/')&&!teacher)return fail('Этот раздел доступен только учителю.',403);
+      const bucket=env.BUCKET;
+      if(!bucket)return fail('Хранилище ещё не подключено.',503);
+      const id=await keyFor(user.id);
+      if(path.startsWith('/api/student/')&&teacher)return fail('Войдите как ученик.',403);
+      if(path==='/api/teacher/students'){
+        if(method==='POST'){
+          let input;try{input=await tinyJSON(request)}catch{return fail('Неверные данные.',400)}
+          const profile=validName(input);
+          if(!profile)return fail('Введите имя и фамилию, до 60 букв в каждом поле.',400);
+          if(!passwordOK(input.password))return fail('Придумайте пароль от 6 до 64 символов без пробелов по краям.',400);
+          if(!env.AUTH_SECRET||!env.TEACHER_PASSWORD)return fail('Вход ещё не настроен.',503);
+          if(equal(input.password,env.TEACHER_PASSWORD))return fail('Задайте ученику другой пароль.',409);
+          const newId=await credentialId(await signer(env),studentRole,input.password);
+          const created=await bucket.put(studentPath(newId),JSON.stringify(profile),{
+            onlyIf:headersFor(null),customMetadata:{profile:JSON.stringify(profile)}
+          });
+          return created?json({profile},201):fail('Этот пароль уже используется. Придумайте другой.',409);
+        }
+        if(method==='GET'){
+          const students=[];let cursor;
+          do{
+            const page=await bucket.list({prefix:'student-account/v1/',limit:250,cursor,include:['customMetadata']});
+            for(const item of page.objects)if(item.customMetadata?.profile)students.push(JSON.parse(item.customMetadata.profile));
+            cursor=page.truncated?page.cursor:undefined;
+          }while(cursor);
+          students.sort((a,b)=>(a.lastName+' '+a.firstName).localeCompare(b.lastName+' '+b.firstName,'ru'));
+          return json({students});
+        }
+      }
+      if(path==='/api/student/draft'){
+        let input=null;
+        if(method==='POST'){
+          try{input=await tinyJSON(request)}catch{return fail('Неверные данные.',400)}
+        }
+        const assignment=assignments.get(input?.assignment??url.searchParams.get('assignment'));
+        if(!assignment)return fail('Работа не найдена.',404);
+        const key=`draft/v1/${assignment.id}/${id}`;
+        if(method==='GET')return json({answers:await record(bucket,key)??{}});
+        if(method==='POST'){
+          const q=qs(assignment).find(q=>q.id===input.question),a=input.answer;
+          if(!q||!a||!Number.isInteger(a.choice)||a.choice<0||a.choice>=q.options.length||
+             !Number.isInteger(a.attempts)||a.attempts<1||a.attempts>500||
+             !Number.isInteger(a.firstChoice)||a.firstChoice<0||a.firstChoice>=q.options.length||
+             ((a.firstChoice===q.answer)!==(a.attempts===1&&a.choice===q.answer))||
+             (a.attempts===1&&a.firstChoice!==a.choice))return fail('Некорректный ответ.',400);
+          const next={choice:a.choice,attempts:a.attempts,firstChoice:a.firstChoice,correct:a.choice===q.answer};
+          for(let retry=0;retry<5;retry++){
+            const prior=await readObject(bucket,key);
+            const answers=prior?.value??{},old=answers[q.id];
+            if(old?.correct||old&&old.attempts>next.attempts)return json({answer:old});
+            answers[q.id]=next;
+            if(await bucket.put(key,JSON.stringify(answers),{onlyIf:headersFor(prior)}))return json({answer:next});
+          }
+          return fail('Не удалось сохранить ответ. Попробуйте ещё раз.',503);
+        }
+      }
+      if(path==='/api/student/submission'){
+        if(method==='GET'){
+          const a=assignments.get(url.searchParams.get('assignment'));
+          if(!a)return fail('Работа не найдена.',404);
+          const saved=await record(bucket,`submission/v1/${a.id}/${id}`);
+          return json({receipt:saved?.receipt??null,submittedAt:saved?.submittedAt??null});
+        }
+        if(method==='POST'){
+          let input;try{input=await tinyJSON(request)}catch{return fail('Неверные данные.',400)}
+          const a=assignments.get(input.assignment);
+          if(!a)return fail('Работа не найдена.',404);
+          const key=`submission/v1/${a.id}/${id}`;
+          const saved=await record(bucket,key);
+          if(saved)return json({receipt:saved.receipt,submittedAt:saved.submittedAt});
+          const profile={firstName:user.firstName,lastName:user.lastName};
+          const answers=await record(bucket,`draft/v1/${a.id}/${id}`);
+          const results=resultsFor(a,answers);
+          if(!results)return fail('Сначала зачтите все задания. Если работа обновилась, откройте её заново.',422);
+          const receipt=crypto.randomUUID(), submittedAt=new Date().toISOString();
+          const submitted={receipt,submittedAt,...profile};
+          const meta=JSON.stringify({...submitted,r:results.map(q=>[q.attempts,q.firstChoice])});
+          const created=await bucket.put(key,JSON.stringify(submitted),{onlyIf:new Headers({'If-None-Match':'*'}),customMetadata:{report:meta}});
+          if(!created){
+            const winner=await record(bucket,key);
+            return winner?json({receipt:winner.receipt,submittedAt:winner.submittedAt}):fail('Не удалось сохранить работу. Попробуйте ещё раз.',503);
+          }
+          return json({receipt,submittedAt},201);
+        }
+      }
+      if(path==='/api/teacher/reports'&&method==='GET'){
+        const a=assignments.get(url.searchParams.get('assignment')||catalog.current);
+        if(!a)return fail('Работа не найдена.',404);
+        return json(await readReports(bucket,a));
+      }
+      return fail('Не найдено.',404);
+    }catch{
+      return fail('Сервис временно недоступен. Попробуйте ещё раз.',503);
+    }
+  }};
+}
