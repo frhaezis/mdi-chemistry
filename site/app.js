@@ -143,19 +143,30 @@ function orbitalPanel(parent,e,start){
   const canvas=el('canvas');canvas.width=360;canvas.height=290;
   canvas.setAttribute('role','img');
   const hint=el('p','muted small','Больше точек — выше относительная плотность. Цвета обозначают разные фазы, не заряды. Радиальное распределение условное.');
-  diagram.append(el('p','muted small','Ячейка — орбиталь, стрелка — электрон. Показаны все заполненные подуровни и свободные ячейки внутри них.'));
-  for(const [n,l,k] of e.orbitals){
-    const row=el('div','orbital-row'), id=n+l;
-    const selector=btn(id,()=>select(id),'tool-btn sub-btn');
-    selector.setAttribute('aria-label',`Облака подуровня ${id}`);
-    row.append(selector);rows.set(id,selector);
+  const strip=el('div','orbit-scroll'), steps=el('div','orbit-steps');
+  strip.tabIndex=0;
+  strip.setAttribute('role','region');
+  strip.setAttribute('aria-label','Орбитальная лесенка. При необходимости прокручивайте вправо.');
+  diagram.append(el('p','muted small','Ячейка — орбиталь, стрелка — электрон. Верхний индекс показывает число электронов на подуровне. Нажмите на ступеньку, чтобы увидеть облака.'));
+  for(const [index,[n,l,k]] of e.orbitals.entries()){
+    const id=n+l;
+    const selector=btn('',()=>select(id),'orbital-row');
+    selector.style.setProperty('--step',index);
+    selector.setAttribute('aria-label',`Облака подуровня ${id} · электронов: ${k}`);
+    const cells=el('span','orbital-cells');
+    cells.setAttribute('aria-hidden','true');
     for(let i=0;i<shapes[l].length;i++){
       const s=(i<k?'↑':'')+(i+shapes[l].length<k?'↓':'');
-      const box=el('span','orbital-box',s);box.setAttribute('role','img');box.setAttribute('aria-label',s?`Электронов: ${s.length}`:'Пустая орбиталь');row.append(box);
+      cells.append(el('span','orbital-box',s));
     }
-    diagram.append(row);
+    const label=el('span','orbital-label',id);
+    label.append(el('sup','',k));
+    append(steps,append(selector,cells,label));
+    rows.set(id,selector);
   }
-  append(cloud,title,el('p','muted small','Учебная модель угловой формы орбиталей'),canvas,hint,orbitalChoices);
+  append(diagram,append(strip,steps));
+  const cloudInfo=append(el('div','cloud-info'),title,el('p','muted small','Учебная модель угловой формы орбиталей'),hint,orbitalChoices);
+  append(cloud,canvas,cloudInfo);
   append(parent,append(pane,diagram,cloud));
   function select(id){
     const l=id.at(-1), controls=shapes[l].map((name,i)=>btn(name,()=>paint(i),'tool-btn'));
