@@ -1,0 +1,150 @@
+const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n};
+const add=(n,...children)=>{n.append(...children);return n};
+const link=(text,href,cls='button')=>{const a=el('a',cls,text);a.href=href;return a};
+const button=(text,fn,cls='button')=>{const b=el('button',cls,text);b.type='button';b.addEventListener('click',fn);return b};
+const notice=(text='')=>{const n=el('p','muted small service-status',text);n.setAttribute('role','status');return n};
+const dateFormat=new Intl.DateTimeFormat('ru-RU',{dateStyle:'medium',timeStyle:'short'});
+
+export async function api(path,body){
+  const r=await fetch('/api/'+path,body===undefined?{cache:'no-store'}:{
+    method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)
+  });
+  const result=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(result.error||'Сервис временно недоступен. Попробуйте ещё раз.');
+  return result;
+}
+function inputPair(text,type,autocomplete){
+  const input=el('input');input.type=type;input.autocomplete=autocomplete;input.required=true;
+  return [add(el('label','service-field'),el('span','',text),input),input];
+}
+function submitButton(text){const b=el('button','button primary',text);b.type='submit';return b}
+function changing(form,btn,status,submit){
+  form.addEventListener('submit',async e=>{
+    e.preventDefault();btn.disabled=true;status.textContent='';
+    try{await submit()}catch(error){status.textContent=error.message}
+    finally{btn.disabled=false}
+  });
+}
+export function loginCard(initialRole='student',studentTarget='#homework'){
+  const host=el('section','archive-card account-card');
+  const status=notice(),form=el('form','service-form'), choice=el('fieldset','login-choices');
+  choice.append(el('legend','','Выберите роль'));
+  const radios=[];
+  for(const [role,title] of [['student','Я ученик'],['teacher','Я учитель']]){
+    const radio=el('input');radio.type='radio';radio.name='role';radio.value=role;radio.checked=initialRole===role;
+    radios.push(radio);choice.append(add(el('label'),radio,el('span','',title)));
+  }
+  const [label,password]=inputPair('Индивидуальный пароль','password','current-password');
+  password.minLength=6;password.maxLength=64;
+  const submit=submitButton('Войти');
+  add(form,choice,label,submit,status);
+  add(host,el('h2','','Вход в Элементариум'),el('p','muted','Ученик получает свой пароль у учителя. Почта и отдельная регистрация не нужны.'),form);
+  changing(form,submit,status,async()=>{
+    const role=radios.find(r=>r.checked).value;
+    await api('auth/login',{role,password:password.value});
+    location.hash=role==='teacher'?'#teacher':studentTarget;
+    location.reload();
+  });
+  return host;
+}
+export async function signOut(){
+  await api('auth/logout',{});
+  location.hash='#table';
+  location.reload();
+}
+export const accountActions=()=>add(el('div','service-actions'),button('Выйти из аккаунта',()=>signOut().catch(e=>{alert(e.message)})));
+
+export function studentAccounts(){
+  const form=el('form','service-form'),host=el('section','archive-card account-card');
+  const [firstLabel,first]=inputPair('Имя','text','off'),[lastLabel,last]=inputPair('Фамилия','text','off');
+  const [passwordLabel,password]=inputPair('Пароль ученика','password','new-password');
+  const save=submitButton('Создать аккаунт'),status=notice(), roster=el('ul','students-list');
+  first.maxLength=60;last.maxLength=60;password.minLength=6;password.maxLength=64;
+  add(form,add(el('div','student-names'),firstLabel,lastLabel),passwordLabel,
+    el('p','muted small','Задайте уникальный пароль от 6 символов и передайте его ученику. После сохранения пароль не показывается.'),save,status);
+  add(host,el('h2','','Аккаунты учеников'),form,el('h3','','Созданные аккаунты'),roster);
+  async function refresh(){
+    const {students}=await api('teacher/students');
+    roster.replaceChildren(...(students.length?students.map(p=>el('li','',p.firstName+' '+p.lastName)):[el('li','muted','Пока нет учеников.')]));
+  }
+  refresh().catch(e=>{status.textContent=e.message});
+  changing(form,save,status,async()=>{
+    const {profile}=await api('teacher/students',{firstName:first.value,lastName:last.value,password:password.value});
+    form.reset();status.textContent=`Аккаунт создан: ${profile.firstName} ${profile.lastName}.`;
+    await refresh();
+  });
+  return host;
+}
+export function submissionCard(a,session,done){
+  const box=el('section','archive-card service-box');
+  box.append(el('h3','','Сдача учителю'));
+  if(!done)return add(box,el('p','muted','Чтобы сдать работу, зачти все задания.'));
+  const status=notice('Проверяем статус…');
+  box.append(status);
+  function receipt(saved){status.textContent=`Работа сдана ${dateFormat.format(new Date(saved.submittedAt))}.`;box.querySelector('button')?.remove()}
+  (async()=>{
+    try{
+      const saved=await api('student/submission?assignment='+encodeURIComponent(a.id));
+      if(saved.receipt){receipt(saved);return}
+      const profile=session.profile;
+      status.textContent=`Работа будет отправлена от имени «${profile.firstName} ${profile.lastName}».`;
+      const send=button('Сдать ДЗ',async()=>{
+        send.disabled=true;
+        try{receipt(await api('student/submission',{assignment:a.id}))}
+        catch(e){status.textContent=e.message;send.disabled=false}
+      },'button primary');
+      box.append(send);
+    }catch(e){status.textContent=e.message}
+  })();
+  return box;
+}
+
+export function teacherReports(catalog,current){
+  const box=el('section','archive-card service-box');
+  const select=el('select');select.id='report-assignment';
+  const label=el('label','service-field');
+  add(label,el('span','','Домашняя работа'),select);
+  const outlet=el('div'), status=notice();
+  for(const a of catalog){const o=el('option','',`ДЗ ${a.number} · ${a.title}`);o.value=a.id;select.append(o)}
+  select.value=current.id;
+  const refresh=button('Обновить',load);
+  add(box,el('h2','','Отчёты учеников'),
+    el('p','muted','Посмотрите сначала вопросы с наибольшим числом ошибок. Верный ответ после подсказки показывает, что ученик справился со второй или последующей попытки, но не доказывает, что помогла именно подсказка.'),
+    add(el('div','service-actions'),label,refresh),status,outlet);
+  let generation=0;
+  async function load(){
+    const version=++generation,a=catalog.find(x=>x.id===select.value);
+    status.textContent='Загружаем отчёты…';outlet.replaceChildren();
+    try{
+      const data=await api('teacher/reports?assignment='+encodeURIComponent(a.id));
+      if(version!==generation)return;
+      status.textContent=`Сдали: ${data.learners.length}.`;
+      if(!data.learners.length){outlet.append(el('p','muted','В этой работе пока нет сданных ответов.'));return}
+      const questions=new Map(a.parts.flatMap(p=>p.questions.map(q=>[q.id,q])));
+      const qList=el('ol','report-topic-list');
+      for(const row of data.questions){
+        const q=questions.get(row.id);
+        const item=add(el('li'),el('strong','',row.title),
+          el('p','muted small',`Ошиблись с первой попытки: ${row.incorrect} из ${data.learners.length} · решили после подсказки: ${row.afterFeedback}`));
+        const wrong=row.firstOptions.map((count,i)=>({count,i})).filter(x=>x.i!==q.answer&&x.count>0).sort((a,b)=>b.count-a.count);
+        if(wrong.length)item.append(el('p','small',`Частая ошибка: «${q.options[wrong[0].i]}» (${wrong[0].count}).`));
+        qList.append(item);
+      }
+      add(outlet,el('h3','','Что разобрать на занятии'),qList,el('h3','','Кто сдал'));
+      for(const learner of data.learners){
+        const details=el('details','archive-item teacher-topics');
+        details.append(el('summary','',`${learner.firstName} ${learner.lastName} · ${dateFormat.format(new Date(learner.submittedAt))} · повторили: ${learner.retryCount}`));
+        const lines=el('ul');
+        for(const row of learner.questions){
+          const q=questions.get(row.id);
+          const attempts=row.attempts===1?'верно с первой попытки':`верно после подсказки · попыток: ${row.attempts}`;
+          const first=row.attempts>1&&row.firstChoice!==null?` Первый ответ: «${q.options[row.firstChoice]}».`:'';
+          lines.append(el('li','',''+q.title+' — '+attempts+'.'+first));
+        }
+        details.append(lines);outlet.append(details);
+      }
+    }catch(error){if(version===generation)status.textContent=error.message}
+  }
+  select.addEventListener('change',load);load();
+  return box;
+}
