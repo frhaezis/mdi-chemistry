@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Интерактивная таблица Менделеева и практикум по строению атома, периодическому закону и химической связи.">
+  <title>Элементариум — практикум по химии</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">К содержанию</a>
+  <header class="top">
+    <div class="top-inner">
+      <a class="brand" href="#table"><img src="icon.svg" alt="" width="34" height="34"><span>Элементариум</span></a>
+      <nav aria-label="Разделы">
+        <a href="#table" data-nav="table">Таблица</a><a href="#homework" data-nav="homework">Домашняя работа</a><a href="#archive" data-nav="archive">Архив</a>
+      </nav>
+      <span class="top-label">ПРАКТИКУМ ПО ХИМИИ</span>
+    </div>
+  </header>
+  <main id="main" class="page" tabindex="-1">
+    <section id="view-table" hidden>
+      <div class="hero">
+        <div><p class="eyebrow"><span class="spark"></span> ОТ АТОМА К ВЕЩЕСТВУ</p><h1>Периодическая<br>таблица элементов</h1><p class="intro">Выберите элемент, чтобы увидеть его электронные уровни, разобрать конфигурацию и рассмотреть орбитали.</p></div>
+        <aside class="hero-card"><div class="hero-index">ПРАКТИКУМ <span>01</span></div><h2>Как строение атома определяет химическую связь?</h2><a class="button primary" href="#homework">Открыть домашнюю работу</a></aside>
+      </div>
+      <div id="table-target"></div>
+    </section>
+    <section id="view-homework" hidden></section>
+    <section id="view-archive" hidden></section>
+    <p id="app-error" role="alert" hidden></p>
+  </main>
+  <footer class="footer">
+    <div><span class="footer-brand">Элементариум</span><span>Учебная лаборатория химии</span></div>
+    <button class="text-btn" id="sources-open">Источники и модели</button>
+  </footer>
+  <dialog id="element-dialog" class="element-dialog" aria-labelledby="element-title"></dialog>
+  <dialog id="sources-dialog" class="sources-dialog" aria-labelledby="sources-title">
+    <div class="dialog-body"><button class="icon close" aria-label="Закрыть">×</button>
+    <p class="eyebrow">СПРАВКА</p><h2 id="sources-title">Источники и модели</h2>
+    <p>Положение элементов, массы и электронные конфигурации адаптированы из <a href="https://github.com/Bowserinator/Periodic-Table-JSON" target="_blank" rel="noopener">Periodic Table JSON</a> (переведены названия, отобраны и преобразованы поля). Адаптированный набор распространяется по <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA 3.0</a>. <a href="data/LICENSE-periodic.md">Копия условий</a>.</p>
+    <p>Запись масс в квадратных скобках означает массовое число одного из изотопов, а не стандартный атомный вес. Справочник по обозначениям — <a href="https://iupac.org/what-we-do/periodic-table-of-elements/" target="_blank" rel="noopener">IUPAC</a>. Для самых тяжёлых элементов конфигурации могут быть расчётными.</p>
+    <p>Кольца модели показывают распределение по уровням, а не траектории. Точечные схемы облаков отражают угловую форму типовых орбиталей и используют условное распределение по радиусу. Это не расчёт для выбранного атома. Основы описаны в <a href="https://openstax.org/books/chemistry-2e/pages/6-3-development-of-quantum-theory" target="_blank" rel="noopener">OpenStax Chemistry 2e</a>.</p></div>
+  </dialog>
+  <noscript>Для таблицы и практикума требуется JavaScript.</noscript>
+</body>
+</html>

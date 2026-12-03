@@ -1,0 +1,133 @@
+"""Repeatable browser checks on an isolated copy of the exact static build."""
+import contextlib
+import functools
+import http.server
+import json
+import pathlib
+import tempfile
+import threading
+import shutil
+import os
+from playwright.sync_api import sync_playwright, expect
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+OUT = ROOT / 'test-artifacts'
+
+class QuietHandler(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *_):
+        pass
+
+@contextlib.contextmanager
+def serve(path):
+    handler = functools.partial(QuietHandler, directory=path)
+    with http.server.ThreadingHTTPServer(('127.0.0.1', 0), handler) as server:
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            yield f'http://127.0.0.1:{server.server_port}'
+        finally:
+            server.shutdown()
+            thread.join()
+
+def run(base, manifest):
+    site = f'{base}/mdi-chemistry/'
+    with sync_playwright() as p:
+        browser = p.chromium.launch(executable_path=os.environ.get('CHROMIUM', '/usr/bin/chromium'), args=['--no-sandbox'])
+        page = browser.new_page(viewport={'width': 1440, 'height': 980}, accept_downloads=True)
+        errors = []
+        page.on('pageerror', lambda e: errors.append(str(e)))
+        page.on('response', lambda r: errors.append(f'{r.status}: {r.url}') if r.status >= 400 else None)
+        page.goto(site)
+        tiles = page.locator('#table-target .element')
+        expect(tiles).to_have_count(118)
+        expect(page.get_by_role('heading', name='Периодическая таблица элементов')).to_be_visible()
+        page.screenshot(path=OUT/'table.png', full_page=True)
+        width = page.locator('.periodic').evaluate('(n) => n.offsetWidth')
+        page.get_by_role('button', name='Увеличить таблицу').click()
+        assert page.locator('.periodic').evaluate('(n) => n.offsetWidth') > width
+        expect(page.get_by_text('115%', exact=True)).to_be_visible()
+        page.get_by_role('button', name='По ширине').click()
+        expect(page.get_by_text('100%', exact=True)).to_be_visible()
+        page.get_by_role('searchbox').fill('хлор')
+        page.get_by_role('searchbox').press('Enter')
+        dialog = page.get_by_role('dialog', name='Хлор')
+        expect(dialog.get_by_text('Заряд ядра +17e · 17 протонов · 17 электронов')).to_be_visible()
+        expect(dialog.locator('svg')).to_be_visible()
+        page.get_by_role('button', name='Открыть полную диаграмму').click()
+        expect(dialog.locator('.orbital-row')).to_have_count(5)
+        dialog.get_by_role('button', name='Облака подуровня 3p').click()
+        expect(dialog.locator('canvas')).to_be_visible()
+        canvas = dialog.locator('canvas')
+        before = canvas.evaluate('c=>c.toDataURL()')
+        dialog.get_by_role('button', name='pᵧ').click()
+        assert canvas.evaluate('c=>c.toDataURL()') != before
+        page.screenshot(path=OUT/'orbitals.png')
+        page.keyboard.press('Escape')
+        expect(dialog).not_to_be_visible()
+        expect(page.get_by_role('searchbox')).to_be_focused()
+        page.get_by_role('button', name='Источники и модели').click()
+        expect(page.get_by_role('dialog', name='Источники и модели')).to_be_visible()
+        page.keyboard.press('Escape')
+
+        page.get_by_role('link', name='Домашняя работа', exact=True).click()
+        page.get_by_text('Таблица для заданий этой части').click()
+        expect(page.locator('.task-table .element')).to_have_count(118)
+        expect(page.locator('.task-table [data-symbol="Na"]')).to_have_class('element hit')
+        page.get_by_role('button', name='C · 2p').click()
+        expect(page.get_by_role('heading', name='Облака подуровня 2p')).to_be_visible()
+        page.keyboard.press('Escape')
+        first = page.locator('[data-question="a1"]')
+        first.get_by_role('button', name='Проверить ответ').click()
+        expect(first.get_by_role('status')).to_contain_text('Выбери один вариант')
+        first.get_by_role('radio').nth(1).check()
+        first.get_by_role('button', name='Проверить ответ').click()
+        expect(first.get_by_role('status')).to_contain_text('Сопоставь подписи Z и Aᵣ')
+        page.reload()
+        expect(first.get_by_role('status')).to_contain_text('Проверь ещё раз')
+        assignment = manifest['assignments'][0]
+        for i, part in enumerate(assignment['parts']):
+            for q in part['questions']:
+                card = page.locator(f'[data-question="{q["id"]}"]')
+                if q.get('figure'):
+                    card.get_by_role('button', name='Открыть схему').click()
+                    expect(card.get_by_text(q['figure']['note'])).to_be_visible()
+                card.get_by_role('radio').nth(q['answer']).check()
+                card.get_by_role('button', name='Проверить', exact=False).click()
+                expect(card.get_by_role('status')).to_contain_text('Верно.')
+            if i+1 < len(assignment['parts']):
+                page.get_by_role('link', name='Следующая часть').click()
+        page.locator('.lesson-bottom').get_by_role('link', name='Памятка и отчёт').click()
+        expect(page.get_by_role('heading', name='Работа пройдена')).to_be_visible()
+        with page.expect_download() as downloaded:
+            page.get_by_role('button', name='Скачать отчёт (.txt)').click()
+        report = pathlib.Path(downloaded.value.path()).read_text('utf-8-sig')
+        assert 'Зачтено заданий: 9 из 9.' in report
+        assert 'верно после подсказки, попыток: 2' in report
+        assert 'Что не проверялось:' in report and 'Изотопный состав' in report
+        (OUT/'example-report.txt').write_text(report)
+        page.get_by_role('link', name='Архив', exact=True).click()
+        expect(page.get_by_text('Это первая работа.', exact=False)).to_be_visible()
+        expect(page.get_by_role('heading', name='Сводка для подготовки ДЗ')).to_be_visible()
+        second = json.loads(json.dumps(assignment))
+        second.update(id='atom-02', number='02', title='Проверка смены задания')
+        manifest['current']='atom-02'
+        manifest['assignments'].append(second)
+        (TEST_SITE/'data/homework.json').write_text(json.dumps(manifest,ensure_ascii=False))
+        page.reload()
+        expect(page.get_by_role('heading', name='Проверка смены задания', exact=True)).to_be_visible()
+        previous = page.locator('.archive-item').filter(has_text=assignment['title']).first
+        expect(previous).to_contain_text('9 из 9')
+        previous.get_by_role('link', name='Открыть задания').click()
+        expect(page.get_by_text('АРХИВНАЯ РАБОТА / 01', exact=False)).to_be_visible()
+        expect(page.get_by_role('heading', name='Работа пройдена')).to_be_visible()
+        assert not errors, errors
+        browser.close()
+
+OUT.mkdir(exist_ok=True)
+with tempfile.TemporaryDirectory() as scratch:
+    TEST_SITE=pathlib.Path(scratch)/'mdi-chemistry'
+    shutil.copytree(ROOT/'dist', TEST_SITE)
+    manifest=json.loads((TEST_SITE/'data/homework.json').read_text())
+    with serve(scratch) as root:
+        run(root, manifest)
+print('OK: 118 elements, zoom/search, models and cloud selection, retries and local storage, nine answers, report download, archive rollover')
