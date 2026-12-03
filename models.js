@@ -55,3 +55,45 @@ export function drawCloud(canvas, l, index) {
   }
   ctx.fillStyle='#fff';ctx.fillRect(cx-1,cy-1,2,2);
 }
+
+// Face-centred sphere packing for illustration, not a physical nuclear model.
+const nucleonSites=[];
+for(let x=-8;x<=8;x++)for(let y=-8;y<=8;y++)for(let z=-8;z<=8;z++){
+  if((x+y+z)%2===0)nucleonSites.push([x,y,z,x*x+y*y+z*z]);
+}
+nucleonSites.sort((a,b)=>a[3]-b[3]);
+
+export function nucleusModel(canvas, z, a){
+  const sites=nucleonSites.slice(0,a);
+  const mean=[0,1,2].map(j=>sites.reduce((sum,p)=>sum+p[j],0)/a);
+  let seed=(z*1129+a*563)|0;
+  const types=sites.map((_,i)=>i<z);
+  for(let i=types.length-1;i>0;i--){
+    seed=(Math.imul(seed,1664525)+1013904223)|0;
+    const j=(seed>>>0)%(i+1);
+    [types[i],types[j]]=[types[j],types[i]];
+  }
+  const extent=Math.max(0,...sites.map(([x,y,d])=>Math.hypot(x-mean[0],y-mean[1],d-mean[2])));
+  const w=canvas.width,h=canvas.height,ctx=canvas.getContext('2d');
+  const scale=Math.min(56,Math.min(w,h)*.42/(extent+.75)), radius=scale*.74;
+  return (angle=20)=>{
+    const yaw=angle*Math.PI/180,pitch=.38,cy=Math.cos(yaw),sy=Math.sin(yaw);
+    ctx.clearRect(0,0,w,h);
+    ctx.fillStyle='rgba(2,8,18,.3)';ctx.beginPath();
+    ctx.ellipse(w/2,h*.85,radius+extent*scale*.72,9,0,0,Math.PI*2);ctx.fill();
+    const points=sites.map(([x,y,d],i)=>{
+      x-=mean[0];y-=mean[1];d-=mean[2];
+      const u=x*cy+d*sy,v=-x*sy+d*cy;
+      return [u,y*Math.cos(pitch)-v*Math.sin(pitch),y*Math.sin(pitch)+v*Math.cos(pitch),types[i]];
+    }).sort((a,b)=>a[2]-b[2]);
+    for(const [u,v,,proton] of points){
+      const x=w/2+u*scale,y=h*.48+v*scale;
+      const grad=ctx.createRadialGradient(x-radius*.28,y-radius*.34,radius*.07,x,y,radius);
+      grad.addColorStop(0,proton?'#ffebc5':'#e0f6ff');
+      grad.addColorStop(.55,proton?'#e4955f':'#75bbef');
+      grad.addColorStop(1,proton?'#8a3c39':'#28588e');
+      ctx.beginPath();ctx.arc(x,y,radius,0,Math.PI*2);ctx.fillStyle=grad;ctx.fill();
+      ctx.strokeStyle=proton?'#b46c52':'#487ca8';ctx.lineWidth=.85;ctx.stroke();
+    }
+  };
+}
