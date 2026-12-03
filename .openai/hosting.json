@@ -1,5 +1,5 @@
 {
   "project_id": "appgprj_6b11b2bc3ea48191a3d3185d99fbcfff",
   "d1": null,
-  "r2": { "binding": "BUCKET" }
+  "r2": "BUCKET"
 }
