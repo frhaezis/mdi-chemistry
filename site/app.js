@@ -178,7 +178,6 @@ function makeTable(task=false,picks=[]){
     outer.dataset.view=mode;
     try{localStorage.setItem('elementarium:atlas-mode',mode)}catch{}
     for(const item of switches.children)item.setAttribute('aria-pressed',String(item.dataset.mode===mode));
-    for(const gap of gaps)gap.hidden=mode==='blocks';
     for(const [tile,e,badge] of tiles){
       const {key,label,tone,tag}=atlasLook(mode,e);
       tile.dataset.viewKey=key;
@@ -197,6 +196,10 @@ function makeTable(task=false,picks=[]){
       (selected===null||node.dataset.viewKey===String(selected))&&
       (!q||a.name.toLowerCase().replaceAll('ё','е').includes(q)||a.s.toLowerCase().includes(q)||String(a.z)===q||(a.s==='I'&&q==='йод')));
     const matched=new Set(hits.map(([,a])=>a.s));
+    if(!task){
+      const matchingSeries=new Set(hits.map(([,a])=>a.cat));
+      for(const gap of gaps)gap.hidden=mode==='blocks'||(active&&!matchingSeries.has(gap.dataset.cat));
+    }
     tiles.forEach(([node,a])=>{node.classList.toggle('dim',active&&!matched.has(a.s));node.classList.toggle('hit',active?matched.has(a.s):!userSearch&&picks.includes(a.s))});
     status.classList.toggle('empty-status',!active);
     status.textContent=q?(hits.length?`Найдено: ${hits.length}. Enter открывает первый результат.`:'Совпадений нет. Измените запрос или снимите подсветку в легенде.'):
