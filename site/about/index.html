@@ -25,66 +25,77 @@
   </header>
 
   <main id="main" class="page about-wrap">
-    <section class="about-intro" aria-labelledby="about-title">
-      <p class="eyebrow">ДЛЯ РОДИТЕЛЕЙ</p>
-      <h1 id="about-title">Занятия по химии с «Элементариумом»</h1>
-      <p class="intro">На этом сайте ребёнок будет выполнять домашние задания по химии между занятиями.</p>
-    </section>
+    <div class="about-reading">
+      <section class="about-intro" aria-labelledby="about-title">
+        <p class="eyebrow">ДЛЯ РОДИТЕЛЕЙ</p>
+        <h1 id="about-title">Занятия по химии с «Элементариумом»</h1>
+        <p class="intro">На этом сайте ребёнок будет выполнять домашние задания по химии между занятиями.</p>
+      </section>
 
-    <section class="about-teacher" aria-labelledby="teacher-about-title">
-      <p class="eyebrow">О ПРЕПОДАВАТЕЛЕ</p>
-      <h2 id="teacher-about-title">Фируз Абдуллаев</h2>
-      <p>Биофизик, магистр биологии. Работаю инженером на кафедре биофизики ННГУ им. Н. И. Лобачевского.</p>
-    </section>
+      <section class="about-teacher" aria-labelledby="teacher-about-title">
+        <p class="eyebrow">О ПРЕПОДАВАТЕЛЕ</p>
+        <h2 id="teacher-about-title">Фируз Абдуллаев</h2>
+        <p>Биофизик, магистр биологии. Работаю инженером на кафедре биофизики ННГУ им. Н. И. Лобачевского.</p>
+      </section>
 
-    <section class="about-steps" aria-labelledby="about-practice">
-      <h2 id="about-practice">Как ребёнок работает на сайте</h2>
-      <ol>
-        <li><h3>Открывает таблицу</h3><p>Интерактивная таблица Менделеева и модели атомов доступны без входа.</p></li>
-        <li><h3>Выполняет домашнее задание</h3><p>Входит по выданному паролю. При ошибке получает подсказку и может попробовать ещё раз.</p></li>
-        <li><h3>Отправляет работу</h3><p>Нажимает «Сдать ДЗ». Я вижу, что получилось сразу и что стоит повторить на следующем занятии.</p></li>
-      </ol>
-    </section>
+      <section class="about-steps" aria-labelledby="about-practice">
+        <h2 id="about-practice">Как ребёнок работает на сайте</h2>
+        <ol>
+          <li><h3>Открывает таблицу</h3><p>Интерактивная таблица Менделеева и модели атомов доступны без входа.</p></li>
+          <li><h3>Выполняет домашнее задание</h3><p>Входит по выданному паролю. При ошибке получает подсказку и может попробовать ещё раз.</p></li>
+          <li><h3>Отправляет работу</h3><p>Нажимает «Сдать ДЗ». Я вижу, что получилось сразу и что стоит повторить на следующем занятии.</p></li>
+        </ol>
+      </section>
 
-    <section class="about-see" aria-labelledby="about-see-title">
-      <h2 id="about-see-title">Посмотрите, с чего начинает ученик</h2>
-      <a class="button primary" href="../">Открыть таблицу</a>
-    </section>
+      <section class="about-see" aria-labelledby="about-see-title">
+        <h2 id="about-see-title">Посмотрите, с чего начинает ученик</h2>
+        <a class="button primary" href="../">Открыть таблицу</a>
+      </section>
+    </div>
 
     <section class="about-videos" aria-labelledby="about-videos-title">
       <h2 id="about-videos-title">Лекции и интервью</h2>
-      <ul class="video-grid">
+      <ul class="video-list">
         <li class="video-card">
-          <div class="video-screen video-screen--wheat">
-            <a class="video-preview" href="https://vkvideo.ru/live-73339622_456239425" data-player="https://vkvideo.ru/video_ext.php?oid=-73339622&amp;id=456239425&amp;hd=2&amp;autoplay=1" aria-labelledby="video-wheat-title">
-              <span class="video-play" aria-hidden="true"></span>
-            </a>
+          <div class="video-screen" id="video-wheat">
+            <iframe title="Пшеница, засуха, свет" src="https://vkvideo.ru/video_ext.php?oid=-73339622&amp;id=456239425&amp;hd=2" width="640" height="360" loading="lazy" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen></iframe>
+            <button type="button" class="video-exit" hidden>Выйти из полноэкранного режима</button>
           </div>
           <div class="video-caption">
-            <h3 id="video-wheat-title">Пшеница, засуха, свет</h3>
-            <a href="https://vkvideo.ru/live-73339622_456239425">Открыть в VK Видео</a>
+            <h3>Пшеница, засуха, свет</h3>
+            <p class="video-meta">Парк науки ННГУ «Лобачевский Lab» · 1:29:38</p>
+            <div class="video-actions">
+              <button type="button" class="video-full" aria-controls="video-wheat" hidden>На весь экран</button>
+              <a href="https://vkvideo.ru/live-73339622_456239425">Открыть в VK Видео</a>
+            </div>
           </div>
         </li>
         <li class="video-card">
-          <div class="video-screen video-screen--agro">
-            <a class="video-preview" href="https://vk.com/video-35525391_456241081" data-player="https://vkvideo.ru/video_ext.php?oid=-35525391&amp;id=456241081&amp;hd=2&amp;autoplay=1" aria-labelledby="video-agro-title">
-              <span class="video-play" aria-hidden="true"></span>
-            </a>
+          <div class="video-screen" id="video-agro">
+            <iframe title="Как квантовая физика пересекается с биологией?" src="https://vkvideo.ru/video_ext.php?oid=-35525391&amp;id=456241081&amp;hd=2" width="640" height="360" loading="lazy" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen></iframe>
+            <button type="button" class="video-exit" hidden>Выйти из полноэкранного режима</button>
           </div>
           <div class="video-caption">
-            <h3 id="video-agro-title">Агрофотоника и сельское хозяйство</h3>
-            <a href="https://vk.com/video-35525391_456241081">Открыть в VK Видео</a>
+            <h3>Как квантовая физика пересекается с биологией?</h3>
+            <p class="video-meta">Мининский университет · 14:08</p>
+            <div class="video-actions">
+              <button type="button" class="video-full" aria-controls="video-agro" hidden>На весь экран</button>
+              <a href="https://vk.com/video-35525391_456241081">Открыть в VK Видео</a>
+            </div>
           </div>
         </li>
         <li class="video-card">
-          <div class="video-screen video-screen--bio">
-            <a class="video-preview" href="https://vk.com/video-35525391_456241020" data-player="https://vkvideo.ru/video_ext.php?oid=-35525391&amp;id=456241020&amp;hash=ffec1d6b0e8693ddb2&amp;hd=2&amp;autoplay=1" aria-labelledby="video-bio-title">
-              <span class="video-play" aria-hidden="true"></span>
-            </a>
+          <div class="video-screen" id="video-bio">
+            <iframe title="Как книги по истории привели меня в биологию" src="https://vkvideo.ru/video_ext.php?oid=-35525391&amp;id=456241020&amp;hash=ffec1d6b0e8693ddb2&amp;hd=2" width="640" height="360" loading="lazy" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen></iframe>
+            <button type="button" class="video-exit" hidden>Выйти из полноэкранного режима</button>
           </div>
           <div class="video-caption">
-            <h3 id="video-bio-title">Как книги по истории привели меня в биологию</h3>
-            <a href="https://vk.com/video-35525391_456241020">Открыть в VK Видео</a>
+            <h3>Как книги по истории привели меня в биологию</h3>
+            <p class="video-meta">Мининский университет · 3:09</p>
+            <div class="video-actions">
+              <button type="button" class="video-full" aria-controls="video-bio" hidden>На весь экран</button>
+              <a href="https://vk.com/video-35525391_456241020">Открыть в VK Видео</a>
+            </div>
           </div>
         </li>
       </ul>

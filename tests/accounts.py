@@ -20,6 +20,8 @@ try:
             p.goto(url)
             expect(p.locator('.element')).to_have_count(118)
         about = browser.new_page(viewport={'width':390,'height':844})
+        about.route('https://vkvideo.ru/video_ext.php?*',lambda route: route.fulfill(
+            status=200,content_type='text/html',body='<p>VK Video test frame</p>'))
         about.goto(url)
         about.get_by_role('link', name='О программе', exact=True).click()
         expect(about).to_have_url(url+'about/')
@@ -27,24 +29,31 @@ try:
         expect(about.get_by_role('heading', name='Как ребёнок работает на сайте')).to_be_visible()
         expect(about.get_by_role('heading', name='Фируз Абдуллаев', exact=True)).to_be_visible()
         videos=about.get_by_role('region',name='Лекции и интервью')
-        expect(videos.locator('iframe')).to_have_count(0)
+        expect(videos.locator('iframe')).to_have_count(3)
         expect(videos.get_by_role('link',name='Открыть в VK Видео')).to_have_count(3)
-        about.route('https://vkvideo.ru/video_ext.php?*',lambda route: route.fulfill(
-            status=200,content_type='text/html',body='<p>VK Video test frame</p>'))
         for title,owner,video_id,original in [
             ('Пшеница, засуха, свет','-73339622','456239425','https://vkvideo.ru/live-73339622_456239425'),
-            ('Агрофотоника и сельское хозяйство','-35525391','456241081','https://vk.com/video-35525391_456241081'),
+            ('Как квантовая физика пересекается с биологией?','-35525391','456241081','https://vk.com/video-35525391_456241081'),
             ('Как книги по истории привели меня в биологию','-35525391','456241020','https://vk.com/video-35525391_456241020'),
         ]:
             card=videos.get_by_role('listitem').filter(has=about.get_by_role('heading',name=title,exact=True))
             expect(card.get_by_role('link',name='Открыть в VK Видео')).to_have_attribute('href',original)
-            card.get_by_role('link',name=title,exact=True).press('Enter')
             player=card.locator('iframe')
             expect(player).to_have_attribute('title',title)
-            assert f'oid={owner}&id={video_id}&' in player.get_attribute('src')
+            assert f'oid={owner}&id={video_id}&' in player.get_attribute('src') and 'autoplay=1' not in player.get_attribute('src')
+            fullscreen=card.get_by_role('button',name='На весь экран')
+            fullscreen.click()
+            expect(card.get_by_role('button',name='Выйти из полноэкранного режима')).to_be_visible()
+            assert card.locator('.video-screen').evaluate('(n) => document.fullscreenElement === n || n.classList.contains("is-expanded")')
             expect(player.content_frame.get_by_text('VK Video test frame')).to_be_visible()
+            card.get_by_role('button',name='Выйти из полноэкранного режима').click()
+            expect(fullscreen).to_be_focused()
         assert 'mailto:' not in about.content() and 'tel:' not in about.content()
         assert about.locator('body').evaluate('n=>n.scrollWidth')==390
+        assert videos.bounding_box()['y']>about.locator('.about-reading').bounding_box()['y']
+        about.set_viewport_size({'width':1280,'height':880})
+        assert about.locator('.about-reading').bounding_box()['x']<videos.bounding_box()['x']
+        assert about.locator('.about-reading').bounding_box()['y']==videos.bounding_box()['y']
         short=about.request.get(url+'about',max_redirects=0)
         assert short.status==308 and short.headers['location']==url+'about/'
         about.get_by_role('link', name='Открыть таблицу', exact=True).click()
