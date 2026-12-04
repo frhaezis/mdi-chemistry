@@ -1,6 +1,7 @@
 import {atomFigure,nucleusModel,shapes,drawCloud} from './models.js';
 import {api,loginCard,teacherReports,studentAccounts,submissionCard,accountActions} from './reports-ui.js';
 import {bindGames} from './lab-games.js';
+import {atlasLook,atlasModes} from './table-modes.js';
 
 const $=(s,root=document)=>root.querySelector(s);
 const el=(tag,cls,content)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(content!==undefined)n.textContent=content;return n};
@@ -85,10 +86,11 @@ function openDrawer(){
 homeworkButton.addEventListener('click',openDrawer);
 
 function makeTable(task=false,picks=[]){
-  const outer=el('div','table-panel'+(task?' task-table':''));
+  const outer=el('div','table-panel'+(task?' task-table':' periodic-atlas'));
   const bar=el('div','table-tools'), group=el('div','tool-group'),scroll=el('div','table-scroll'), grid=el('div','periodic');
   scroll.setAttribute('aria-label','Периодическая таблица элементов');scroll.tabIndex=0;
-  let ratio=1, tiles=[], userSearch=false;
+  let ratio=1, tiles=[], userSearch=false, mode='groups', selected=null, previewElement=elements[7];
+  if(!task)try{const stored=localStorage.getItem('elementarium:atlas-mode');if(Object.hasOwn(atlasModes,stored))mode=stored}catch{}
   const fit=()=>Math.min(1,Math.max(.69,(scroll.clientWidth-24-88)/(18*68)));
   const update=()=>{
     const s=fit()*ratio, width=Math.round(18*68*s+88);
@@ -104,38 +106,108 @@ function makeTable(task=false,picks=[]){
   const label=el('output','zoom-label','100%');label.setAttribute('aria-label','Масштаб от подгонки по ширине');
   append(group,minus,label,plus,btn('По ширине',()=>{ratio=1;update();scroll.scrollLeft=0},'tool-btn'));
   const name=el('label','search','Найти элемент');const input=el('input');input.type='search';input.placeholder='Например, Cl или хлор';append(name,input);
+  const switches=el('div','atlas-switch');switches.setAttribute('role','group');switches.setAttribute('aria-label','Режим просмотра таблицы');
+  if(!task){
+    for(const [key,cfg] of Object.entries(atlasModes)){
+      const option=btn(cfg.label,()=>{mode=key;selected=null;updateMode()},'atlas-mode');
+      option.dataset.mode=key;
+      if(key==='blocks')option.title='Электронные блоки s, p, d, f';
+      switches.append(option);
+    }
+    bar.append(switches);
+  }
   append(bar,name,group);
   const position=(node,col,row)=>{node.style.gridColumn=col;node.style.gridRow=row;return node};
   for(let n=1;n<=18;n++)grid.append(position(el('div','axis',n),n+1,1));
   for(let n=1;n<=7;n++)grid.append(position(el('div','axis period-label',n),1,n+1));
-  for(const [str,y,cat] of [['57–71',6,'lanth'],['89–103',7,'act']]){const n=el('div','placeholder',str);n.dataset.cat=cat;grid.append(position(n,4,y+1))}
+  const gaps=[];
+  for(const [str,y,cat,tone] of [['57–71',6,'lanth','#b99bef'],['89–103',7,'act','#e98cad']]){
+    const n=el('div','placeholder',str);n.dataset.cat=cat;n.style.setProperty('--tone',tone);grid.append(position(n,4,y+1));gaps.push(n);
+  }
+  const sampler=el('div','atlas-specimen');
+  if(!task)grid.append(sampler);
   for(const e of elements){
     const tile=btn('',()=>showElement(e),'element');
     tile.dataset.cat=e.cat;tile.dataset.symbol=e.s;
     tile.setAttribute('aria-label',`${e.name}, ${e.s}, Z ${e.z}, заряд ядра +${e.z}e, масса ${e.mass}`);
-    const top=append(el('span','element-top'),el('span','',e.z),el('span','',`+${e.z}`));
-    append(tile,top,el('strong','',e.s),el('span','el-name',e.name),el('span','el-mass',e.mass));
+    const tag=el('span','element-tag',`+${e.z}`);
+    const top=append(el('span','element-top'),el('span','',e.z),tag);
+    append(tile,top,el('strong','',e.s),el('span','el-name'+(e.name.length>9?' el-name-long':''),e.name),el('span','el-mass',e.mass));
     tile.title=`${e.name} · Z=${e.z} · заряд ядра +${e.z}e · Aᵣ ${e.mass}`;
-    grid.append(position(tile,e.x+1,e.y+1));tiles.push([tile,e]);
+    if(!task){
+      const preview=()=>{previewElement=e;renderPreview()};
+      tile.addEventListener('focus',preview);
+      tile.addEventListener('pointerenter',preview);
+    }
+    grid.append(position(tile,e.x+1,e.y+1));tiles.push([tile,e,tag]);
   }
-  const legend=el('div','legend');
-  for(const [key,value] of Object.entries(cats)){const item=append(el('span'),el('i','swatch'),document.createTextNode(value));item.dataset.cat=key;legend.append(item)}
-  legend.append(el('span','mass-note','В ячейке: Z, заряд ядра в e, символ, название и масса. [A] — изотоп.'));
+  const legend=el('div',task?'legend':'atlas-legend');
+  if(task){
+    for(const [key,value] of Object.entries(cats)){const item=append(el('span'),el('i','swatch'),document.createTextNode(value));item.dataset.cat=key;legend.append(item)}
+    legend.append(el('span','mass-note','В ячейке: Z, заряд ядра в e, символ, название и масса. [A] — изотоп.'));
+  }
   const status=el('p','table-status empty-status');status.setAttribute('role','status');
+  function renderPreview(){
+    const {key,label,tone,tag}=atlasLook(mode,previewElement);
+    sampler.style.setProperty('--tone',tone);
+    const number=el('span','atlas-sample-z',previewElement.z);
+    const art=append(el('div','atlas-sample-tile'),number,el('strong','',previewElement.s),el('span','',tag));
+    const caption=mode==='groups'&&typeof key==='number'?`Группа ${key} · ${previewElement.s==='H'?'Водород':label.replace('*','')}`:label;
+    const desc=append(el('div','atlas-sample-data'),el('p','atlas-label',atlasModes[mode].name),
+      el('strong','atlas-sample-name',previewElement.name),el('p','atlas-sample-detail',caption));
+    sampler.replaceChildren(art,desc);
+  }
+  function updateLegend(){
+    const cfg=atlasModes[mode], options=el('div','atlas-legend-items');
+    for(const [key,label,tone,tag=String(key)] of cfg.list){
+      const item=btn('',()=>{
+        selected=selected===key?null:key;
+        for(const chip of options.children)chip.setAttribute('aria-pressed',String(chip===item?selected===key:false));
+        filter();
+      },'atlas-chip');
+      item.setAttribute('aria-pressed',String(selected===key));
+      item.style.setProperty('--tone',tone);
+      item.append(el('span','atlas-chip-mark',tag),el('span','',label));
+      options.append(item);
+    }
+    legend.replaceChildren(el('p','atlas-label','Легенда · нажмите для подсветки'),options,
+      el('p','atlas-footnote',cfg.note+' В ячейках: Z, код режима, символ, название и атомная масса. В квадратных скобках — массовое число изотопа.'));
+  }
+  function updateMode(){
+    outer.dataset.view=mode;
+    try{localStorage.setItem('elementarium:atlas-mode',mode)}catch{}
+    for(const item of switches.children)item.setAttribute('aria-pressed',String(item.dataset.mode===mode));
+    for(const gap of gaps)gap.hidden=mode==='blocks';
+    for(const [tile,e,badge] of tiles){
+      const {key,label,tone,tag}=atlasLook(mode,e);
+      tile.dataset.viewKey=key;
+      tile.style.setProperty('--tone',tone);
+      badge.textContent=tag;
+      tile.title=`${e.name} · ${e.s==='H'&&mode==='groups'?'Группа 1, не щелочной металл':label} · Z=${e.z} · Aᵣ ${e.mass}`;
+      if(mode==='blocks'&&['Lu','Lr'].includes(e.s))position(tile,4,e.period+1);
+      else position(tile,e.x+1,e.y+1);
+    }
+    updateLegend();renderPreview();filter();
+  }
   function filter(){
     const q=input.value.trim().toLowerCase().replaceAll('ё','е');
-    const hits=tiles.filter(([,a])=>q&&(a.name.toLowerCase().replaceAll('ё','е').includes(q)||a.s.toLowerCase().includes(q)||String(a.z)===q||(a.s==='I'&&q==='йод')));
+    const active=Boolean(q)||selected!==null;
+    const hits=tiles.filter(([node,a])=>active&&
+      (selected===null||node.dataset.viewKey===String(selected))&&
+      (!q||a.name.toLowerCase().replaceAll('ё','е').includes(q)||a.s.toLowerCase().includes(q)||String(a.z)===q||(a.s==='I'&&q==='йод')));
     const matched=new Set(hits.map(([,a])=>a.s));
-    tiles.forEach(([node,a])=>{node.classList.toggle('dim',Boolean(q)&&!matched.has(a.s));node.classList.toggle('hit',q?matched.has(a.s):!userSearch&&picks.includes(a.s))});
-    status.classList.toggle('empty-status',!q);
-    status.textContent=q?(hits.length?`Найдено: ${hits.length}. Enter открывает первый результат.`:'Совпадений нет. Попробуйте символ, название или порядковый номер.'):'';
+    tiles.forEach(([node,a])=>{node.classList.toggle('dim',active&&!matched.has(a.s));node.classList.toggle('hit',active?matched.has(a.s):!userSearch&&picks.includes(a.s))});
+    status.classList.toggle('empty-status',!active);
+    status.textContent=q?(hits.length?`Найдено: ${hits.length}. Enter открывает первый результат.`:'Совпадений нет. Измените запрос или снимите подсветку в легенде.'):
+      selected!==null?`Выделено элементов: ${hits.length}.`:'';
     return hits;
   }
   input.addEventListener('input',()=>{userSearch=true;filter()});
   input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();filter()[0]?.[0].click()}});
   append(scroll,grid);append(outer,bar,scroll,legend,status);
   new ResizeObserver(()=>{if(scroll.clientWidth)update()}).observe(scroll);
-  filter();update();return outer;
+  if(task)filter();else updateMode();
+  update();return outer;
 }
 
 function showElement(e,which='atom',startOrbit){

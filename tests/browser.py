@@ -9,6 +9,7 @@ import threading
 import shutil
 import os
 from playwright.sync_api import sync_playwright, expect
+from atlas_checks import check_atlas
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 OUT = ROOT / 'test-artifacts'
@@ -40,7 +41,7 @@ def run(base, manifest):
         page.goto(site)
         tiles = page.locator('#table-target .element')
         expect(tiles).to_have_count(118)
-        heading = page.get_by_role('heading', name='Периодическая система химических элементов', exact=True)
+        heading = page.get_by_role('heading', name='Периодическая система химических элементов Д.И. Менделеева', exact=True)
         expect(heading).to_be_visible()
         expect(page.get_by_text('Д.И. Менделеева', exact=True)).to_be_visible()
         desk = page.locator('#table-target').bounding_box()
@@ -70,6 +71,7 @@ def run(base, manifest):
         page.get_by_role('link', name='Химия', exact=True).click()
         expect(heading).to_be_visible()
         page.screenshot(path=OUT/'table.png', full_page=True)
+        check_atlas(page, OUT)
         width = page.locator('.periodic').evaluate('(n) => n.offsetWidth')
         page.get_by_role('button', name='Увеличить таблицу').click()
         assert page.locator('.periodic').evaluate('(n) => n.offsetWidth') > width

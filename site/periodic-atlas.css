@@ -1,0 +1,69 @@
+/* Each view has its own palette, surface, and label system. */
+.chemistry-heading{gap:16px;margin-bottom:15px}
+.chemistry-heading h1{font-size:clamp(1.38rem,2.38vw,2.12rem);line-height:1.13;text-wrap:pretty}
+.chemistry-heading h1 span{white-space:nowrap;color:#c0d5f3;font-size:.79em;letter-spacing:-.02em}
+.periodic-atlas{--atlas-bg:#0d1728;--atlas-grid:#192b431e;--atlas-line:#3b5174;--atlas-ui:#131f34;border-color:var(--atlas-line);border-radius:16px;background:var(--atlas-bg)}
+.periodic-atlas[data-view=blocks]{--atlas-bg:#0c1a21;--atlas-grid:#77cdd614;--atlas-line:#365b62;--atlas-ui:#102329}
+.periodic-atlas[data-view=classes]{--atlas-bg:#101524;--atlas-grid:#a5baff0d;--atlas-line:#494d70;--atlas-ui:#191d30}
+.periodic-atlas[data-view=periods]{--atlas-bg:#121525;--atlas-grid:#94aafd12;--atlas-line:#494969;--atlas-ui:#1c2034}
+.periodic-atlas .table-tools{padding:9px 13px;background:var(--atlas-ui);border-color:var(--atlas-line);gap:8px 14px}
+.periodic-atlas .search input{width:min(14rem,40vw)}
+.periodic-atlas .table-scroll{background-image:linear-gradient(90deg,var(--atlas-grid) 1px,transparent 1px),linear-gradient(var(--atlas-grid) 1px,transparent 1px);background-size:22px 22px;scrollbar-color:#6585ac var(--atlas-bg)}
+.periodic-atlas .periodic{gap:5px}
+.atlas-switch{display:flex;align-items:center;gap:3px;padding:3px;border:1px solid var(--atlas-line);border-radius:10px;background:var(--atlas-bg)}
+.atlas-mode{min-height:36px;border:1px solid transparent;border-radius:7px;background:none;color:#b9c9e2;font-weight:690;font-size:.9rem;white-space:nowrap;padding:4px 11px}
+.atlas-mode:hover{color:#fff;background:#94b9ef1e}
+.atlas-mode[aria-pressed=true]{color:#fff;border-color:#789ccc88;background:#4674a65c}
+.periodic-atlas .axis{font-weight:770;font-size:.93em;font-variant-numeric:tabular-nums;color:#afc5e1}
+.periodic-atlas :is(.element,.placeholder){--surface:color-mix(in srgb,var(--tone) 30%,#0b1528);--tile-text:#f9fbff;background:var(--surface);border-color:color-mix(in srgb,var(--tone) 66%,#182439);border-radius:7px;isolation:isolate;color:#f8fbff}
+.periodic-atlas .element{display:grid;grid-template-rows:auto min-content 1fr auto;box-shadow:inset 0 1px #ffffff19,inset 0 -2px #0000003a;padding:.15em .33em .24em;line-height:1.06}
+.periodic-atlas .element>*{z-index:1}
+.periodic-atlas .element-top{font-variant-numeric:tabular-nums;letter-spacing:.015em;font-size:.82em;gap:0;align-items:center;color:#fff;opacity:1;font-weight:730}
+.periodic-atlas .element-tag{background:#07122561;border-radius:3px;padding:1px 2px;color:color-mix(in srgb,var(--tone) 64%,#fff);font-weight:800;font-size:.91em;line-height:1}
+.periodic-atlas .element strong{font-size:1.98em;line-height:1;font-weight:780;letter-spacing:-.055em;text-shadow:0 1px 2px #060e2272}
+.periodic-atlas .el-name{font-size:.77em;font-weight:670;letter-spacing:0;min-height:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.periodic-atlas .el-name-long{font-size:.68em}
+.periodic-atlas .el-mass{font-size:.74em;font-variant-numeric:tabular-nums;font-weight:530;opacity:.94}
+.periodic-atlas .element:nth-child(3n){--flip:-1}
+.periodic-atlas .element::before,.periodic-atlas .element::after{content:'';position:absolute;inset:0;pointer-events:none}
+.periodic-atlas .element:hover,.periodic-atlas .element:focus-visible{z-index:2;filter:brightness(1.22);border-color:#fff}
+.periodic-atlas .dim{opacity:.22}
+.periodic-atlas .dim:is(:hover,:focus-visible){opacity:1}
+.periodic-atlas .hit{box-shadow:inset 0 0 0 1px #fff}
+.periodic-atlas .placeholder{font-size:.82em;text-align:center;padding:2px}
+.periodic-atlas[data-view=groups] :is(.element,.placeholder){--surface:color-mix(in srgb,var(--tone) 38%,#071426)}
+.periodic-atlas[data-view=groups] .element::before{background:linear-gradient(136deg,color-mix(in srgb,var(--tone) 50%,transparent),transparent 82%);clip-path:polygon(0 0,95% 0,60% 48%,7% 76%,0 48%);transform:scaleX(var(--flip,1));opacity:.76}
+.periodic-atlas[data-view=groups] .element::after{background:linear-gradient(154deg,transparent 17%,#070b233b);clip-path:polygon(100% 11%,81% 48%,48% 62%,26% 100%,100% 100%)}
+.periodic-atlas[data-view=blocks] .element{--surface:color-mix(in srgb,var(--tone) 16%,#081d24);border-radius:2px 9px 2px 9px;border-left:3px solid var(--tone)}
+.periodic-atlas[data-view=blocks] .element::before{inset:36% 0 0 4%;background:repeating-linear-gradient(90deg,transparent 0 8px,#a2d4d52a 8px 9px),repeating-linear-gradient(transparent 0 8px,#a2d4d52a 8px 9px);mask-image:linear-gradient(115deg,transparent 35%,#000)}
+.periodic-atlas[data-view=blocks] .element::after{inset:13% 11% 22% 54%;border-right:1px solid var(--tone);border-bottom:1px solid var(--tone);opacity:.37}
+.periodic-atlas[data-view=blocks] .element-tag{text-transform:none;background:#07171d;color:var(--tone);padding-inline:3px}
+.periodic-atlas[data-view=classes] .element{--surface:color-mix(in srgb,var(--tone) 23%,#14162c);border-radius:10px;border-top:2px solid var(--tone)}
+.periodic-atlas[data-view=classes] .element::before{opacity:.27}
+.periodic-atlas[data-view=classes] .element[data-view-key=metal]::before{background:repeating-linear-gradient(167deg,transparent 0 5px,#b8d7ff70 6px 7px,transparent 8px 11px);mask-image:linear-gradient(95deg,transparent 11%,#000)}
+.periodic-atlas[data-view=classes] .element[data-view-key=semi]::before{background:radial-gradient(circle,#fff 1px,transparent 1.5px) right/6px 6px;mask-image:linear-gradient(125deg,transparent 26%,#000)}
+.periodic-atlas[data-view=classes] .element[data-view-key=nonmetal]::before{background:radial-gradient(circle at 85% 85%,transparent 22%,#b4f7d8c0 23% 24%,transparent 25% 35%,#b4f7d8c0 36% 37%,transparent 38% 47%,#b4f7d8c0 48% 49%,transparent 50%)}
+.periodic-atlas[data-view=classes] .element[data-view-key=unknown]::before{background:repeating-linear-gradient(42deg,transparent 0 5px,#c3c4dd9c 6px 7px)}
+.periodic-atlas[data-view=periods] :is(.element,.placeholder){--surface:linear-gradient(151deg,color-mix(in srgb,var(--tone) 33%,#13223c),color-mix(in srgb,var(--tone) 12%,#101930));border-radius:5px 5px 10px 10px}
+.periodic-atlas[data-view=periods] .element::before{inset:38% -9% -8% 0;background:repeating-radial-gradient(ellipse at 115% 138%,transparent 0 8px,color-mix(in srgb,var(--tone) 60%,transparent) 9px 10px,transparent 11px 15px);opacity:.45}
+.periodic-atlas[data-view=periods] .element::after{inset:auto 0 0;height:3px;background:var(--tone);opacity:.83}
+.periodic-atlas .atlas-specimen{grid-column:5/13;grid-row:2/4;display:flex;align-items:center;gap:1em;justify-self:center;align-self:center;max-width:100%;padding:.85em 1.4em .85em .85em;border:1px solid var(--atlas-line);background:var(--atlas-ui);border-radius:11px;pointer-events:none}
+.atlas-sample-tile{min-width:5.2em;min-height:5.3em;padding:.35em .6em;border:1px solid var(--tone);border-radius:7px;background:linear-gradient(136deg,color-mix(in srgb,var(--tone) 35%,var(--atlas-ui)),var(--atlas-ui));line-height:1.08;display:flex;flex-direction:column;gap:.12em;font-variant-numeric:tabular-nums}
+.atlas-sample-z{font-size:.9em;color:#e3edff}
+.atlas-sample-tile strong{font-size:2.5em;color:#fff}
+.atlas-sample-tile span:last-child{font-size:.86em;align-self:flex-end;color:var(--tone)}
+.atlas-sample-data{min-width:10em}
+.atlas-label{font-size:.78rem;text-transform:uppercase;letter-spacing:.11em;font-weight:800;color:#b9cbe8}
+.atlas-sample-data .atlas-label{font-size:.8em;margin:0 0 .4em}
+.atlas-sample-name{font-size:1.75em;line-height:1.1;display:block;margin-bottom:.3em}
+.atlas-sample-detail{color:var(--tone);font-weight:700;font-size:1em}
+.atlas-legend{padding:15px 16px 13px;background:var(--atlas-ui);border-top:1px solid var(--atlas-line)}
+.atlas-legend-items{display:flex;flex-wrap:wrap;gap:5px 7px;margin:9px 0}
+.atlas-chip{min-height:34px;display:inline-flex;align-items:center;gap:6px;border:1px solid color-mix(in srgb,var(--tone) 36%,var(--atlas-ui));border-radius:7px;padding:4px 7px 4px 4px;background:color-mix(in srgb,var(--tone) 10%,var(--atlas-ui));color:#f3f6ff;font-size:.84rem;text-align:left;line-height:1.15}
+.atlas-chip-mark{min-width:1.7rem;padding:3px 4px;text-align:center;border-radius:4px;background:var(--tone);color:#091223;font-size:.8rem;font-weight:800;font-variant-numeric:tabular-nums}
+.atlas-chip:is(:hover,[aria-pressed=true]){border-color:var(--tone);background:color-mix(in srgb,var(--tone) 23%,var(--atlas-ui))}
+.atlas-chip[aria-pressed=true]{box-shadow:inset 0 0 0 1px var(--tone)}
+.atlas-footnote{font-size:.83rem;color:#b8c6df}
+.periodic-atlas .table-status{padding-top:6px;background:var(--atlas-ui)}
+@media(max-width:980px){.periodic-atlas .search{order:2}.periodic-atlas .tool-group{order:3}}
+@media(max-width:690px){.chemistry-heading h1{padding-right:0}.chemistry-heading .lab-kicker{padding-right:58px}.atlas-mode{padding-inline:7px}.periodic-atlas .table-tools{padding-inline:8px}.periodic-atlas .search input{width:min(10rem,43vw)}.periodic-atlas .table-tools .search{font-size:0}.atlas-legend{padding:12px 9px}.atlas-chip{min-height:36px}}

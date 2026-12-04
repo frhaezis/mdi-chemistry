@@ -6,6 +6,7 @@ import subprocess
 import sys
 from playwright.sync_api import sync_playwright, expect
 from game_checks import check_games
+from atlas_checks import check_atlas
 ROOT=Path(__file__).resolve().parents[1]
 assignment=json.loads((ROOT/'site/data/homework.json').read_text())['assignments'][0]
 server=subprocess.Popen(['node',str(ROOT/'reports/test-server.mjs'), *sys.argv[1:]],stdout=subprocess.PIPE,text=True)
@@ -22,6 +23,7 @@ try:
             expect(p.locator('.element')).to_have_count(118)
         game_page=browser.new_page(viewport={'width':1366,'height':900})
         game_page.goto(url)
+        check_atlas(game_page)
         check_games(game_page)
         game_page.close()
         about = browser.new_page(viewport={'width':390,'height':844})
