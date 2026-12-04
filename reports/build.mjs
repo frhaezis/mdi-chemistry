@@ -16,7 +16,20 @@ await walk(site);
 assets['/data/service.json']={type:types['.json'],body:JSON.stringify({mode:'hosted'})};
 const auth=await readFile(join(root,'worker/auth.js'),'utf8');
 const worker=await readFile(join(root,'worker/api.js'),'utf8');
-await mkdir(join(dist,'server'),{recursive:true});
-await mkdir(join(dist,'.openai'),{recursive:true});
-await copyFile(join(root,'../.openai/hosting.json'),join(dist,'.openai/hosting.json'));
-await writeFile(join(dist,'server/index.js'),auth+'\n'+worker+'\nconst assets = '+JSON.stringify(assets)+';\nexport default application(assets, JSON.parse(assets["/data/homework.json"].body));\n');
+const source=auth+'\n'+worker+'\nconst assets = '+JSON.stringify(assets)+';\n';
+const app='application(assets, JSON.parse(assets["/data/homework.json"].body))';
+const pagesR2=process.argv.includes('--pages-r2');
+if(process.argv.includes('--pages')||pagesR2){
+  const dir=join(dist,pagesR2?'pages-r2':'pages');
+  const storage=pagesR2?'':await readFile(join(root,'cloudflare/d1.js'),'utf8');
+  const bucket=pagesR2?'env.BUCKET':'env.DB?d1Bucket(env.DB):null';
+  await mkdir(dir,{recursive:true});
+  await writeFile(join(dir,'_worker.js'),source+storage+'\nconst deployed='+app+';\n'+
+    `export default {fetch(request,env){return deployed.fetch(request,{BUCKET:${bucket},AUTH_SECRET:env.AUTH_SECRET,TEACHER_PASSWORD:env.TEACHER_PASSWORD})}};\n`);
+  await copyFile(join(root,'cloudflare/fallback.html'),join(dir,'index.html'));
+}else{
+  await mkdir(join(dist,'server'),{recursive:true});
+  await mkdir(join(dist,'.openai'),{recursive:true});
+  await copyFile(join(root,'../.openai/hosting.json'),join(dist,'.openai/hosting.json'));
+  await writeFile(join(dist,'server/index.js'),source+'export default '+app+';\n');
+}

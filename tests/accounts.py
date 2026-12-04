@@ -1,12 +1,13 @@
-"""Browser integration for the exact built Worker, with isolated in-memory R2."""
+"""Browser integration for the exact built Worker, with isolated R2 or SQLite storage."""
 import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 from playwright.sync_api import sync_playwright, expect
 ROOT=Path(__file__).resolve().parents[1]
 assignment=json.loads((ROOT/'site/data/homework.json').read_text())['assignments'][0]
-server=subprocess.Popen(['node',str(ROOT/'reports/test-server.mjs')],stdout=subprocess.PIPE,text=True)
+server=subprocess.Popen(['node',str(ROOT/'reports/test-server.mjs'), *sys.argv[1:]],stdout=subprocess.PIPE,text=True)
 try:
     url=server.stdout.readline().strip()
     assert url.startswith('http://127.0.0.1:')

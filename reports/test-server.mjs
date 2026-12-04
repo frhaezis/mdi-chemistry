@@ -1,7 +1,10 @@
 import http from 'node:http';
 import {Readable} from 'node:stream';
 import {randomUUID} from 'node:crypto';
-import worker from './dist/server/index.js';
+const pages=process.argv.includes('--pages');
+const pagesR2=process.argv.includes('--pages-r2');
+const {default:worker}=await import(pagesR2?'./dist/pages-r2/_worker.js':pages?'./dist/pages/_worker.js':'./dist/server/index.js');
+const db=pages?(await import('./cloudflare/sqlite.mjs')).sqliteD1():undefined;
 
 const data=new Map();
 const matches=(headers,etag)=>!headers||(
@@ -26,7 +29,7 @@ const server=http.createServer(async(req,res)=>{
     const method=req.method;
     const body=['GET','HEAD'].includes(method)?undefined:Readable.toWeb(req);
     const request=new Request('http://'+req.headers.host+req.url,{method,headers:req.headers,body,duplex:'half'});
-    const response=await worker.fetch(request,{BUCKET:bucket,AUTH_SECRET:'test-only-key',TEACHER_PASSWORD:'teacher-test-90'});
+    const response=await worker.fetch(request,{BUCKET:bucket,DB:db,AUTH_SECRET:'test-only-key',TEACHER_PASSWORD:'teacher-test-90'});
     res.writeHead(response.status,Object.fromEntries(response.headers));
     res.end(Buffer.from(await response.arrayBuffer()));
   }catch(error){res.writeHead(500).end(String(error))}
