@@ -19,6 +19,20 @@ try:
         for p in (teacher,student,new_device):
             p.goto(url)
             expect(p.locator('.element')).to_have_count(118)
+        about = browser.new_page(viewport={'width':390,'height':844})
+        about.goto(url)
+        about.get_by_role('link', name='О программе', exact=True).click()
+        expect(about).to_have_url(url+'about/')
+        expect(about.get_by_role('heading', name='Занятия по химии с «Элементариумом»')).to_be_visible()
+        expect(about.get_by_role('heading', name='Как ребёнок работает на сайте')).to_be_visible()
+        expect(about.get_by_role('heading', name='Фируз Абдуллаев', exact=True)).to_be_visible()
+        assert 'mailto:' not in about.content() and 'tel:' not in about.content()
+        assert about.locator('body').evaluate('n=>n.scrollWidth')==390
+        short=about.request.get(url+'about',max_redirects=0)
+        assert short.status==308 and short.headers['location']==url+'about/'
+        about.get_by_role('link', name='Открыть таблицу', exact=True).click()
+        expect(about.locator('.element')).to_have_count(118)
+        about.close()
         assert teacher.request.get(url+'api/teacher/reports').status==401
         assert teacher.request.get(url+'data/homework.json').status==401
         assert teacher.request.get(url+'api/teacher/reports',headers={'oai-authenticated-user-id':'spoof','oai-authenticated-user-email':'teacher@test.invalid'}).status==401

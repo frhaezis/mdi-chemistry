@@ -15,7 +15,7 @@
     <div class="top-inner">
       <a class="brand" href="#table"><img src="icon.svg" alt="" width="34" height="34"><span>Элементариум</span></a>
       <nav aria-label="Учебные разделы">
-        <a href="#table" data-nav="table">Химия</a><a href="#biology" data-nav="biology">Биология</a>
+        <a href="#table" data-nav="table">Химия</a><a href="#biology" data-nav="biology">Биология</a><a href="#physics" data-nav="physics">Физика</a>
       </nav>
       <a class="button primary account-nav" id="account-nav" href="#login" hidden>Войти</a>
       <div class="role-switch" role="group" aria-label="Режим работы">
@@ -39,6 +39,9 @@
     <section id="view-biology" hidden>
       <header class="route-header"><h1 class="section-title">Биология</h1><p class="intro">Раздел в подготовке.</p></header>
     </section>
+    <section id="view-physics" hidden>
+      <header class="route-header"><h1 class="section-title">Физика</h1><p class="intro">Раздел в подготовке.</p></header>
+    </section>
     <section id="view-homework" hidden></section>
     <section id="view-archive" hidden></section>
     <section id="view-teacher" hidden></section>
@@ -48,7 +51,7 @@
   </main>
   <footer class="footer">
     <div><span class="footer-brand">Элементариум</span><span>Учебная лаборатория химии</span></div>
-    <button class="text-btn" id="sources-open">Источники и модели</button>
+    <div class="footer-links"><a class="footer-about" href="about/">О программе</a><button class="text-btn" id="sources-open">Источники и модели</button></div>
   </footer>
   <dialog id="homework-drawer" class="homework-drawer" aria-labelledby="homework-drawer-title">
     <div class="drawer-header">

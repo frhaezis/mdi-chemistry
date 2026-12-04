@@ -86,10 +86,12 @@ export function application(assets,catalog){
     if(!path.startsWith('/api/')){
       if(method!=='GET'&&method!=='HEAD')return new Response('Method not allowed',{status:405});
       if(path==='/data/homework.json'&&!(await currentUser(request,env)))return fail('Войдите, чтобы открыть ДЗ.',401);
-      const asset=assets[path==='/'?'/index.html':path];
+      if(path==='/about')return Response.redirect(new URL('/about/',url),308);
+      const assetPath=path==='/'?'/index.html':path==='/about/'?'/about/index.html':path;
+      const asset=assets[assetPath];
       if(!asset)return new Response('Не найдено',{status:404});
       return new Response(method==='HEAD'?null:asset.body,{headers:{'Content-Type':asset.type,
-        'Cache-Control':path==='/data/homework.json'?'no-store':path==='/'||path.endsWith('.html')?'no-cache':'public, max-age=300',
+        'Cache-Control':path==='/data/homework.json'?'no-store':assetPath.endsWith('.html')?'no-cache':'public, max-age=300',
         'X-Content-Type-Options':'nosniff','Referrer-Policy':'same-origin'}});
     }
     try{

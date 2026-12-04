@@ -106,3 +106,6 @@ dialog{color:var(--text);background:var(--panel);border:1px solid #466185;border
 .drawer-assignment .button,.drawer-archive .button{margin-top:12px}
 .drawer-archive{margin-top:18px;padding:15px 2px 0;border-top:1px solid var(--line)}
 @media(max-width:690px){.page{padding-top:18px}.homework-open{top:18px;padding-inline:8px}.chemistry-heading{padding-right:64px}}
+.footer-links{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:6px 16px}
+.footer-about{color:var(--muted);text-decoration:none}
+.footer-about:hover,.footer-about:focus-visible{color:var(--text);text-decoration:underline}

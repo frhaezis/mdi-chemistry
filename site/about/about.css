@@ -1,0 +1,16 @@
+.about-back{margin-left:auto;font-size:.86rem}
+.about-wrap{width:min(980px,calc(100% - 64px));padding-block:44px 38px}
+.about-intro{padding:10px 0 29px}
+.about-intro h1{max-width:22ch;font-size:clamp(2rem,4.8vw,3.8rem);font-weight:730}
+.about-intro .intro{max-width:63ch}
+.about-teacher{padding:20px 24px;border:1px solid #3b5275;border-radius:13px;background:#17253a}
+.about-teacher h2,.about-steps h2,.about-see h2{font-size:clamp(1.2rem,2.4vw,1.52rem);margin-bottom:9px}
+.about-teacher p:last-child,.about-steps p,.about-see p{color:var(--muted)}
+.about-teacher .button{margin-top:12px}
+.about-steps{margin-block:32px}
+.about-steps ol{margin:13px 0 0;padding-left:1.55rem}
+.about-steps li{padding:12px 0 12px 6px;border-bottom:1px solid var(--line)}
+.about-steps li::marker{font-weight:700;color:var(--accent)}
+.about-steps h3{margin:0 0 4px;font-size:1.08rem}
+.about-see{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+@media(max-width:620px){.about-wrap{width:calc(100% - 36px);padding-top:27px}.about-teacher{padding:16px}}

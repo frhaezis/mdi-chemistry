@@ -467,7 +467,7 @@ function showTeacher(){
 async function route(){
   const version=++routing,pieces=location.hash.slice(1).split('/');
   const [raw,id,part]=pieces;
-  let active=['biology','archive','homework','teacher','login','account'].includes(raw)?raw:'table';
+  let active=['biology','physics','archive','homework','teacher','login','account'].includes(raw)?raw:'table';
   if(drawer.open)drawer.close();
   const teacher=active==='teacher';
   if(!teacher){
@@ -476,7 +476,7 @@ async function route(){
     if(teacherUnlocked)setTeacherAccess(false);
     $('#view-teacher').replaceChildren();
   }
-  if(service.mode==='external'&&!['table','biology'].includes(active)){
+  if(service.mode==='external'&&!['table','biology','physics'].includes(active)){
     const dest=new URL(service.origin);
     dest.hash=active==='teacher'?'#teacher':location.hash;
     location.assign(dest.href);return;
@@ -498,11 +498,11 @@ async function route(){
   $('#account-nav').textContent=session.signedIn?(session.teacher?'Кабинет учителя':'Мой аккаунт'):'Войти';
   $('#mode-student').setAttribute('aria-pressed',String(!teacher));
   $('#mode-teacher').setAttribute('aria-pressed',String(teacher));
-  for(const name of ['table','biology','homework','archive','teacher','login','account'])$('#view-'+name).hidden=name!==active;
+  for(const name of ['table','biology','physics','homework','archive','teacher','login','account'])$('#view-'+name).hidden=name!==active;
   document.querySelectorAll('[data-nav]').forEach(n=>{if(n.dataset.nav===active||(n.dataset.nav==='table'&&['homework','archive'].includes(active)))n.setAttribute('aria-current','page');else n.removeAttribute('aria-current')});
   if(active==='table'){
     if(!tableMounted){$('#table-target').append(makeTable());tableMounted=true}
-  }else if(active==='biology')return;
+  }else if(['biology','physics'].includes(active))return;
   else if(active==='homework'){
     if(hosted()){
       const a=assignments.find(x=>x.id===id)||current,target=$('#view-homework');
