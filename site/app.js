@@ -159,18 +159,19 @@ function makeTable(task=false,picks=[]){
   }
   function updateLegend(){
     const cfg=atlasModes[mode], options=el('div','atlas-legend-items');
+    const series=el('div','atlas-legend-items atlas-legend-series');
     for(const [key,label,tone,tag=String(key)] of cfg.list){
       const item=btn('',()=>{
         selected=selected===key?null:key;
-        for(const chip of options.children)chip.setAttribute('aria-pressed',String(chip===item?selected===key:false));
+        for(const chip of legend.querySelectorAll('.atlas-chip'))chip.setAttribute('aria-pressed',String(chip===item&&selected===key));
         filter();
       },'atlas-chip');
       item.setAttribute('aria-pressed',String(selected===key));
       item.style.setProperty('--tone',tone);
       item.append(el('span','atlas-chip-mark',tag),el('span','',label));
-      options.append(item);
+      (mode==='groups'&&typeof key!=='number'?series:options).append(item);
     }
-    legend.replaceChildren(el('p','atlas-label','Легенда · нажмите для подсветки'),options,
+    legend.replaceChildren(el('p','atlas-label','Легенда · нажмите для подсветки'),options,...(series.childElementCount?[series]:[]),
       el('p','atlas-footnote',cfg.note+' В ячейках: Z, код режима, символ, название и атомная масса. В квадратных скобках — массовое число изотопа.'));
   }
   function updateMode(){

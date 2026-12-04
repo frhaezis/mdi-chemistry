@@ -12,11 +12,9 @@ const blocks=[
   ['d','d-блок','#c299ff','d'],['f','f-блок','#a9e77f','f'],
 ];
 const classes=[
-  ['metal','Металлы','#94c4ff','М'],['semi','Металлоиды','#e7b6ff','Мд'],
-  ['nonmetal','Неметаллы','#9cebcf','Нм'],['unknown','Класс не установлен','#c5c7d7','?'],
+  ['metal','Металлы','#ffb46f','М'],['semi','Металлоиды','#dfb5ff','Мд'],
+  ['nonmetal','Неметаллы','#74e7ff','Нм'],['unknown','Класс не установлен','#c5c7d7','?'],
 ];
-const periods=['#73dce3','#88dfb7','#c5e28c','#ffda7c','#ffa77f','#f596b7','#c6a9ff']
-  .map((tone,i)=>[i+1,`Период ${i+1}`,tone]);
 const groupKey=e=>e.group??(e.cat==='lanth'?'ln':'an');
 const blockKey=e=>e.z===2||e.group===1||e.group===2?'s':e.group>=13?'p':
   (e.cat==='lanth'||e.cat==='act')&&e.s!=='Lu'&&e.s!=='Lr'?'f':'d';
@@ -29,8 +27,6 @@ export const atlasModes={
     note:'Блоки названы по типам подуровней. Гелий (1s²) относится к s-блоку. Здесь Lu и Lr показаны в d-блоке под Sc и Y.'},
   classes:{label:'Классы', name:'Металлы и неметаллы', list:classes, key:classKey,
     note:'Классы показаны по набору данных сайта. Граница между металлами и неметаллами условна, особенно для самых тяжёлых элементов.'},
-  periods:{label:'Периоды', name:'Семь горизонтальных рядов', list:periods, key:e=>e.period,
-    note:'Номер периода — номер строки. Вынесенные лантаноиды и актиноиды относятся к периодам 6 и 7.'},
 };
 export function atlasLook(mode,element){
   const cfg=atlasModes[mode], key=cfg.key(element);

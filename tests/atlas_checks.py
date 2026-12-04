@@ -8,8 +8,18 @@ def check_atlas(page, screenshots=None):
     oxygen = table.locator('[data-symbol="O"]')
     helium = table.locator('[data-symbol="He"]')
     lutetium = table.locator('[data-symbol="Lu"]')
+    hydrogen = table.locator('[data-symbol="H"]')
     expect(table).to_have_attribute('data-view', 'groups')
+    expect(choices.get_by_role('button')).to_have_count(3)
+    expect(choices.get_by_role('button', name='Периоды')).to_have_count(0)
     expect(helium).to_have_attribute('data-view-key', '18')
+    groups = table.locator('.atlas-legend-items:not(.atlas-legend-series)')
+    expect(groups.locator('button')).to_have_count(18)
+    assert groups.evaluate("(n) => getComputedStyle(n).gridTemplateColumns.split(' ').length") == 6
+    bounds = groups.locator('button').evaluate_all('(nodes) => nodes.map(n => [n.offsetWidth,n.offsetHeight,n.offsetTop])')
+    assert len({width for width, _, _ in bounds}) <= 2
+    assert len({height for _, height, _ in bounds}) == 1
+    assert len({top for _, _, top in bounds}) == 3
     chalcogens = table.get_by_role('button', name='16 Халькогены')
     chalcogens.click()
     expect(chalcogens).to_have_attribute('aria-pressed', 'true')
@@ -17,13 +27,18 @@ def check_atlas(page, screenshots=None):
     expect(oxygen).to_have_class('element hit')
     chalcogens.click()
     expect(table.locator('.element.hit')).to_have_count(0)
+    lanthanides = table.locator('.atlas-legend-series').get_by_role('button', name='La–Lu Лантаноиды')
+    lanthanides.click()
+    expect(table.locator('.element.hit')).to_have_count(15)
+    chalcogens.click()
+    expect(lanthanides).to_have_attribute('aria-pressed', 'false')
+    chalcogens.click()
     if screenshots:
         page.evaluate('window.scrollTo(0,0)')
         page.screenshot(path=screenshots/'atlas-groups.png', full_page=True)
     for name, mode, oxygen_tag in [
         ('s / p / d / f', 'blocks', 'p'),
         ('Классы', 'classes', 'nonmetal'),
-        ('Периоды', 'periods', '2'),
     ]:
         choices.get_by_role('button', name=name, exact=True).click()
         expect(table).to_have_attribute('data-view', mode)
@@ -36,20 +51,25 @@ def check_atlas(page, screenshots=None):
             table.get_by_role('button', name='f f-блок').click()
             expect(table.locator('.element.hit')).to_have_count(28)
             table.get_by_role('button', name='f f-блок').click()
-        elif mode == 'periods':
+            assert 'repeating-radial-gradient' in helium.evaluate("(n) => getComputedStyle(n,'::before').backgroundImage")
+        else:
             assert lutetium.evaluate('(n) => n.style.gridRow') == '9'
-            table.get_by_role('button', name='6 Период 6').click()
-            expect(table.locator('.element.hit')).to_have_count(32)
-            table.get_by_role('button', name='6 Период 6').click()
+            metal = table.locator('[data-symbol="Fe"]')
+            assert 'rgb(121, 62, 32)' in metal.evaluate('(n) => getComputedStyle(n).backgroundImage')
+            assert 'rgb(7, 88, 115)' in hydrogen.evaluate('(n) => getComputedStyle(n).backgroundImage')
         if screenshots:
             page.evaluate('window.scrollTo(0,0)')
             page.screenshot(path=screenshots/f'atlas-{mode}.png', full_page=True)
     page.reload()
-    expect(table).to_have_attribute('data-view', 'periods')
+    expect(table).to_have_attribute('data-view', 'classes')
+    page.evaluate("localStorage.setItem('elementarium:atlas-mode','periods')")
+    page.reload()
+    expect(table).to_have_attribute('data-view', 'groups')
     desktop = page.viewport_size
     page.set_viewport_size({'width': 390, 'height': 820})
     choices.get_by_role('button', name='Группы', exact=True).click()
     expect(table).to_have_attribute('data-view', 'groups')
+    assert groups.evaluate("(n) => getComputedStyle(n).gridTemplateColumns.split(' ').length") == 2
     assert page.locator('body').evaluate('(n) => n.scrollWidth') == 390
     assert table.locator('.table-scroll').evaluate('(n) => n.scrollWidth > n.clientWidth')
     if desktop:
