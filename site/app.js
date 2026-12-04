@@ -147,6 +147,12 @@ function makeTable(task=false,picks=[]){
     legend.append(el('span','mass-note','В ячейке: Z, заряд ядра в e, символ, название и масса. [A] — изотоп.'));
   }
   const status=el('p','table-status empty-status');status.setAttribute('role','status');
+  const selection=el('div','atlas-selection');
+  const selectionCode=el('span','atlas-selection-code');selectionCode.setAttribute('aria-hidden','true');
+  const selectionName=el('h3','atlas-selection-name');
+  const selectionCount=el('p','atlas-selection-count');
+  selection.hidden=true;
+  selection.append(selectionCode,append(el('div',''),selectionName,selectionCount));
   function renderPreview(){
     const {key,label,tone,tag}=atlasLook(mode,previewElement);
     sampler.style.setProperty('--tone',tone);
@@ -171,7 +177,7 @@ function makeTable(task=false,picks=[]){
       item.append(el('span','atlas-chip-mark',tag),el('span','',label));
       (mode==='groups'&&typeof key!=='number'?series:options).append(item);
     }
-    legend.replaceChildren(el('p','atlas-label','Легенда · нажмите для подсветки'),options,...(series.childElementCount?[series]:[]),
+    legend.replaceChildren(el('p','atlas-label','Легенда · нажмите для подсветки'),options,...(series.childElementCount?[series]:[]),selection,
       el('p','atlas-footnote',cfg.note+' В ячейках: Z, код режима, символ, название и атомная масса. В квадратных скобках — массовое число изотопа.'));
   }
   function updateMode(){
@@ -199,9 +205,19 @@ function makeTable(task=false,picks=[]){
     if(!task){
       const matchingSeries=new Set(hits.map(([,a])=>a.cat));
       for(const gap of gaps)gap.hidden=mode==='blocks'||(active&&!matchingSeries.has(gap.dataset.cat));
+      selection.hidden=selected===null;
+      if(selected!==null){
+        const [key,label,tone,tag=String(selected)]=atlasModes[mode].list.find(([id])=>id===selected);
+        selection.style.setProperty('--tone',tone);
+        selectionCode.textContent=tag;
+        selectionName.textContent=label;
+        const total=q?tiles.filter(([node])=>node.dataset.viewKey===String(key)).length:hits.length;
+        selectionCount.textContent=q?`Найдено по запросу: ${hits.length} из ${total}`:`Выделено элементов: ${total}`;
+      }
     }
     tiles.forEach(([node,a])=>{node.classList.toggle('dim',active&&!matched.has(a.s));node.classList.toggle('hit',active?matched.has(a.s):!userSearch&&picks.includes(a.s))});
     status.classList.toggle('empty-status',!active);
+    status.classList.toggle('atlas-status-sr',selected!==null&&!q);
     status.textContent=q?(hits.length?`Найдено: ${hits.length}. Enter открывает первый результат.`:'Совпадений нет. Измените запрос или снимите подсветку в легенде.'):
       selected!==null?`Выделено элементов: ${hits.length}.`:'';
     return hits;

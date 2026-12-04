@@ -61,7 +61,12 @@
 .atlas-chip:is(:hover,[aria-pressed=true]){border-color:var(--tone);background:color-mix(in srgb,var(--tone) 23%,var(--atlas-ui))}
 .atlas-chip[aria-pressed=true]{box-shadow:inset 0 0 0 1px var(--tone)}
 .atlas-footnote{font-size:.83rem;color:#b8c6df}
+.atlas-selection{display:flex;align-items:center;gap:12px;padding:9px 13px;margin:12px 0 10px;border:1px solid color-mix(in srgb,var(--tone) 60%,var(--atlas-ui));border-inline-start:4px solid var(--tone);border-radius:8px;background:linear-gradient(110deg,color-mix(in srgb,var(--tone) 20%,var(--atlas-ui)),var(--atlas-ui) 80%)}
+.atlas-selection-code{flex:none;display:grid;place-items:center;min-width:2.5rem;min-height:2.5rem;padding:3px 6px;border-radius:6px;background:var(--tone);color:#091223;font-size:.95rem;font-weight:850;font-variant-numeric:tabular-nums}
+.atlas-selection-name{font-size:clamp(1.05rem,2vw,1.3rem);line-height:1.15;color:var(--tone)}
+.atlas-selection-count{margin-top:3px;color:#e0e9fa;font-size:.87rem;font-variant-numeric:tabular-nums}
 .periodic-atlas .table-status{padding-top:6px;background:var(--atlas-ui)}
+.periodic-atlas .table-status.atlas-status-sr{position:absolute;width:1px;height:1px;min-height:0;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 @media(max-width:980px){.periodic-atlas .search{order:2}.periodic-atlas .tool-group{order:3}}
 @media(max-width:690px){.chemistry-heading h1{padding-right:0}.chemistry-heading .lab-kicker{padding-right:58px}.atlas-mode{padding-inline:7px}.periodic-atlas .table-tools{padding-inline:8px}.periodic-atlas .search input{width:min(10rem,43vw)}.periodic-atlas .table-tools .search{font-size:0}.atlas-legend{padding:12px 9px}.atlas-chip{min-height:36px}}
 
