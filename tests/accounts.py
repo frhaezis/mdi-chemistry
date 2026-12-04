@@ -26,6 +26,23 @@ try:
         expect(about.get_by_role('heading', name='Занятия по химии с «Элементариумом»')).to_be_visible()
         expect(about.get_by_role('heading', name='Как ребёнок работает на сайте')).to_be_visible()
         expect(about.get_by_role('heading', name='Фируз Абдуллаев', exact=True)).to_be_visible()
+        videos=about.get_by_role('region',name='Лекции и интервью')
+        expect(videos.locator('iframe')).to_have_count(0)
+        expect(videos.get_by_role('link',name='Открыть в VK Видео')).to_have_count(3)
+        about.route('https://vkvideo.ru/video_ext.php?*',lambda route: route.fulfill(
+            status=200,content_type='text/html',body='<p>VK Video test frame</p>'))
+        for title,owner,video_id,original in [
+            ('Пшеница, засуха, свет','-73339622','456239425','https://vkvideo.ru/live-73339622_456239425'),
+            ('Агрофотоника и сельское хозяйство','-35525391','456241081','https://vk.com/video-35525391_456241081'),
+            ('Как книги по истории привели меня в биологию','-35525391','456241020','https://vk.com/video-35525391_456241020'),
+        ]:
+            card=videos.get_by_role('listitem').filter(has=about.get_by_role('heading',name=title,exact=True))
+            expect(card.get_by_role('link',name='Открыть в VK Видео')).to_have_attribute('href',original)
+            card.get_by_role('link',name=title,exact=True).press('Enter')
+            player=card.locator('iframe')
+            expect(player).to_have_attribute('title',title)
+            assert f'oid={owner}&id={video_id}&' in player.get_attribute('src')
+            expect(player.content_frame.get_by_text('VK Video test frame')).to_be_visible()
         assert 'mailto:' not in about.content() and 'tel:' not in about.content()
         assert about.locator('body').evaluate('n=>n.scrollWidth')==390
         short=about.request.get(url+'about',max_redirects=0)
