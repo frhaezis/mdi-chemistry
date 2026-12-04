@@ -3,10 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Интерактивная таблица Менделеева и практикум по строению атома, периодическому закону и химической связи.">
-  <title>Элементариум — практикум по химии</title>
+  <meta name="description" content="Элементариум — учебная лаборатория химии, биологии и физики. Интерактивная таблица Менделеева, модели и мини-игры.">
+  <title>Элементариум — химия, биология и физика</title>
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="laboratory.css">
   <script type="module" src="app.js"></script>
 </head>
 <body>
@@ -15,7 +16,9 @@
     <div class="top-inner">
       <a class="brand" href="#table"><img src="icon.svg" alt="" width="34" height="34"><span>Элементариум</span></a>
       <nav aria-label="Учебные разделы">
-        <a href="#table" data-nav="table">Химия</a><a href="#biology" data-nav="biology">Биология</a><a href="#physics" data-nav="physics">Физика</a>
+        <a href="#table" data-nav="table" style="--nav-tone:#94bdff">Химия</a>
+        <a href="#biology" data-nav="biology" style="--nav-tone:#a7e8ad">Биология</a>
+        <a href="#physics" data-nav="physics" style="--nav-tone:#fad18b">Физика</a>
       </nav>
       <a class="button primary account-nav" id="account-nav" href="#login" hidden>Войти</a>
       <div class="role-switch" role="group" aria-label="Режим работы">
@@ -31,16 +34,45 @@
     </button>
     <section id="view-table" hidden>
       <header class="chemistry-heading">
-        <h1>Периодическая система химических элементов</h1>
-        <p>Д.И. Менделеева</p>
+        <div>
+          <p class="lab-kicker">Химия <span></span> Атомы и вещества</p>
+          <h1>Периодическая система химических элементов</h1>
+          <p>Д.И. Менделеева</p>
+        </div>
+        <button class="lab-launch" type="button" data-game="chemistry">
+          <span class="lab-mini-icon" aria-hidden="true">?</span>
+          <span><small>Мини-игра</small><strong>Угадай элемент</strong></span>
+        </button>
       </header>
       <div id="table-target"></div>
     </section>
     <section id="view-biology" hidden>
-      <header class="route-header"><h1 class="section-title">Биология</h1><p class="intro">Раздел в подготовке.</p></header>
+      <header class="lab-hero">
+        <div class="lab-copy">
+          <p class="lab-kicker">Лаборатория <span></span> Живые системы</p>
+          <h1>Биология</h1>
+          <p class="lab-intro">Начни с клетки. Узнай, где в ней хранятся хромосомы, собираются белки и образуются сахара из углекислого газа и воды.</p>
+        </div>
+        <figure class="lab-plate"><img src="art/cell.svg" alt="" width="620" height="420"><figcaption>Растительная клетка · учебная схема</figcaption></figure>
+      </header>
+      <section class="lab-practice" aria-labelledby="biology-practice">
+        <div><p class="lab-kicker">Мини-игра <span></span> 6 раундов</p><h2 id="biology-practice">Кто работает в клетке?</h2><p>Выбери структуру по её задаче и найди её на схеме.</p></div>
+        <button class="lab-action" type="button" data-game="biology">Начать игру</button>
+      </section>
     </section>
     <section id="view-physics" hidden>
-      <header class="route-header"><h1 class="section-title">Физика</h1><p class="intro">Раздел в подготовке.</p></header>
+      <header class="lab-hero">
+        <div class="lab-copy">
+          <p class="lab-kicker">Лаборатория <span></span> Силы и движение</p>
+          <h1>Физика</h1>
+          <p class="lab-intro">Что перевесит: тяжёлый груз рядом с опорой или лёгкий на дальнем конце? Проверь, как работает рычаг.</p>
+        </div>
+        <figure class="lab-plate"><img src="art/lever.svg" alt="" width="620" height="420"><figcaption>Рычаг · масса и расстояние до опоры</figcaption></figure>
+      </header>
+      <section class="lab-practice" aria-labelledby="physics-practice">
+        <div><p class="lab-kicker">Мини-игра <span></span> 6 раундов</p><h2 id="physics-practice">Что перевесит?</h2><p>Сделай прогноз. Рычаг покажет результат, а под схемой появится расчёт.</p></div>
+        <button class="lab-action" type="button" data-game="physics">Начать игру</button>
+      </section>
     </section>
     <section id="view-homework" hidden></section>
     <section id="view-archive" hidden></section>
@@ -50,7 +82,7 @@
     <p id="app-error" role="alert" hidden></p>
   </main>
   <footer class="footer">
-    <div><span class="footer-brand">Элементариум</span><span>Учебная лаборатория химии</span></div>
+    <div><span class="footer-brand">Элементариум</span><span>Учебная лаборатория естественных наук</span></div>
     <div class="footer-links"><a class="footer-about" href="about/">О программе</a><button class="text-btn" id="sources-open">Источники и модели</button></div>
   </footer>
   <dialog id="homework-drawer" class="homework-drawer" aria-labelledby="homework-drawer-title">
@@ -61,6 +93,7 @@
     <div class="drawer-content" id="homework-drawer-content"></div>
   </dialog>
   <dialog id="element-dialog" class="element-dialog" aria-labelledby="element-title"></dialog>
+  <dialog id="lab-game" class="lab-game" aria-labelledby="lab-game-title"></dialog>
   <dialog id="sources-dialog" class="sources-dialog" aria-labelledby="sources-title">
     <div class="dialog-body"><button class="icon close" aria-label="Закрыть">×</button>
     <p class="eyebrow">СПРАВКА</p><h2 id="sources-title">Источники и модели</h2>

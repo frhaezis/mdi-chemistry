@@ -1,0 +1,79 @@
+body{--lab-dark:#102038;--lab-border:#405572;--lab-soft:#192b45;--lab-ink:#102038;--lab-glow:#223b61;--top-bg:#111b2c;--ambient:#1a2e50}
+body[data-subject=biology]{--bg:#0e1a16;--panel:#172821;--panel2:#1d3329;--line:#344e41;--text:#effaf2;--muted:#bad0c1;--accent:#a7e8ad;--lab-dark:#10251c;--lab-border:#527760;--lab-soft:#213b2d;--lab-ink:#10291b;--lab-glow:#32543e;--top-bg:#13221b;--ambient:#264635}
+body[data-subject=physics]{--bg:#171421;--panel:#231d30;--panel2:#2c243a;--line:#4c3e60;--text:#fbf5ff;--muted:#d0c3dc;--accent:#fad18b;--lab-dark:#22192f;--lab-border:#6a567f;--lab-soft:#332743;--lab-ink:#321e15;--lab-glow:#513a68;--top-bg:#20192c;--ambient:#402d55}
+body{background:radial-gradient(ellipse at 34% -15%,var(--ambient) 0,transparent 55rem),var(--bg)}
+.top{background:var(--top-bg);border-color:var(--line)}
+.top-inner nav{padding:4px;border:1px solid var(--line);border-radius:11px;gap:3px;background:color-mix(in srgb,var(--bg) 72%,transparent)}
+.top-inner nav a{position:relative;display:flex;align-items:center;gap:7px;min-height:36px;padding:6px 12px}
+.top-inner nav a::before,.lab-kicker span{content:'';flex:none;width:6px;height:6px;border-radius:50%;background:var(--nav-tone,var(--accent))}
+.top-inner nav a[aria-current=page]{color:var(--nav-tone);background:color-mix(in srgb,var(--nav-tone) 15%,var(--panel))}
+.top-inner nav a:hover{color:var(--nav-tone)}
+.account-nav.primary{background:var(--accent);color:var(--lab-ink)}
+.account-nav.primary:hover{filter:brightness(1.12)}
+.lab-kicker,.chemistry-heading .lab-kicker{display:flex;align-items:center;gap:9px;color:var(--accent);font-size:.77rem;line-height:1.45;font-weight:720;letter-spacing:.13em;text-transform:uppercase;margin:0 0 8px}
+.lab-kicker span{width:4px;height:4px}
+.chemistry-heading{display:flex;align-items:center;justify-content:space-between;gap:18px;padding-right:78px;margin-bottom:19px}
+.chemistry-heading h1{font-size:clamp(1.45rem,2.55vw,2.38rem)}
+.chemistry-heading>div>p:last-child{margin-top:5px}
+.lab-launch{flex:none;display:flex;align-items:center;gap:10px;padding:8px 13px 8px 8px;text-align:left;background:var(--lab-soft);border:1px solid var(--lab-border);border-radius:11px;color:var(--text);line-height:1.2}
+.lab-launch:hover,.lab-action:hover{filter:brightness(1.14)}
+.lab-launch small,.lab-launch strong{display:block}
+.lab-launch small{color:var(--muted);font-size:.75rem;margin-bottom:4px}
+.lab-launch strong{font-size:.92rem}
+.lab-mini-icon{display:grid;place-items:center;width:34px;height:34px;border:1px solid #6e93bf;border-radius:7px;background:#233f61;color:#c6e0ff;font-weight:850;font-size:1.2rem}
+.lab-hero,.lab-practice{width:min(1200px,100%);margin-inline:auto}
+.lab-hero{display:grid;grid-template-columns: minmax(0,.88fr) minmax(0,1.12fr);overflow:hidden;position:relative;isolation:isolate;align-items:center;min-height:365px;border:1px solid var(--lab-border);border-radius:22px;background:linear-gradient(115deg,var(--lab-dark) 18%,var(--lab-glow));margin-bottom:20px}
+.lab-copy{z-index:1;padding:clamp(24px,5vw,68px)}
+.lab-copy h1{font-size:clamp(3.2rem,7.9vw,7.5rem);line-height:.96;font-weight:750;letter-spacing:-.08em;margin:16px 0 21px}
+.lab-intro{max-width:36ch;color:var(--muted);font-size:clamp(1rem,1.6vw,1.21rem)}
+.lab-plate{position:relative;margin:0;align-self:stretch;display:grid;place-items:center;min-width:0;background:linear-gradient(90deg,transparent 0%,color-mix(in srgb,var(--lab-dark) 34%,transparent))}
+.lab-plate img{width:100%;height:auto;max-height:430px;object-fit:contain;display:block}
+.lab-plate figcaption{position:absolute;bottom:15px;right:17px;border-radius:5px;padding:3px 7px;background:var(--lab-dark);color:var(--muted);font-size:.84rem}
+.lab-practice{display:flex;align-items:center;justify-content:space-between;gap:20px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:clamp(18px,3vw,34px)}
+.lab-practice h2{font-size:clamp(1.45rem,3vw,2.44rem);margin-bottom:7px}
+.lab-practice p:last-child{color:var(--muted)}
+.lab-action{flex:none;background:var(--accent);color:var(--lab-ink);border:1px solid transparent;border-radius:9px;padding:10px 16px;min-height:44px;font-weight:750}
+.lab-game{border-color:var(--lab-border);width:min(850px,calc(100% - 24px));max-height:calc(100dvh - 24px)}
+.lab-game::backdrop{background:#050a11ce}
+.game-top{display:flex;align-items:start;justify-content:space-between;gap:16px;padding:21px clamp(15px,3.8vw,33px);border-bottom:1px solid var(--line);background:var(--lab-dark)}
+.game-top h2{font-size:clamp(1.4rem,3.5vw,2rem)}
+.game-close{flex:none;display:grid;place-items:center;background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:9px;width:44px;height:44px;font-size:1.6rem;line-height:1}
+.game-content,.game-end{padding:clamp(15px,3.8vw,33px)}
+.game-info{display:flex;justify-content:space-between;gap:8px;color:var(--muted);font-variant-numeric:tabular-nums}
+.game-progress{width:100%;height:8px;margin:12px 0 24px;display:block;accent-color:var(--accent)}
+.game-board{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);align-items:start;gap:clamp(14px,3vw,25px)}
+.game-visual{position:relative;display:grid;place-items:center;min-width:0;overflow:hidden;border:1px solid var(--line);border-radius:12px;background:radial-gradient(ellipse at 45% 45%,var(--lab-glow),var(--lab-dark))}
+.game-visual--chemistry{min-height:200px;background-image:repeating-linear-gradient(90deg,transparent 0 18px,#94bdff10 18px 19px),repeating-linear-gradient(0deg,transparent 0 18px,#94bdff10 18px 19px),radial-gradient(ellipse at center,var(--lab-glow),var(--lab-dark))}
+.game-element{display:grid;gap:2px;min-width:119px;padding:9px 13px;text-align:center;border:1px solid var(--tile-border);border-radius:9px;background:var(--tile);color:var(--tile-text)}
+.game-element-number{text-align:left;font-variant-numeric:tabular-nums;font-weight:750}
+.game-element strong{font-size:3.3rem;letter-spacing:-.05em;line-height:1.13}
+.game-element-caption{font-size:.82rem}
+.game-visual img,.game-visual svg{display:block;width:100%;height:auto}
+.game-cell-pin{position:absolute;transform:translate(-50%,-50%);width:15px;height:15px;background:#fff6c1;border:2px solid #3c3323;border-radius:50%;box-shadow:0 0 0 4px #fff6c1a8,0 0 15px #fff0a9}
+.lever-axis,.lever-scale,.lever-base{stroke:var(--accent);stroke-width:2}
+.lever-scale{stroke-width:1;opacity:.68}
+.lever-weight{fill:#4a365f;stroke:#ead3fa;stroke-width:1.3}
+.lever-base,.lever-pivot{fill:#6d577e}
+.lever-pivot{stroke:#fff2cd;stroke-width:1.7}
+.game-visual svg text{fill:var(--text);font:13px system-ui,sans-serif}
+.lever-arm{transform-origin:160px 97px;transition:transform .35s ease}
+.is-revealed .lever-arm{transform:rotate(var(--tilt))}
+.game-question{font-size:clamp(1.18rem,2.5vw,1.55rem);margin-bottom:13px}
+.game-question:focus,.game-end h3:focus{outline:none}
+.game-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.game-option{border:1px solid var(--lab-border);border-radius:8px;background:var(--panel2);color:var(--text);text-align:left;padding:8px 10px;overflow-wrap:anywhere;min-height:44px}
+.game-option:not([aria-disabled]):hover{border-color:var(--accent)}
+.game-option[aria-disabled=true]{cursor:default}
+.game-option[data-mark=correct]{border-color:#9ddcaf;background:#233e34}
+.game-option[data-mark=incorrect]{border-color:#e7a9a8;background:#48313d}
+.game-option[data-mark=correct]::after{content:' ✓'}
+.game-option[data-mark=incorrect]::after{content:' ×'}
+.game-feedback:not(:empty){border-left:2px solid var(--accent);margin-top:12px;padding-left:9px;color:var(--muted)}
+.game-controls .lab-action,.game-end .lab-action{margin-top:12px}
+.game-end{text-align:center}
+.game-result{font-size:3.5rem;color:var(--accent);font-weight:770;font-variant-numeric:tabular-nums}
+.game-hint{margin:0;color:var(--muted)}
+@media(max-width:850px){.chemistry-heading{align-items:flex-start}.lab-hero{min-height:0}}
+@media(max-width:690px){.top-inner nav{width:auto;max-width:100%;order:2}.top-inner nav a{padding:4px 11px}.top-inner{justify-content:space-between;row-gap:7px}.chemistry-heading{display:block;padding-right:0}.chemistry-heading .lab-kicker{padding-right:60px}.chemistry-heading h1{padding-right:54px}.lab-launch{margin-top:12px}.lab-hero{grid-template-columns:1fr}.lab-copy{padding-bottom:10px}.lab-plate img{max-height:265px}.lab-plate figcaption{bottom:8px;right:9px}.lab-practice{align-items:flex-start;flex-wrap:wrap}}
+@media(max-width:570px){.game-board{grid-template-columns:1fr}.game-visual--chemistry{min-height:125px}.game-element strong{font-size:2.5rem}.game-visual img,.game-visual svg{max-height:175px;width:auto;max-width:100%}.game-visual--biology{width:min(100%,258px);margin-inline:auto}.game-visual--biology img{width:100%;height:auto;max-height:none}.game-progress{margin-bottom:15px}}
+@media(prefers-reduced-motion:reduce){.lever-arm{transition:none}}

@@ -1,5 +1,6 @@
 import {atomFigure,nucleusModel,shapes,drawCloud} from './models.js';
 import {api,loginCard,teacherReports,studentAccounts,submissionCard,accountActions} from './reports-ui.js';
+import {bindGames} from './lab-games.js';
 
 const $=(s,root=document)=>root.querySelector(s);
 const el=(tag,cls,content)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(content!==undefined)n.textContent=content;return n};
@@ -492,6 +493,7 @@ async function route(){
     }else if(active==='login'&&id==='teacher')wantedRole='teacher';
   }
   homeworkButton.hidden=!['table','homework','archive'].includes(active);
+  document.body.dataset.subject=active==='biology'||active==='physics'?active:'chemistry';
   $('.role-switch').hidden=integrated();
   $('#account-nav').hidden=!integrated();
   $('#account-nav').href=session.signedIn?(session.teacher?'#teacher':'#account'):'#login';
@@ -533,6 +535,7 @@ try{
   isotopes=isotopeRecords;service=configuration;
   elements=records;for(const e of elements)bySymbol.set(e.s,e);
   if(elements.length!==118)throw new Error('Invalid element catalog');
+  bindGames(elements);
   if(hosted()){
     progress={};
     try{session=await api('session')}catch{}
