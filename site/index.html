@@ -14,8 +14,8 @@
   <header class="top">
     <div class="top-inner">
       <a class="brand" href="#table"><img src="icon.svg" alt="" width="34" height="34"><span>Элементариум</span></a>
-      <nav id="student-nav" aria-label="Разделы ученика">
-        <a href="#table" data-nav="table">Таблица</a><a href="#homework" data-nav="homework">Домашняя работа</a><a href="#archive" data-nav="archive">Архив</a>
+      <nav aria-label="Учебные разделы">
+        <a href="#table" data-nav="table">Химия</a><a href="#biology" data-nav="biology">Биология</a>
       </nav>
       <a class="button primary account-nav" id="account-nav" href="#login" hidden>Войти</a>
       <div class="role-switch" role="group" aria-label="Режим работы">
@@ -25,12 +25,19 @@
     </div>
   </header>
   <main id="main" class="page" tabindex="-1">
+    <button class="button homework-open" id="homework-open" type="button" aria-label="Домашняя работа" aria-haspopup="dialog" aria-controls="homework-drawer" aria-expanded="false" hidden>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M14 5v14"/></svg>
+      ДЗ
+    </button>
     <section id="view-table" hidden>
-      <div class="hero">
-        <div><p class="eyebrow"><span class="spark"></span> ОТ АТОМА К ВЕЩЕСТВУ</p><h1>Периодическая<br>таблица элементов</h1><p class="intro">Выберите элемент, чтобы увидеть его электронные уровни, разобрать конфигурацию и рассмотреть орбитали.</p></div>
-        <aside class="hero-card"><div class="hero-index">ПРАКТИКУМ <span>01</span></div><h2>Как строение атома определяет химическую связь?</h2><a class="button primary" href="#homework">Открыть домашнюю работу</a></aside>
-      </div>
+      <header class="chemistry-heading">
+        <h1>Периодическая система химических элементов</h1>
+        <p>Д.И. Менделеева</p>
+      </header>
       <div id="table-target"></div>
+    </section>
+    <section id="view-biology" hidden>
+      <header class="route-header"><h1 class="section-title">Биология</h1><p class="intro">Раздел в подготовке.</p></header>
     </section>
     <section id="view-homework" hidden></section>
     <section id="view-archive" hidden></section>
@@ -43,6 +50,13 @@
     <div><span class="footer-brand">Элементариум</span><span>Учебная лаборатория химии</span></div>
     <button class="text-btn" id="sources-open">Источники и модели</button>
   </footer>
+  <dialog id="homework-drawer" class="homework-drawer" aria-labelledby="homework-drawer-title">
+    <div class="drawer-header">
+      <h2 id="homework-drawer-title">Домашняя работа</h2>
+      <button class="icon close" type="button" aria-label="Закрыть домашнюю работу" autofocus>×</button>
+    </div>
+    <div class="drawer-content" id="homework-drawer-content"></div>
+  </dialog>
   <dialog id="element-dialog" class="element-dialog" aria-labelledby="element-title"></dialog>
   <dialog id="sources-dialog" class="sources-dialog" aria-labelledby="sources-title">
     <div class="dialog-body"><button class="icon close" aria-label="Закрыть">×</button>

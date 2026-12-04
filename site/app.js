@@ -12,6 +12,7 @@ const config=(str)=>str.replace(/([spdf])(\d+)/g,(_,l,k)=>l+[...k].map(d=>sup[d]
 const cats={alkali:'Щелочные металлы',earth:'Щёлочноземельные',transition:'Переходные металлы',post:'Другие металлы',metalloid:'Металлоиды',nonmetal:'Неметаллы',noble:'Благородные газы',lanth:'Лантаноиды',act:'Актиноиды',unknown:'Класс не установлен'};
 const bySymbol=new Map();
 let elements,isotopes,current,assignments,tableMounted=false;
+let homeworkPreview=null;
 let service={mode:'local'},session={signedIn:false,teacher:false},routing=0;
 const hosted=()=>service.mode==='hosted';
 const integrated=()=>service.mode!=='local';
@@ -50,6 +51,37 @@ function dialogHeading(d){$('.close',d)?.addEventListener('click',()=>d.close())
 dialogHeading($('#sources-dialog'));
 $('#sources-open').addEventListener('click',()=>$('#sources-dialog').showModal());
 dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.close()});
+
+const homeworkButton=$('#homework-open'), drawer=$('#homework-drawer');
+dialogHeading(drawer);
+drawer.addEventListener('close',()=>homeworkButton.setAttribute('aria-expanded','false'));
+function openDrawer(){
+  const target=$('#homework-drawer-content'), data=current??homeworkPreview;
+  const canOpen=!integrated()||(hosted()&&session.signedIn&&!session.teacher);
+  const section=append(el('section','drawer-assignment'),
+    el('p','eyebrow',data?'ТЕКУЩАЯ РАБОТА · '+data.number:'ТЕКУЩАЯ РАБОТА'),
+    el('h3','',data?.shortTitle??data?.title??'Задание по химии'));
+  if(data?.duration)section.append(el('p','small muted',data.duration));
+  if(canOpen){
+    const action=link(current&&solved(current)===questionsOf(current).length?'К результатам':'Открыть ДЗ','#homework','button primary');
+    action.addEventListener('click',()=>drawer.close());
+    section.append(action);
+  }
+  const archive=append(el('section','drawer-archive'),el('h3','','Архив'));
+  if(canOpen){
+    const action=link('Открыть архив','#archive','button');
+    action.addEventListener('click',()=>drawer.close());
+    archive.append(action);
+  }else if(session.teacher){
+    archive.append(el('p','small muted','Работы учеников доступны в кабинете учителя.'));
+  }else{
+    archive.append(el('p','small muted','Текущее ДЗ и архив доступны после входа. Кнопка «Войти» находится в шапке сайта.'));
+  }
+  target.replaceChildren(section,archive);
+  drawer.showModal();
+  homeworkButton.setAttribute('aria-expanded','true');
+}
+homeworkButton.addEventListener('click',openDrawer);
 
 function makeTable(task=false,picks=[]){
   const outer=el('div','table-panel'+(task?' task-table':''));
@@ -435,7 +467,8 @@ function showTeacher(){
 async function route(){
   const version=++routing,pieces=location.hash.slice(1).split('/');
   const [raw,id,part]=pieces;
-  let active=['archive','homework','teacher','login','account'].includes(raw)?raw:'table';
+  let active=['biology','archive','homework','teacher','login','account'].includes(raw)?raw:'table';
+  if(drawer.open)drawer.close();
   const teacher=active==='teacher';
   if(!teacher){
     studentRoute=raw==='main'?studentRoute:(location.hash||'#table');
@@ -443,7 +476,7 @@ async function route(){
     if(teacherUnlocked)setTeacherAccess(false);
     $('#view-teacher').replaceChildren();
   }
-  if(service.mode==='external'&&active!=='table'){
+  if(service.mode==='external'&&!['table','biology'].includes(active)){
     const dest=new URL(service.origin);
     dest.hash=active==='teacher'?'#teacher':location.hash;
     location.assign(dest.href);return;
@@ -458,18 +491,19 @@ async function route(){
       navigate(session.teacher?'#teacher':'#account');return;
     }else if(active==='login'&&id==='teacher')wantedRole='teacher';
   }
-  $('#student-nav').hidden=active==='teacher';
+  homeworkButton.hidden=!['table','homework','archive'].includes(active);
   $('.role-switch').hidden=integrated();
   $('#account-nav').hidden=!integrated();
   $('#account-nav').href=session.signedIn?(session.teacher?'#teacher':'#account'):'#login';
   $('#account-nav').textContent=session.signedIn?(session.teacher?'Кабинет учителя':'Мой аккаунт'):'Войти';
   $('#mode-student').setAttribute('aria-pressed',String(!teacher));
   $('#mode-teacher').setAttribute('aria-pressed',String(teacher));
-  for(const name of ['table','homework','archive','teacher','login','account'])$('#view-'+name).hidden=name!==active;
-  document.querySelectorAll('[data-nav]').forEach(n=>{if(n.dataset.nav===active)n.setAttribute('aria-current','page');else n.removeAttribute('aria-current')});
+  for(const name of ['table','biology','homework','archive','teacher','login','account'])$('#view-'+name).hidden=name!==active;
+  document.querySelectorAll('[data-nav]').forEach(n=>{if(n.dataset.nav===active||(n.dataset.nav==='table'&&['homework','archive'].includes(active)))n.setAttribute('aria-current','page');else n.removeAttribute('aria-current')});
   if(active==='table'){
     if(!tableMounted){$('#table-target').append(makeTable());tableMounted=true}
-  }else if(active==='homework'){
+  }else if(active==='biology')return;
+  else if(active==='homework'){
     if(hosted()){
       const a=assignments.find(x=>x.id===id)||current,target=$('#view-homework');
       target.replaceChildren(el('p','muted','Загружаем ответы…'));
@@ -494,7 +528,8 @@ async function load(path){
   const r=await fetch(path,{cache:'no-cache'});if(!r.ok)throw new Error(`${path}: ${r.status}`);return r.json();
 }
 try{
-  const [records,isotopeRecords,configuration]=await Promise.all([load('data/elements.json'),load('data/isotopes.json'),load('data/service.json')]);
+  const [records,isotopeRecords,configuration,preview]=await Promise.all([load('data/elements.json'),load('data/isotopes.json'),load('data/service.json'),load('data/homework-summary.json').catch(()=>null)]);
+  homeworkPreview=preview;
   isotopes=isotopeRecords;service=configuration;
   elements=records;for(const e of elements)bySymbol.set(e.s,e);
   if(elements.length!==118)throw new Error('Invalid element catalog');
@@ -506,8 +541,6 @@ try{
     const catalog=await load('data/homework.json');
     assignments=catalog.assignments;current=assignments.find(a=>a.id===catalog.current);
     if(!current)throw new Error('Invalid homework catalog');
-    $('.hero-index span').textContent=current.number;
-    $('.hero-card h2').textContent=current.shortTitle??current.title;
   }
   window.addEventListener('hashchange',()=>{route();window.scrollTo(0,0)});
   route();

@@ -41,7 +41,16 @@ try:
         expect(teacher.get_by_text('Аккаунт создан: Анна Образцова.')).to_be_visible()
         create('Ирина','test-student-65')
         expect(teacher.get_by_text('Этот пароль уже используется.',exact=False)).to_be_visible()
-        student.get_by_role('link',name='Домашняя работа',exact=True).click()
+        homework = student.get_by_role('button', name='Домашняя работа', exact=True)
+        homework.click()
+        drawer = student.get_by_role('dialog', name='Домашняя работа', exact=True)
+        expect(drawer.get_by_text(assignment['shortTitle'], exact=True)).to_be_visible()
+        expect(drawer.get_by_role('link', name='Открыть ДЗ', exact=True)).to_have_count(0)
+        expect(drawer.get_by_role('link', name='Войти', exact=True)).to_have_count(0)
+        drawer.get_by_role('button', name='Закрыть домашнюю работу').click()
+        expect(drawer).not_to_be_visible()
+        assert student.url==url
+        student.get_by_role('link',name='Войти',exact=True).click()
         enter(student,'Я учитель','test-student-65')
         expect(student.get_by_text('Проверьте выбранную роль и пароль.')).to_be_visible()
         enter(student,'Я ученик','test-student-65')
@@ -56,7 +65,7 @@ try:
             expect(box.get_by_role('status')).to_contain_text('Верно.' if index==q['answer'] else 'Проверь ещё раз.')
         q=assignment['parts'][0]['questions'][0]
         answer(student,q,(q['answer']+1)%len(q['options']))
-        new_device.get_by_role('link',name='Домашняя работа',exact=True).click()
+        new_device.get_by_role('link',name='Войти',exact=True).click()
         enter(new_device,'Я ученик','test-student-65')
         expect(new_device.locator('[data-question="a1"]').get_by_role('status')).to_contain_text('Проверь ещё раз.')
         for i,p in enumerate(assignment['parts']):

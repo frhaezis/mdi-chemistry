@@ -86,3 +86,23 @@ dialog{color:var(--text);background:var(--panel);border:1px solid #466185;border
 .account-nav{margin-left:auto}
 #view-login > .section-title,#view-account > .section-title{margin-bottom:20px}
 @media(max-width:500px){.student-names{grid-template-columns:1fr}}
+
+/* Chemistry shares the full content width with the study table. */
+.page{position:relative;padding-top:24px}
+.chemistry-heading{padding-right:84px;margin:0 0 17px}
+.chemistry-heading h1{font-size:clamp(1.42rem,3vw,2.38rem);font-weight:730}
+.chemistry-heading p{margin-top:5px;color:var(--muted);font-size:clamp(.95rem,1.35vw,1.18rem);font-weight:550}
+.homework-open{position:absolute;z-index:1;right:0;top:24px;gap:6px;padding:7px 12px;color:#d9e8ff;border-color:#516e94}
+.page:has(#view-homework:not([hidden])) .route-header,
+.page:has(#view-archive:not([hidden])) .route-header{padding-right:84px}
+.homework-drawer{inset:0 0 0 auto;margin:0;width:min(23.5rem,calc(100% - 1rem));height:100dvh;max-height:none;max-width:none;border-radius:16px 0 0 16px;border-right:0;overscroll-behavior:contain}
+.homework-drawer::backdrop{background:#07102175}
+.drawer-header{position:sticky;z-index:1;top:0;padding:19px 16px 18px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--panel);border-bottom:1px solid var(--line)}
+.drawer-header h2{font-size:1.28rem}
+.drawer-header .close{position:static;flex:none}
+.drawer-content{padding:18px 19px}
+.drawer-assignment{border:1px solid #3a5278;background:#18283e;border-radius:12px;padding:16px}
+.drawer-assignment h3,.drawer-archive h3{margin:0 0 7px;font-size:1.08rem;line-height:1.35}
+.drawer-assignment .button,.drawer-archive .button{margin-top:12px}
+.drawer-archive{margin-top:18px;padding:15px 2px 0;border-top:1px solid var(--line)}
+@media(max-width:690px){.page{padding-top:18px}.homework-open{top:18px;padding-inline:8px}.chemistry-heading{padding-right:64px}}

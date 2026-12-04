@@ -1,6 +1,7 @@
 import {readFile,mkdir,writeFile,readdir,copyFile} from 'node:fs/promises';
 import {join,dirname,extname} from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {homeworkSummary} from './homework-summary.mjs';
 const root=dirname(fileURLToPath(import.meta.url));
 const site=join(root,'../site');
 const dist=join(root,'dist');
@@ -13,6 +14,8 @@ async function walk(path,prefix=''){
   }
 }
 await walk(site);
+const preview=homeworkSummary(JSON.parse(assets['/data/homework.json'].body));
+assets['/data/homework-summary.json']={type:types['.json'],body:JSON.stringify(preview)};
 assets['/data/service.json']={type:types['.json'],body:JSON.stringify({mode:'hosted'})};
 const auth=await readFile(join(root,'worker/auth.js'),'utf8');
 const worker=await readFile(join(root,'worker/api.js'),'utf8');
