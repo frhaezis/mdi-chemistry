@@ -1,0 +1,73 @@
+name: Deploy mdi-elements to Cloudflare Pages
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mdi-elements-cloudflare-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.repository == 'frhaezis/mdi-chemistry' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - name: Build and verify the Pages release
+        run: |
+          node reports/build.mjs --pages
+          node --check reports/dist/pages/_worker.js
+          node --test reports/cloudflare/d1.test.mjs
+          python -m pip install playwright==1.62.0
+          export CHROMIUM="$(command -v google-chrome)"
+          test -x "$CHROMIUM"
+          python tests/accounts.py --pages
+      - name: Publish to the existing Pages project
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: 'false'
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::Set CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID in GitHub Actions secrets."
+            exit 1
+          fi
+          npx --yes wrangler@4.171.0 pages deploy reports/dist/pages --project-name=mdi-elements --branch=main
+      - name: Check the published site and guest access
+        run: |
+          python - <<'PY'
+          import json, time, urllib.error, urllib.request
+
+          origin = 'https://mdi-elements.pages.dev'
+          for attempt in range(6):
+              try:
+                  with urllib.request.urlopen(origin + '/', timeout=10) as r:
+                      assert 'id="view-table"' in r.read().decode('utf-8'), 'Unexpected home page'
+                  with urllib.request.urlopen(origin + '/api/session', timeout=10) as r:
+                      expected = {'signedIn': False, 'teacher': False, 'profile': None}
+                      assert json.load(r) == expected, 'Unexpected guest session'
+                  try:
+                      urllib.request.urlopen(origin + '/api/teacher/reports', timeout=10).close()
+                  except urllib.error.HTTPError as error:
+                      assert error.code == 401, f'Unexpected guest status: {error.code}'
+                  else:
+                      raise AssertionError('The reports endpoint allowed an anonymous request')
+                  print('The public table loads and teacher reports require signing in.')
+                  break
+              except (AssertionError, ValueError, OSError):
+                  if attempt == 5:
+                      raise
+                  time.sleep(5)
+          PY
