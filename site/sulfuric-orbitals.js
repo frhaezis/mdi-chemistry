@@ -80,7 +80,8 @@ export function sulfuricOrbitalScheme(graph,onSelect){
     const g=svg('g',{class:'configuration-participant','data-config-atom':symbol,'data-config-index':id});
     const H=symbol==='H',shell=symbol==='S'?3:2;
     const xs=H?[x]:[-47,-16,16,47].map(n=>x+n);
-    g.append(text(x,y-38,symbol+'  '+formula,'co-config-heading sulfuric-atom-heading element-letter-'+symbol),
+    const headingX=H?x+(x<221?-43:43):x;
+    g.append(text(headingX,y+(H?5:-38),symbol+'  '+formula,'co-config-heading sulfuric-atom-heading element-letter-'+symbol),
       text(H?x:xs[0],y-18,H?'1s':shell+'s','co-config-label'),
       ...(!H?[text(xs[2],y-18,shell+'p','co-config-label')]:[]));
     for(const [i,cx] of xs.entries()){
