@@ -18,3 +18,8 @@ export function svg(tag,attributes={},text){
   if(text!==undefined)element.textContent=text;
   return element;
 }
+
+export function pairFrame(x,y,width,height,extraClass=''){
+  return svg('rect',{x:x-width/2,y:y-height/2,width,height,rx:Math.min(8,height/3,width/3),
+    class:'substance-pair-frame'+(extraClass?' '+extraClass:''),'aria-hidden':'true'});
+}

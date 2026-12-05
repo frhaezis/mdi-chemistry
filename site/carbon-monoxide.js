@@ -1,4 +1,4 @@
-import {node,append,button,svg} from './substance-ui.js';
+import {node,append,button,svg,pairFrame} from './substance-ui.js';
 
 const geometrySource='https://cccbdb.nist.gov/expgeom2x.asp?casno=630080';
 const propertiesSource='https://www.cdc.gov/Niosh/npg/npgd0105.html';
@@ -15,10 +15,10 @@ const modes=[
     'Всего 10 валентных электронов: три общие пары между атомами и по одной неподелённой паре у C и O.',
     'Точки и крестики различают вклад атомов в схеме. Это не метки электронов в готовой молекуле.'],
   ['lewis','Формула Льюиса','Тройная связь и формальные заряды',
-    'Три черты между C и O — три общие электронные пары. Стрелка O → C показывает, какой атом вносит оба электрона одной пары в этом представлении.',
+    'Три общие пары и по одной неподелённой паре у каждого атома.',
     'Знаки − у C и + у O — формальные заряды. Молекула в целом нейтральна и не состоит из ионов.'],
   ['orbitals','Электронные конфигурации','Как сопоставлены орбитали C и O',
-    'Сверху конфигурация свободного атома C, снизу — O. Две линии сопоставляют орбитали 2p с одним электроном у каждого атома. Стрелка соединяет заполненную орбиталь O с пустой орбиталью C.',
+    'Сверху — орбитали свободного C, снизу — O. Линии сопоставляют орбитали с одним электроном, стрелка идёт от заполненной орбитали O к пустой орбитали C.',
     'Это схема сопоставления атомных орбиталей, а не диаграмма молекулярных орбиталей CO или последовательность образования связи. Ячейки 1s² не показаны.']
 ];
 
@@ -81,7 +81,7 @@ function lewisDrawing(dots,choose){
   }
   for(const {id,y,origins} of pairs){
     const g=pairControl(id,`Общая пара ${id}`,choose);
-    g.append(svg('rect',{x:155,y:y-17,width:132,height:34,rx:9,class:'co-pair-target'}));
+    g.append(pairFrame(221,y,132,34,'co-pair-target'));
     if(dots)g.append(electron(211,y,origins[0],id),electron(231,y,origins[1],id));
     else{
       g.append(svg('line',{x1:174,y1:y,x2:268,y2:y,class:'co-lewis-line','aria-hidden':'true'}));
@@ -132,8 +132,8 @@ function configurationDrawing(choose){
   return drawing;
 }
 
-export function carbonMonoxideViews(title,detail,description,note,footer){
-  let mode='structure',selected=0,donorArrow=true;
+export function carbonMonoxideViews(title,detail,description,note,footer,bondModel){
+  let mode='structure',donorArrow=true;
   const structure=structureDrawing();
   const dots=lewisDrawing(true,selectPair),lines=lewisDrawing(false,selectPair);
   const orbitals=configurationDrawing(selectPair);
@@ -147,28 +147,29 @@ export function carbonMonoxideViews(title,detail,description,note,footer){
     donorArrow=!donorArrow;showArrow();
   });
   const arrowTools=append(node('div','bond-options co-arrow-controls'),arrowButton);
+  const orbitPanel=append(node('div','co-orbitals-panel'),orbitals,bondModel);
+  const orbitLegend=append(node('div','co-legend small muted'),
+    node('span','bond-sigma-key','σ · вдоль оси'),node('span','bond-pi1-key','π₁ · сбоку'),node('span','bond-pi2-key','π₂ · поперёк π₁'));
+  const orbitalNote=append(node('div','co-pairs-info'),orbitLegend,
+    node('p','small muted','Две π-связи перпендикулярны друг другу. Поверхности условны, это не карта электронной плотности.'));
   function showArrow(){
     lines.classList.toggle('has-donor-arrow',donorArrow);
     arrowButton.setAttribute('aria-pressed',String(donorArrow));
-    description.textContent=donorArrow?modes[2][3]:
-      'Три черты между C и O показывают три общие пары. Включи стрелку O → C, чтобы отметить вклад кислорода одной электронной парой.';
   }
   const notes=append(node('div','co-pairs-info'),legend,arrowTools,preview);
 
   function selectPair(id){
-    selected=id;
     for(const diagram of [dots,lines,orbitals]){
       for(const row of diagram.querySelectorAll('[data-pair]'))row.setAttribute('aria-pressed',String(Number(row.dataset.pair)===id));
     }
-    preview.replaceChildren(...(selected?[
-      node('p','small','Пара '+id+' соответствует выделенному штриху.'),
+    preview.replaceChildren(...(id?[
       pairPreview(id),
       node('p','muted small',id===3?'В этой записи оба электрона пары вносит O. Стрелка указывает вклад пары, а не движение электронов.':
-        'В этой записи в паре участвует по одному электрону от C и O.')
-    ]:[node('p','muted small','Выбери пару, черту или соединение между ячейками. Выделение сохранится при смене вида.')]));
+        'C и O дают по одному электрону.')
+    ]:[node('p','muted small',mode==='lewis'?'Стрелка показывает вклад пары от O.':'Выбери пару, чтобы увидеть её на схеме Льюиса.')]));
   }
   const properties=node('p','small muted co-properties','CO — бесцветный газ без запаха. Он горюч и токсичен.');
-  const views=node('div','bond-options co-views');
+  const views=node('div','bond-options co-views substance-mode-tabs');
   views.setAttribute('role','group');views.setAttribute('aria-label','Виды модели CO');
   const viewButtons=modes.map(([id,label])=>[id,button(label,()=>choose(id))]);
   views.append(...viewButtons.map(([,control])=>control));
@@ -176,18 +177,20 @@ export function carbonMonoxideViews(title,detail,description,note,footer){
     mode=next;
     const geometry=mode==='structure';
     for(const [id,control] of viewButtons)control.setAttribute('aria-pressed',String(id===mode));
-    for(const [id,drawing] of Object.entries(drawings))drawing.style.display=id===mode?'':'none';
+    for(const [id,drawing] of Object.entries(drawings))if(id!=='orbitals')drawing.toggleAttribute('hidden',id!==mode);
+    orbitPanel.hidden=mode!=='orbitals'; orbitalNote.hidden=mode!=='orbitals';
     legend.hidden=mode!=='dots';arrowTools.hidden=mode!=='lewis';
     notes.hidden=geometry;properties.hidden=!geometry;
     const [, ,heading,text,caption]=modes.find(([id])=>id===mode);
     title.textContent=heading;description.textContent=text;note.textContent=caption;
+    selectPair(Number(dots.querySelector('[aria-pressed=true]')?.dataset.pair??0));
     if(mode==='lewis')showArrow();
   }
   for(const [label,url] of [['Длина связи · NIST',geometrySource],['Свойства · NIOSH',propertiesSource]]){
     const source=node('a','',label);source.href=url;source.target='_blank';source.rel='noopener';
     footer.append(document.createTextNode(' · '),source);
   }
-  detail.append(properties,notes);
+  detail.append(properties,notes,orbitalNote);
   selectPair(0);choose('structure');
-  return append(node('div','substance-views co-model'),views,...Object.values(drawings));
+  return append(node('div','substance-views co-model'),views,structure,dots,lines,orbitPanel);
 }

@@ -102,7 +102,7 @@
 .co-formal-charge{font:750 22px system-ui;fill:#edf5ff;text-anchor:middle}
 .co-lone-pair{fill:#d7e5f5}
 .co-shared-pair{cursor:pointer;outline:none}
-.co-pair-target{fill:#13273b;stroke:#3b536b;stroke-width:1}
+.substance-pair-frame{fill:#13273b;stroke:#3b536b;stroke-width:1}
 .co-shared-pair:is(:hover,[aria-pressed=true]) .co-pair-target{fill:#21463e;stroke:#83d9bb}
 .co-shared-pair:focus-visible .co-pair-target{stroke:#cde7ff;stroke-width:2}
 .co-electron-cross{fill:none;stroke:#9eead7;stroke-width:2.9;stroke-linecap:round}
@@ -119,8 +119,6 @@
 .co-properties,.co-pairs-info{padding-top:8px;margin-top:8px;border-top:1px solid #334b64}
 .co-pair-readout{margin:8px 0}
 
-.co-model .co-views{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
-.co-model .co-views button{white-space:normal;line-height:1.2}
 .co-lewis-arrow{display:none;fill:none;stroke:#9eead7;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
 .co-lewis.has-donor-arrow [data-pair="3"] .co-lewis-line{display:none}
 .co-lewis.has-donor-arrow [data-pair="3"] .co-lewis-arrow{display:inline}
@@ -144,9 +142,13 @@
 .electron-symbol,.electron-form-center,.electron-form-oxygen,.electron-form-charge,.resonance-arrow{
   fill:#e7f2ff;text-anchor:middle;dominant-baseline:central;font:700 29px system-ui
 }
-.electron-pair-zone{fill:#244558;stroke:#476f7e}
-.electron-dot-carbon{fill:#93f3cc}
-.electron-cross-hydrogen{fill:none;stroke:#a8cdff;stroke-width:2.4;stroke-linecap:round}
+.methane-electron-map .electron-symbol{font-size:38px}
+.hydrogen-symbol,.element-letter-H{fill:#b5d6ff}
+.element-letter-O{fill:#ffb1b8}
+.element-letter-S{fill:#ffdc8a}
+.electron-dot-hydrogen{fill:#a8cdff}
+.electron-cross-carbon{fill:none;stroke:#9eead7;stroke-width:2.6;stroke-linecap:round}
+.bond-edge:is(:hover,[aria-pressed=true]) .substance-pair-frame{fill:#21463e;stroke:#83d9bb}
 .acid-shared-pair circle{fill:#8fdbff}
 .electron-form-center,.electron-form-oxygen{font-size:19px}
 .electron-form-center{fill:#debcff}
@@ -180,7 +182,6 @@
 .methane-angle{stroke:#f4c593}
 .methane-distance{stroke:#9fe4cf}
 
-.methane-views{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
 .methane-measure-controls{margin:7px 0 0}
 .methane-measure-controls button{font-size:.83rem}
 .methane-measure-controls button[data-measurement=angle][aria-pressed=true]{color:#ffe0b9;background:#463728;border-color:#d6a874}
@@ -205,3 +206,28 @@
   .is-comparing .substance-compare-panels{grid-template-columns:minmax(0,1fr)}
   .is-comparing .substance-card{max-height:65dvh}
 }
+
+.substance-views .substance-mode-tabs{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:1fr;
+  gap:5px;margin:9px 0;
+}
+.substance-mode-tabs button{min-width:0;min-height:50px;white-space:normal;line-height:1.2;overflow-wrap:anywhere}
+.substance-mode-tabs button:nth-child(odd):last-child{grid-column:span 2}
+.bond-dialog .bond-explanation>h3:first-child{margin:0 0 6px}
+.co-orbitals-panel,.co-bond-model{display:grid;gap:6px}
+.co-bond-model h4{margin:3px 0 0;font-size:.86rem;color:#c3d6e9}
+.co-bond-region{stroke-width:1.4;pointer-events:none}
+.co-bond-region[data-orbital=sigma]{fill:#8debc459;stroke:#99f5d0}
+.co-bond-region[data-orbital=pi1]{fill:#76baff49;stroke:#92caff}
+.co-bond-region[data-orbital=pi2]{fill:#bc9eff4d;stroke:#cfbaff}
+.has-bond-regions .bond-line{stroke-width:1.2;stroke-dasharray:3 3;opacity:.65}
+.bond-sigma-key{color:#a7f2d5}
+.bond-pi1-key,.bond-hydrogen-key{color:#a8cdff}
+.bond-pi2-key{color:#d4beff}
+.hybrid-orbital b{min-height:1.7em;background:#12273d}
+.hybrid-orbital.hybrid-sp3 b{border-color:#578d88;color:#a7f2d5}
+.hybrid-orbital.hybrid-hydrogen b{color:#b4d7ff}
+.hybrid-overlap-link{display:grid;place-items:center}
+.hybrid-overlap-link svg{width:18px;height:20px;fill:none;stroke:#9eead7;stroke-width:1.7}
+.hybrid-overlap strong{font-size:.68rem}
+.hybrid-summary{font-size:.78rem;text-align:center;margin:8px 0 0;color:#9ef0cd}

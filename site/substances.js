@@ -1,7 +1,7 @@
-import {acidPairs,methaneHybridKey,methanePairs,resonanceViews} from './substance-electrons.js';
+import {acidPairs,methaneHybridKey,methaneLewis,methanePairs,resonanceViews} from './substance-electrons.js';
 import {fullereneC60,permanganateCell,permanganateSource,calciteCell,calciteSource} from './substance-geometry.js';
 
-import {node,append,button,svg} from './substance-ui.js';
+import {node,append,button,svg,pairFrame} from './substance-ui.js';
 import {carbonMonoxideViews} from './carbon-monoxide.js';
 
 const substances=[
@@ -130,6 +130,8 @@ function acidCard(onClose){
   function edge(kind,name,x1,y1,x2,y2,offsets=[0]){
     const group=svg('g',{class:'bond-edge','data-kind':kind,role:'button',tabindex:'0','aria-label':name});
     const vertical=x1===x2;
+    const length=Math.hypot(x2-x1,y2-y1);
+    group.append(pairFrame((x1+x2)/2,(y1+y2)/2,vertical?23:length+5,vertical?length+5:23));
     for(const offset of offsets){
       const dx=vertical?offset:0,dy=vertical?0:offset;
       group.append(svg('line',{x1:x1+dx,y1:y1+dy,x2:x2+dx,y2:y2+dy,class:'bond-line'}));
@@ -147,10 +149,9 @@ function acidCard(onClose){
   edge('oh','Правая связь O–H',360,144,395,144);
   edge('double','Верхняя связь S=O',221,69,221,116,[-4,4]);
   edge('double','Нижняя связь S=O',221,172,221,219,[-4,4]);
-  const atom=(symbol,x,y,r)=>append(svg('g',{class:'bond-atom','data-atom':symbol,'aria-hidden':'true'}),
-    svg('circle',{cx:x,cy:y,r}),svg('text',{x,y},symbol));
-  for(const [symbol,x,y,r] of [['H',27,144,20],['O',107,144,24],['S',221,144,27],['O',335,144,24],['H',415,144,20],['O',221,44,24],['O',221,244,24]]){
-    drawing.append(atom(symbol,x,y,r));
+  for(const [symbol,x,y] of [['H',27,144],['O',107,144],['S',221,144],['O',335,144],['H',415,144],['O',221,44],['O',221,244]]){
+    drawing.append(append(svg('g',{class:'bond-atom','data-atom':symbol,'aria-hidden':'true'}),
+      svg('text',{x,y,class:'electron-symbol element-letter-'+symbol},symbol)));
     if(symbol==='O'){
       const dots=x===221?[[-33,-4],[-33,4],[33,-4],[33,4]]:[[-4,-33],[4,-33],[-4,33],[4,33]];
       for(const [dx,dy] of dots)drawing.append(svg('circle',{cx:x+dx,cy:y+dy,r:2.5,class:'bond-pair','aria-hidden':'true'}));
@@ -174,8 +175,8 @@ function acidCard(onClose){
   viewer.set('Модель серной кислоты. Четыре O вокруг S, два H связаны с O.',{atoms,edges:[[0,1],[0,2],[0,3],[0,4],[2,5],[4,6]]},103);
   const spatial=append(node('div'),zoomControls(viewer,'модель'),viewer.element);
   const formulaPanel=append(node('div'),drawing);
-  const pairs=acidPairs();
-  const formulaInfo=append(node('div'),node('p','muted small','Нажми на линию или выбери, что показать на схеме.'),options,readout);
+  const pairs=append(node('div'),acidPairs());
+  const formulaInfo=append(node('div'),node('p','muted small','8 общих пар · 8 неподелённых'),options,readout);
   const caption=append(node('div'),node('h3'),node('p','muted small'));
   const modes=[['structure','Строение',spatial],['pairs','Электронные пары',pairs],['formula','Формула Льюиса',formulaPanel]]
     .map(([id,label,panel])=>[id,button(label,()=>choose(id)),panel]);
@@ -184,13 +185,13 @@ function acidCard(onClose){
     formulaInfo.hidden=mode!=='formula';caption.hidden=!formulaInfo.hidden;note.hidden=mode!=='formula';
     caption.firstChild.textContent=mode==='pairs'?'32 валентных электрона':'Четыре O вокруг S';
     caption.lastChild.textContent=mode==='pairs'?
-      'В записи Льюиса восемь пар находятся между атомами (голубые), ещё восемь — на атомах O (розовые). У O в группах –OH две связи с разными атомами. Между S и каждым из двух остальных O показано по две общие пары.':
+      'В рамках — 8 общих пар. Ещё 8 неподелённых пар находятся у атомов кислорода, по две у каждого.':
       'Четыре атома O расположены вокруг S примерно по вершинам тетраэдра. Оба H связаны с O. Модель передаёт расположение атомов, а не точные углы, размеры или порядок связей.';
   }
   choose('formula');
   append(card,append(node('div','dialog-body'),close,node('p','eyebrow','Молекула'),title,
     append(node('div','bond-result-layout'),append(node('div','substance-views'),
-      append(node('div','bond-options'),...modes.map(([,b])=>b)),...modes.map(([, ,p])=>p)),
+      append(node('div','bond-options substance-mode-tabs'),...modes.map(([,b])=>b)),...modes.map(([, ,p])=>p)),
     append(node('div','bond-explanation'),formulaInfo,caption)),
     note,append(node('p','small bond-source'),source)));
   select('double');
@@ -201,15 +202,6 @@ function acidCard(onClose){
 function atomShape(symbol,x,y,r,showLabel=true,label=symbol==='K'?'K⁺':symbol==='Ca'?'Ca²⁺':symbol){
   return append(svg('g',{class:'bond-atom','data-atom':symbol,'data-particle':label===symbol?'atom':'ion','aria-hidden':'true'}),
     svg('circle',{cx:x,cy:y,r}),...(showLabel?[svg('text',{x,y},label)]:[]));
-}
-
-function methaneFormula(){
-  const picture=svg('svg',{viewBox:'0 0 442 288',class:'bond-drawing',role:'img',
-    'aria-label':'Плоская структурная формула метана. Четыре одинарные связи C–H.'});
-  const ends=[[322,144],[120,144],[221,55],[221,233]];
-  for(const [x,y] of ends)picture.append(svg('line',{x1:221,y1:144,x2:x,y2:y,class:'bond-line'}));
-  picture.append(atomShape('C',221,144,28),...ends.map(([x,y])=>atomShape('H',x,y,22)));
-  return picture;
 }
 
 function methaneTetrahedron(){
@@ -264,6 +256,19 @@ function rotatingDiagram({initialYaw=.43,initialPitch=.31}={}){
     if(tetra)for(const [i,j] of graph.tetraEdges??[]){
       const a=coords[i],b=coords[j];
       primitives.push(rod(a,b,'tetra-guide'));
+    }
+    for(const {pos,radii,kind} of graph.regions??[]){
+      const [x,y,z]=project(pos);
+      // The covariance of a projected ellipsoid gives its 2D silhouette.
+      const basis=radii.map((r,i)=>{
+        const offset=pos.map((v,j)=>v+(i===j?r:0)), projected=project(offset);
+        return [projected[0]-x,projected[1]-y];
+      });
+      const xx=basis.reduce((sum,[u])=>sum+u*u,0),yy=basis.reduce((sum,[,v])=>sum+v*v,0);
+      const xy=basis.reduce((sum,[u,v])=>sum+u*v,0),d=Math.hypot(xx-yy,2*xy);
+      const angle=Math.atan2(2*xy,xx-yy)*90/Math.PI;
+      primitives.push([z,svg('ellipse',{cx:x,cy:y,rx:Math.sqrt((xx+yy+d)/2),ry:Math.sqrt(Math.max(0,xx+yy-d)/2),
+        transform:`rotate(${angle} ${x} ${y})`,class:'co-bond-region','data-orbital':kind,'aria-hidden':'true'})]);
     }
     for(const [a,b] of graph.outline??[])primitives.push(rod(project(a),project(b),'substance-cell-edge'));
     primitives.sort((a,b)=>a[0]-b[0]);picture.replaceChildren(...primitives.map(([,element])=>element));
@@ -326,6 +331,7 @@ function rotatingDiagram({initialYaw=.43,initialPitch=.31}={}){
     baseScale=fit/Math.max(...data.atoms.map(atom=>Math.hypot(...atom.pos)),...(data.outline??[]).flat().map(p=>Math.hypot(...p)));
     picture.setAttribute('aria-label',label);
     picture.classList.toggle('is-hybrid',Boolean(data.hybrid));
+    picture.classList.toggle('has-bond-regions',Boolean(data.regions));
     picture.dataset.view=data.outline?'crystal':data.atoms.length===60?'cage':'tetrahedron';
     render();
   },setZoom(value){zoom=value;render()},
@@ -336,6 +342,21 @@ function rotatingDiagram({initialYaw=.43,initialPitch=.31}={}){
     highlightTopology(value){topology=value;faceSides=0;render()},
     reset(){yaw=initialYaw;pitch=initialPitch;zoom=1;render()}};
 
+}
+
+function carbonMonoxideBondModel(){
+  const viewer=rotatingDiagram({initialYaw:.58,initialPitch:.42});
+  const regions=[
+    {pos:[0,0,0],radii:[.98,.20,.20],kind:'sigma'},
+    ...[-1,1].flatMap(sign=>[
+      {pos:[0,sign*.49,0],radii:[.94,.27,.15],kind:'pi1'},
+      {pos:[0,0,sign*.49],radii:[.94,.15,.27],kind:'pi2'}
+    ])
+  ];
+  viewer.set('Вращаемая схема CO. Одна σ-связь вдоль оси C–O и две взаимно перпендикулярные π-связи.',{
+    atoms:[{symbol:'C',pos:[-1,0,0],r:23},{symbol:'O',pos:[1,0,0],r:23}],edges:[[0,1]],regions
+  },102);
+  return append(node('div','co-bond-model'),node('h4','','Пространственная схема связей'),viewer.element);
 }
 
 function ionicFormula(item,onSelect){
@@ -407,7 +428,7 @@ function saltViews(item,detailTitle,detail,description,note){
   const crystal=carbonate?calciteCell():permanganateCell();
   const positions={outline:crystal.outline,edges:[],
     atoms:crystal.atoms.filter(atom=>atom.symbol!=='O').map(atom=>['Mn','C'].includes(atom.symbol)?{...atom,label:item.group,r:21}:atom)};
-  const options=node('div','bond-options crystal-views');
+  const options=node('div','bond-options crystal-views substance-mode-tabs');
   options.setAttribute('role','group');options.setAttribute('aria-label',carbonate?'Модель карбоната кальция':'Модель перманганата калия');
   const viewButtons=[
     ['crystal',button(carbonate?'Кристалл кальцита':'Кристалл',()=>choose('crystal'))],
@@ -429,7 +450,7 @@ function saltViews(item,detailTitle,detail,description,note){
       'Видны позиции четырёх K⁺ и центры четырёх MnO₄⁻. Фиолетовые метки стоят там же, где атомы Mn в подробной модели.';
     const atomsText=carbonate?
       'Золотые шары — Ca²⁺, а каждый C с тремя O образует плоский ион CO₃²⁻. Пунктир показывает границы повторяющейся ячейки кальцита.':
-      'Золотые шары — K⁺. Каждый Mn с четырьмя O образует ион MnO₄⁻. Чтобы различить центры ионов, включи «Позиции ионов». Пунктир показывает границы повторяющейся ячейки.';
+      'Золотые шары — K⁺. Каждый Mn с четырьмя O образует ион MnO₄⁻. Чтобы различить центры ионов, включи «Позиции ионов». Пунктир — граница ячейки.';
     description.textContent=showingPositions?positionsText+' Углы пунктирного контура не обозначают ионы.':atomsText;
   }
   const formula=ionicFormula(item,selectBond);
@@ -444,8 +465,8 @@ function saltViews(item,detailTitle,detail,description,note){
     ionic.setAttribute('aria-pressed',String(between));covalent.setAttribute('aria-pressed',String(!between));
     formula.select(type);
     description.textContent=between?
-      carbonate?'Ca²⁺ и [CO₃]²⁻ записывают рядом, без черты. В кристалле противоположно заряженные ионы притягиваются, но эта запись не обозначает отдельную молекулу CaCO₃. У Ca²⁺ на два электрона 4s меньше, чем у свободного атома Ca.':
-        'K⁺ и [MnO₄]⁻ записывают рядом, без черты между ними. Ионная связь — это электростатическое притяжение противоположных зарядов в кристалле, а не связь калия с одним выбранным атомом O. У K⁺ нет электрона 4s, который есть у свободного атома K.':
+      carbonate?'Ca²⁺ и [CO₃]²⁻ записывают рядом, без черты. В кристалле противоположно заряженные ионы притягиваются, но эта запись не обозначает отдельную молекулу CaCO₃.':
+        'K⁺ и [MnO₄]⁻ записывают рядом, без черты между ними. Ионная связь — это электростатическое притяжение противоположных зарядов в кристалле, а не связь калия с одним выбранным атомом O.':
       carbonate?'Черты внутри скобок — ковалентные связи C–O. Показана одна резонансная форма Льюиса. В реальном CO₃²⁻ все три связи C–O равнозначны.':
         'Черты внутри скобок показывают ковалентные связи Mn–O. Здесь одна из резонансных форм Льюиса. В реальном анионе нельзя закрепить одинарную связь за одним атомом O.';
   }
@@ -457,7 +478,7 @@ function saltViews(item,detailTitle,detail,description,note){
     for(const [id,b] of viewButtons)b.setAttribute('aria-pressed',String(id===mode));
     crystalPanel.hidden=!crystalline;formulaPanel.hidden=mode!=='formula';formulaActions.hidden=mode!=='formula';
     resonance.hidden=!showResonance;note.hidden=showResonance;
-    detailTitle.textContent=showResonance?'Равнозначные связи внутри аниона':crystalline?(carbonate?'Кристалл кальцита':'Фрагмент кристалла'):'Структурная формула соли';
+    detailTitle.textContent=showResonance?'Равнозначные связи внутри аниона':crystalline?(carbonate?'Кристалл кальцита':'Фрагмент кристалла'):'Формула Льюиса соли';
     note.textContent=crystalline?
       carbonate?'Показана одна кристаллическая форма CaCO₃ — кальцит. Некоторые атомы O показаны за границей ячейки, чтобы сохранить целыми карбонат-ионы.':
         'Положения атомов взяты из рентгеновских данных при 120 K. Некоторые атомы O показаны за границей ячейки, чтобы сохранить целыми тетраэдры. Размеры шаров условны.':
@@ -492,27 +513,32 @@ function methaneViews(item,detailTitle,detail,description,note){
     dimensions.append(control);
   }
   const spatial=append(node('div'),zoomControls(viewer,'модель',[toggle]),viewer.element,dimensions);
-  const formula=methaneFormula(),flat=append(node('div'),formula);
-  const pairs=append(node('div'),methanePairs(),append(node('div','molecule-metrics'),
-    node('span','electron-key-c','● от C'),node('span','electron-key-h','× от H')));
+  const flat=append(node('div'),methaneLewis());
+  const pairs=append(node('div'),methanePairs());
+  const pairLegend=append(node('div','co-legend co-pairs-info small muted'),
+    node('span','bond-sigma-key','× — вклад C'),node('span','bond-hydrogen-key','● — вклад H'));
   const hybridViewer=rotatingDiagram({initialYaw:.2,initialPitch:.36});
   hybridViewer.set('Четыре большие доли sp³-орбиталей C направлены к четырём 1s-орбиталям H.',{...graph,hybrid:true},104);
-  const hybrid=append(node('div'),methaneHybridKey(),hybridViewer.element,
-    append(node('div','molecule-metrics'),node('span','electron-key-c','Бирюзовый · sp³ углерода'),node('span','electron-key-h','Голубой · 1s водорода')));
+  const hybrid=append(node('div','co-orbitals-panel'),methaneHybridKey(),
+    append(node('div','co-bond-model'),node('h4','','Пространственная схема связей'),hybridViewer.element));
+  const hybridLegend=append(node('div','co-legend co-pairs-info small muted'),
+    node('span','bond-sigma-key','Бирюзовый · sp³ углерода'),node('span','bond-hydrogen-key','Голубой · 1s водорода'));
+  detail.append(description,pairLegend,hybridLegend);
   const modes=[['spatial','Строение',spatial],['pairs','Электронные пары',pairs],['formula','Формула Льюиса',flat],
     ['hybrid','Гибридизация sp³',hybrid]].map(([id,label,panel])=>[id,button(label,()=>choose(id)),panel]);
   const content={
     spatial:[item.shape,item.detail,'Нажми на длину C–H или угол H–C–H, чтобы показать отметку на модели. Повторное нажатие её скрывает. Пунктир между H обозначает рёбра тетраэдра, а не связи.'],
-    pairs:['Четыре общие пары','В каждой паре точка обозначает вклад C, а крестик — вклад H. Все четыре пары показаны одновременно.','Точки и крестики — условные обозначения, а не положение электронов в пространстве.'],
-    formula:['Четыре одинарные связи','Каждая черта C–H заменяет одну общую пару. У C и H в этой записи нет неподелённых пар.','Прямые углы на плоской формуле не показывают реальные углы в молекуле.'],
-    hybrid:['Почему все четыре связи одинаковы','В модели гибридизации из одной 2s- и трёх 2p-орбиталей C получаются четыре равноценные sp³-орбитали. Видны их большие доли. Каждая направлена к одному H и перекрывается с его 1s-орбиталью, образуя σ-связь.','Клетки сопоставляют две модели. Они не показывают, как свободный атом последовательно меняется во времени.']
+    pairs:['Четыре общие пары','Каждый H даёт один электрон, C — по одному на каждую связь. Все 8 валентных электронов входят в общие пары.','Точки и крестики — условные обозначения, а не положение электронов в пространстве.'],
+    formula:['Четыре одинарные связи','Каждая черта C–H — одна общая пара. Вокруг C восемь электронов, вокруг каждого H — два. Неподелённых пар нет.','Прямые углы на плоской формуле не показывают реальные углы в молекуле.'],
+    hybrid:['Почему все четыре связи одинаковы','Четыре равноценные sp³-орбитали C направлены к четырём атомам H. В каждой колонке показано перекрывание одной sp³ с одной 1s: два электрона образуют общую пару σ-связи.','На модели видны большие доли sp³. Схема сопоставляет орбитали, а не показывает ход реакции.']
   };
   function choose(mode){
     for(const [id,b,panel] of modes){b.setAttribute('aria-pressed',String(id===mode));panel.hidden=id!==mode}
+    pairLegend.hidden=mode!=='pairs';hybridLegend.hidden=mode!=='hybrid';
     [detailTitle.textContent,description.textContent,note.textContent]=content[mode];
   }
   choose('spatial');
-  return append(node('div','substance-views'),append(node('div','bond-options methane-views'),...modes.map(([,b])=>b)),...modes.map(([, ,p])=>p));
+  return append(node('div','substance-views'),append(node('div','bond-options substance-mode-tabs'),...modes.map(([,b])=>b)),...modes.map(([, ,p])=>p));
 }
 
 function fullereneView(item,detailTitle,detail,description,note){
@@ -543,11 +569,11 @@ function fullereneView(item,detailTitle,detail,description,note){
     viewer.showEdgeKinds(showBonds);
     if(showBonds){
       viewer.highlightTopology('sigma');
-      description.textContent='У каждого C три σ-связи. На модели выделен ближайший C. Более короткие рёбра 6–6 лежат между двумя шестиугольниками, более длинные 5–6 — между пяти- и шестиугольником. У каждого C есть один электрон, который вносит вклад в общую π-систему. Она не распределена одинаково по всем рёбрам.';
+      description.textContent='У каждого C три σ-связи; выделены связи ближайшего к тебе атома. Рёбра 6–6 между двумя шестиугольниками короче, чем рёбра 5–6. Каждый C даёт один электрон в общую π-систему.';
     }else pick(0);
   }
   detail.append(controls);choose(false);
-  return append(node('div','substance-views'),append(node('div','bond-options'),cage,links),
+  return append(node('div','substance-views'),append(node('div','bond-options substance-mode-tabs'),cage,links),
     zoomControls(viewer,'модель'),viewer.element,legend);
 }
 
@@ -576,7 +602,7 @@ function standardCard(item,onClose){
   }else if(item.id==='fullerene')model=fullereneView(item,detailTitle,detail,description,note);
   else{
     detail.append(description);
-    model=carbonMonoxideViews(detailTitle,detail,description,note,footer);
+    model=carbonMonoxideViews(detailTitle,detail,description,note,footer,carbonMonoxideBondModel());
   }
   if(item.ion)detail.append(append(node('div','substance-ions'),node('span','',item.ion),node('span','',item.group)));
   if(!description.parentElement)detail.append(description);
