@@ -24,9 +24,7 @@ function svg(tag,attributes={},text){
 const substances=[
   {id:'acid',name:'Серная кислота',formula:'H2SO4',symbols:['H','S','O'],aliases:['кислота серная'],cid:1118},
   {id:'permanganate',name:'Перманганат калия',formula:'KMnO4',symbols:['K','Mn','O'],aliases:['марганцовка','калий марганцовокислый'],cid:516875,
-    kind:'Ионное соединение',ion:'K⁺',group:'MnO₄⁻',shape:'Тетраэдрический ион',
-    detail:'Вокруг Mn расположены четыре атома O — по вершинам тетраэдра. K⁺ и MnO₄⁻ в соли — отдельные ионы.',
-    note:'Показана форма перманганат-иона, а не кристаллическая решётка соли. Линии показывают соседство атомов внутри иона, а не порядок связи.'},
+    kind:'Ионное соединение',ion:'K⁺',group:'MnO₄⁻'},
   {id:'methane',name:'Метан',formula:'CH4',symbols:['C','H'],aliases:[],cid:297,
     kind:'Молекула',shape:'Тетраэдрическая молекула',
     detail:'Четыре атома водорода образуют с углеродом четыре одинаковые одинарные связи. Водороды находятся у вершин тетраэдра, а углерод — в центре.',
@@ -192,9 +190,9 @@ function structureDialog(){
 }
 
 
-function atomShape(symbol,x,y,r,showLabel=true){
+function atomShape(symbol,x,y,r,showLabel=true,label=symbol==='K'?'K⁺':symbol){
   return append(svg('g',{class:'bond-atom','data-atom':symbol,'aria-hidden':'true'}),
-    svg('circle',{cx:x,cy:y,r}),...(showLabel?[svg('text',{x,y},symbol==='K'?'K⁺':symbol)]:[]));
+    svg('circle',{cx:x,cy:y,r}),...(showLabel?[svg('text',{x,y},label)]:[]));
 }
 
 function simpleDiagram(item){
@@ -213,10 +211,9 @@ function simpleDiagram(item){
   return picture;
 }
 
-function tetrahedron(item){
-  const methane=item.id==='methane',center=methane?'C':'Mn',outer=methane?'H':'O';
-  const atoms=[{symbol:center,pos:[0,0,0],r:28},
-    ...[[1,1,1],[-1,-1,1],[-1,1,-1],[1,-1,-1]].map(pos=>({symbol:outer,pos,r:methane?21:24}))];
+function methaneTetrahedron(){
+  const atoms=[{symbol:'C',pos:[0,0,0],r:28},
+    ...[[1,1,1],[-1,-1,1],[-1,1,-1],[1,-1,-1]].map(pos=>({symbol:'H',pos,r:21}))];
   return {atoms,edges:[[0,1],[0,2],[0,3],[0,4]]};
 }
 
@@ -225,17 +222,17 @@ function rotatingDiagram(){
     'aria-describedby':'substance-rotate-help',tabindex:'0'});
   const help=node('p','muted small substance-help','Вращай модель мышью, пальцем или клавишами со стрелками.');
   help.id='substance-rotate-help';
-  let yaw=.43,pitch=.31,drag=null,graph,scale;
+  let yaw=.43,pitch=.31,drag=null,graph,baseScale,zoom=1;
   function project([x,y,z]){
     const a=Math.cos(yaw),b=Math.sin(yaw),c=Math.cos(pitch),d=Math.sin(pitch);
     const u=x*a+z*b,w=-x*b+z*a,v=y*c-w*d;
-    return [221+scale*u,144-scale*v,y*d+w*c];
+    return [221+baseScale*zoom*u,144-baseScale*zoom*v,y*d+w*c];
   }
   function render(){
     const coords=graph.atoms.map(atom=>project(atom.pos));
-    const primitives=graph.atoms.map(({symbol,r,showLabel},index)=>{
+    const primitives=graph.atoms.map(({symbol,r,showLabel,label},index)=>{
       const [x,y,z]=coords[index];
-      return [z,atomShape(symbol,x,y,r,showLabel)];
+      return [z,atomShape(symbol,x,y,r*Math.sqrt(zoom),showLabel,label)];
     });
     function rod(a,b,cls,opacity=1){
       return [(.5*a[2]+.5*b[2]),svg('line',{x1:a[0],y1:a[1],x2:b[0],y2:b[1],class:cls,opacity})];
@@ -246,6 +243,16 @@ function rotatingDiagram(){
     }
     for(const [a,b] of graph.outline??[])primitives.push(rod(project(a),project(b),'substance-cell-edge'));
     primitives.sort((a,b)=>a[0]-b[0]);picture.replaceChildren(...primitives.map(([,element])=>element));
+    if(graph.outline){
+      const pixelsPerÅ=baseScale*zoom;
+      const angstroms=[5,2,1,.5].find(length=>length*pixelsPerÅ<=92)??.5;
+      const bar=svg('g',{class:'crystal-ruler','data-angstrom':angstroms,'aria-hidden':'true'});
+      const x=24,y=265,width=pixelsPerÅ*angstroms;
+      bar.append(svg('rect',{x:x-10,y:y-27,width:Math.max(width,34)+20,height:37,rx:5}),
+        svg('path',{d:`M ${x} ${y-4} v 8 M ${x} ${y} h ${width} m 0 -4 v 8`}),
+        svg('text',{x,y:y-10},angstroms.toLocaleString('ru-RU')+' Å'));
+      picture.append(bar);
+    }
   }
   picture.addEventListener('pointerdown',event=>{
     if(!event.isPrimary||event.button!==0)return;
@@ -266,11 +273,112 @@ function rotatingDiagram(){
   });
   return {element:append(node('div'),picture,help),set(label,data,fit){
     graph=data;
-    scale=fit/Math.max(...data.atoms.map(atom=>Math.hypot(...atom.pos)),...(data.outline??[]).flat().map(p=>Math.hypot(...p)));
+    baseScale=fit/Math.max(...data.atoms.map(atom=>Math.hypot(...atom.pos)),...(data.outline??[]).flat().map(p=>Math.hypot(...p)));
     picture.setAttribute('aria-label',label);
     picture.dataset.view=data.outline?'crystal':data.atoms.length===60?'cage':'tetrahedron';
     render();
+  },setZoom(value){zoom=value;render()},reset(){yaw=.43;pitch=.31;zoom=1;render()}};
+}
+
+function permanganateFormula(onSelect){
+  const drawing=svg('svg',{viewBox:'0 0 442 288',class:'bond-drawing ionic-formula',
+    role:'group','aria-label':'Формула Льюиса перманганата калия. Катион K⁺ отдельно от аниона MnO₄⁻ в скобках.'});
+  function target(label,action){
+    const group=svg('g',{class:'formula-target',role:'button',tabindex:'0','aria-label':label});
+    group.addEventListener('click',action);
+    group.addEventListener('keydown',event=>{
+      if(event.key==='Enter'||event.key===' '){event.preventDefault();action()}
+    });
+    return group;
+  }
+  const potassium=target('Катион K⁺',()=>onSelect('ionic'));
+  potassium.append(svg('rect',{x:37,y:100,width:87,height:87,rx:14,class:'potassium-box'}),
+    svg('text',{x:81,y:144,class:'formula-symbol formula-potassium'},'K⁺'));
+  const anion=target('Анион MnO₄⁻',()=>onSelect('covalent'));
+  anion.append(svg('rect',{x:153,y:24,width:247,height:237,rx:12,class:'formula-anion-box'}),
+    svg('path',{d:'M 179 40 H 164 V 246 H 179 M 371 40 H 386 V 246 H 371',class:'formula-brackets'}),
+    svg('text',{x:397,y:45,class:'formula-charge'},'−'),
+    svg('text',{x:274,y:144,class:'formula-symbol formula-manganese'},'Mn'));
+  for(const [x,y,lines] of [[274,67,2],[274,221,2],[201,144,2],[346,144,1]]){
+    const vertical=x===274;
+    for(const offset of lines===2?[-4,4]:[0]){
+      const dx=vertical?offset:0,dy=vertical?0:offset;
+      anion.append(svg('line',{
+        x1:274+dx+(vertical?0:Math.sign(x-274)*27),y1:144+dy+(vertical?Math.sign(y-144)*19:0),
+        x2:x+dx-(vertical?0:Math.sign(x-274)*16),y2:y+dy-(vertical?Math.sign(y-144)*17:0),class:'bond-line'
+      }));
+    }
+    anion.append(svg('text',{x,y,class:'formula-symbol formula-oxygen'},'O'));
+    if(lines===1)anion.append(svg('text',{x:x+14,y:y-13,class:'formula-charge'},'−'));
+    const pairs=vertical?[[-18,-4],[-18,4],[18,-4],[18,4]]:[[-4,-18],[4,-18],[-4,18],[4,18],...(lines===1?[[22,4],[22,11]]:[])];
+    for(const [dx,dy] of pairs)anion.append(svg('circle',{cx:x+dx,cy:y+dy,r:1.75,class:'bond-pair'}));
+  }
+  drawing.append(potassium,anion);
+  return {drawing,select(type){
+    potassium.setAttribute('aria-pressed',String(type==='ionic'));
+    anion.setAttribute('aria-pressed',String(type==='covalent'));
   }};
+}
+
+function permanganateViews(detailTitle,detail,description,note){
+  const viewer=rotatingDiagram(),crystal=permanganateCell();
+  const positions={outline:crystal.outline,edges:[],
+    atoms:crystal.atoms.filter(atom=>atom.symbol!=='O').map(atom=>atom.symbol==='Mn'?{...atom,label:'MnO₄⁻',r:21}:atom)};
+  const options=node('div','bond-options crystal-views');
+  options.setAttribute('role','group');options.setAttribute('aria-label','Модель перманганата калия');
+  const crystalButton=button('Кристалл',()=>choose(true));
+  const formulaButton=button('Структурная формула',()=>choose(false));
+  options.append(crystalButton,formulaButton);
+
+  let showingPositions=false,zoomIndex=1;
+  const levels=[.75,1,1.25,1.5,2,2.5];
+  const value=node('span','crystal-zoom-value');value.setAttribute('role','status');
+  const smaller=button('−',()=>changeZoom(-1)),larger=button('+',()=>changeZoom(1));
+  smaller.setAttribute('aria-label','Уменьшить кристалл');larger.setAttribute('aria-label','Увеличить кристалл');
+  const reset=button('Сброс',()=>{zoomIndex=1;viewer.reset();updateZoom()});
+  const positionsButton=button('Позиции ионов',()=>{showingPositions=!showingPositions;drawCrystal()});
+  const toolbar=append(node('div','bond-options crystal-zoom'),smaller,value,larger,reset,positionsButton);
+  toolbar.setAttribute('role','group');toolbar.setAttribute('aria-label','Масштаб и вид кристалла');
+  function updateZoom(){
+    value.textContent=`${levels[zoomIndex]*100}%`;
+    smaller.disabled=zoomIndex===0;larger.disabled=zoomIndex===levels.length-1;
+  }
+  function changeZoom(delta){zoomIndex+=delta;viewer.setZoom(levels[zoomIndex]);updateZoom()}
+  function drawCrystal(){
+    positionsButton.setAttribute('aria-pressed',String(showingPositions));
+    viewer.set(showingPositions?'Позиции ионов в ячейке KMnO₄':'Элементарная ячейка кристалла KMnO₄',
+      showingPositions?positions:crystal,137);
+    description.textContent=showingPositions?
+      'Видны позиции четырёх K⁺ и центры четырёх MnO₄⁻. Фиолетовые метки стоят там же, где атомы Mn в подробной модели. Углы пунктирного контура не обозначают ионы.':
+      'Золотые шары — K⁺. Каждый Mn с четырьмя O образует ион MnO₄⁻. Чтобы различить центры ионов, включи «Позиции ионов». Пунктир показывает границы повторяющейся ячейки.';
+  }
+  const formula=permanganateFormula(selectBond);
+  const formulaActions=node('div','bond-options');
+  formulaActions.setAttribute('role','group');formulaActions.setAttribute('aria-label','Связи на структурной формуле');
+  const ionic=button('Между ионами',()=>selectBond('ionic')),covalent=button('Внутри аниона',()=>selectBond('covalent'));
+  formulaActions.append(ionic,covalent);
+  function selectBond(type){
+    const between=type==='ionic';
+    ionic.setAttribute('aria-pressed',String(between));covalent.setAttribute('aria-pressed',String(!between));
+    formula.select(type);
+    description.textContent=between?
+      'K⁺ и [MnO₄]⁻ записывают рядом, без черты между ними. Ионная связь — это электростатическое притяжение противоположных зарядов в кристалле, а не связь калия с одним выбранным атомом O.':
+      'Черты внутри скобок показывают ковалентные связи Mn–O. Здесь одна из резонансных форм Льюиса. В реальном анионе нельзя закрепить одинарную связь за одним атомом O.';
+  }
+  const crystalPanel=append(node('div'),toolbar,viewer.element);
+  const formulaPanel=append(node('div'),formula.drawing);
+  function choose(crystalMode){
+    crystalButton.setAttribute('aria-pressed',String(crystalMode));formulaButton.setAttribute('aria-pressed',String(!crystalMode));
+    crystalPanel.hidden=!crystalMode;formulaPanel.hidden=crystalMode;formulaActions.hidden=crystalMode;
+    detailTitle.textContent=crystalMode?'Фрагмент кристалла':'Структурная формула соли';
+    note.textContent=crystalMode?
+      'Положения атомов взяты из рентгеновских данных при 120 K. Некоторые атомы O показаны за границей ячейки, чтобы сохранить целыми тетраэдры. Размеры шаров условны.':
+      'Показана одна из резонансных форм Льюиса, а не пространственная геометрия. Общий заряд аниона −1 указан за скобкой.';
+    if(crystalMode)drawCrystal();else selectBond('ionic');
+  }
+  detail.append(formulaActions);
+  choose(true);updateZoom();
+  return append(node('div','permanganate-views'),options,crystalPanel,formulaPanel);
 }
 
 function standardDialog(item){
@@ -280,37 +388,25 @@ function standardDialog(item){
   const close=button('×',()=>dialog.close(),'icon close');close.setAttribute('aria-label','Закрыть вещество');
   const source=node('a','','Карточка вещества в PubChem');
   source.href='https://pubchem.ncbi.nlm.nih.gov/compound/'+item.cid;source.target='_blank';source.rel='noopener';
-  const hasRotation=['methane','permanganate','fullerene'].includes(item.id);
-  const viewer=hasRotation?rotatingDiagram():null;
   const detailTitle=node('h3','',item.shape), description=node('p','muted small',item.detail);
   const detail=append(node('div','bond-explanation'),detailTitle);
   const note=node('p','muted small',item.note);
   const footer=append(node('p','small bond-source'),source);
+  let model;
   if(item.id==='permanganate'){
-    const variants=node('div','bond-options');
-    variants.setAttribute('role','group');variants.setAttribute('aria-label','Модель перманганата калия');
-    const crystal=permanganateCell(),ion=tetrahedron(item);
-    const crystalBtn=button('Кристалл',()=>choose(true));
-    const ionBtn=button('Ион MnO₄⁻',()=>choose(false));
-    function choose(crystalMode){
-      crystalBtn.setAttribute('aria-pressed',String(crystalMode));ionBtn.setAttribute('aria-pressed',String(!crystalMode));
-      viewer.set(crystalMode?'Элементарная ячейка кристалла KMnO₄':item.shape,crystalMode?crystal:ion,crystalMode?122:108);
-      detailTitle.textContent=crystalMode?'Фрагмент кристалла':item.shape;
-      description.textContent=crystalMode?'Золотые шары — четыре иона K⁺. Каждый фиолетовый Mn с четырьмя розовыми O образует отдельный ион MnO₄⁻. Пунктир показывает границы повторяющейся ячейки.':item.detail;
-      note.textContent=crystalMode?'Положения атомов взяты из рентгеновских данных при 120 K. Некоторые атомы O показаны за границей ячейки, чтобы сохранить целыми тетраэдры.':item.note;
-    }
-    variants.append(crystalBtn,ionBtn);detail.append(variants);
+    model=permanganateViews(detailTitle,detail,description,note);
     const diffraction=node('a','','Данные кристалла');
     diffraction.href=permanganateSource;diffraction.target='_blank';diffraction.rel='noopener';
     footer.append(document.createTextNode(' · '),diffraction);
-    choose(true);
-  }else if(viewer){
-    viewer.set(item.shape,item.id==='fullerene'?fullereneC60():tetrahedron(item),108);
-  }
+  }else if(['methane','fullerene'].includes(item.id)){
+    const viewer=rotatingDiagram();
+    viewer.set(item.shape,item.id==='fullerene'?fullereneC60():methaneTetrahedron(),108);
+    model=viewer.element;
+  }else model=simpleDiagram(item);
   if(item.ion)detail.append(append(node('div','substance-ions'),node('span','',item.ion),node('span','',item.group)));
   detail.append(description);
   append(dialog,append(node('div','dialog-body'),close,node('p','eyebrow',item.kind),title,
-    append(node('div','bond-result-layout'),viewer?.element??simpleDiagram(item),detail),note,footer));
+    append(node('div','bond-result-layout'),model,detail),note,footer));
   return {dialog,close};
 }
 

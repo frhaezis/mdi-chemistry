@@ -55,3 +55,25 @@
 .substance-rotating[data-view=crystal] .bond-line{stroke-width:1.75}
 .substance-rotating[data-view=cage] .bond-atom circle{fill:#667d9a;stroke:#dbeaff;stroke-width:.7}
 .substance-rotating[data-view=cage] .bond-line{stroke-width:1.35}
+
+.permanganate-views .bond-options{margin:0 0 8px;gap:6px}
+.crystal-zoom{align-items:center}
+.crystal-zoom-value{min-width:3.6em;text-align:center;color:#dcecff;font-size:.81rem;font-variant-numeric:tabular-nums}
+.crystal-zoom button:disabled{opacity:.55}
+.substance-rotating[data-view=crystal]{overflow:hidden}
+.crystal-ruler rect{fill:#101c2c;stroke:#46617d;stroke-width:.7;opacity:.95}
+.crystal-ruler path{fill:none;stroke:#e0edfb;stroke-width:1.25}
+.crystal-ruler text{fill:#e0edfb;font:600 11px system-ui}
+.ionic-formula text{user-select:none;-webkit-user-select:none}
+.formula-target{cursor:pointer;outline:none}
+.formula-symbol{text-anchor:middle;dominant-baseline:central;font:700 29px system-ui}
+.formula-potassium{fill:#ffdc8a}
+.formula-manganese{fill:#d7adff}
+.formula-oxygen,.formula-charge{fill:#ffbfcd}
+.formula-charge{font:700 18px system-ui}
+.formula-brackets{fill:none;stroke:#b3c7e0;stroke-width:2;stroke-linecap:round}
+.potassium-box{fill:#2e281b;stroke:#75623a}
+.formula-anion-box{fill:#201e35;stroke:#544d71;stroke-opacity:0}
+.formula-target:is(:hover,:focus-visible,[aria-pressed=true]) .potassium-box{stroke:#ffdc8a;stroke-width:2}
+.formula-target:is(:hover,:focus-visible,[aria-pressed=true]) .formula-anion-box{stroke:#b997e5;stroke-width:2;stroke-opacity:1}
+.formula-target:focus-visible .formula-symbol{fill:#fff}
