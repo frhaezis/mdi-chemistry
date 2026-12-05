@@ -1,4 +1,4 @@
-import {atomFigure,nucleusModel,shapes,drawCloud} from './models.js';
+import {atomFigure,nucleusModel,shapes,orbitalCloud} from './models.js';
 import {api,loginCard,teacherReports,studentAccounts,submissionCard,accountActions} from './reports-ui.js';
 import {bindGames} from './lab-games.js';
 import {atlasLook,atlasModes} from './table-modes.js';
@@ -129,11 +129,11 @@ function makeTable(task=false,picks=[]){
   for(const e of elements){
     const tile=btn('',()=>showElement(e),'element');
     tile.dataset.cat=e.cat;tile.dataset.symbol=e.s;
-    tile.setAttribute('aria-label',`${e.name}, ${e.s}, Z ${e.z}, заряд ядра +${e.z}e, масса ${e.mass}`);
+    tile.setAttribute('aria-label',`${e.name}, ${e.s}, Z ${e.z}, заряд ядра +${e.z}, масса ${e.mass}`);
     const tag=el('span','element-tag',`+${e.z}`);
     const top=append(el('span','element-top'),el('span','',e.z),tag);
     append(tile,top,el('strong','',e.s),el('span','el-name'+(e.name.length>9?' el-name-long':''),e.name),el('span','el-mass',e.mass));
-    tile.title=`${e.name} · Z=${e.z} · заряд ядра +${e.z}e · Aᵣ ${e.mass}`;
+    tile.title=`${e.name} · Z=${e.z} · заряд ядра +${e.z} · Aᵣ ${e.mass}`;
     if(!task){
       const preview=()=>{previewElement=e;renderPreview()};
       tile.addEventListener('focus',preview);
@@ -250,7 +250,7 @@ function showElement(e,which='atom',startOrbit){
   const atomLayout=el('div','atom-layout');
   const atomText=el('div','info-card');
   append(atomText,el('h3','','Нейтральный атом'),
-    el('p','',`Заряд ядра +${e.z}e · ${e.z} протонов · ${e.z} электронов`),
+    el('p','',`Заряд ядра +${e.z} · ${e.z} протонов · ${e.z} электронов`),
     el('p','muted small',e.mass.startsWith('[')?`${e.mass} — массовое число одного из изотопов`:`Относительная атомная масса ${e.mass}`),
     el('h3','','Сокращённая конфигурация'),el('p','config',config(e.short)),
     el('p','muted small',`Электронов по уровням от ядра наружу: ${shells.join(' · ')}.`));
@@ -278,15 +278,11 @@ function showNucleus(parent,e){
   const principal=natural.length?natural.reduce((a,b)=>a[2]>=b[2]?a:b):all.reduce((a,b)=>Math.abs(a[0]-reference)<=Math.abs(b[0]-reference)?a:b);
   const model=el('div','nucleus-card nucleus-model'), details=el('div','nucleus-card nucleus-details');
   const label=el('label','','Изотоп'), picker=el('select');picker.id='isotope-choice';label.htmlFor=picker.id;
-  const naturalSet=el('optgroup');naturalSet.label='Природная доля указана';
-  const restSet=el('optgroup');restSet.label='Природная доля не указана';
-  for(const [a,,percent] of all){
-    const option=el('option','',`${e.s}-${a}${percent===null?'':` · ${isotopicNumber.format(percent)} %`}`);
-    option.value=a;(percent===null?restSet:naturalSet).append(option);
+  for(const [a,,percent] of natural){
+    const option=el('option','',`${e.s}-${a} · ${isotopicNumber.format(percent)} %`);
+    option.value=a;picker.append(option);
   }
-  if(naturalSet.childElementCount)picker.append(naturalSet);
-  if(restSet.childElementCount)picker.append(restSet);
-  picker.value=principal[0];
+  if(natural.length)picker.value=principal[0];
   const canvas=el('canvas');canvas.width=400;canvas.height=320;canvas.setAttribute('role','img');
   const rotation=el('input');rotation.type='range';rotation.min=0;rotation.max=360;rotation.value=20;rotation.id='nucleus-rotation';
   const rotationLabel=el('label','small muted','Поворот модели');rotationLabel.htmlFor=rotation.id;
@@ -297,20 +293,18 @@ function showNucleus(parent,e){
   const abundance=el('p','small muted');abundance.setAttribute('role','status');
   const source=link('Данные об изотопном составе CIAAW','https://ciaaw.org/isotopic-abundances.htm');
   source.target='_blank';source.rel='noopener';
-  append(details,el('h3','','Состав ядра'),append(selection,label,picker),nuclide,numbers,abundance,
-    el('p','small muted','Доли приблизительны и зависят от образца. Прочерк означает отсутствие справочного значения, а не 0 %.'),
-    el('p','small',undefined));
-  details.lastChild.append(source);
+  const caption=natural.length?append(selection,label,picker):el('p','muted small',`Для примера показан изотоп ${e.s}-${principal[0]}.`);
+  append(details,el('h3','','Состав ядра'),caption,nuclide,numbers,abundance,
+    ...(natural.length?[el('p','small muted','Доли приблизительны и зависят от образца.'),append(el('p','small'),source)]:[]));
   let draw;
   function refresh(){
-    const [a,mass,percent]=all.find(i=>String(i[0])===picker.value);
+    const [a,mass,percent]=natural.find(i=>String(i[0])===picker.value)??principal;
     const n=a-e.z;
     nuclide.replaceChildren(append(el('span','nuclide-numbers'),el('sup','',a),el('sub','',e.z)),el('strong','',e.s));
     nuclide.setAttribute('aria-label',`${e.name}-${a}`);
     const rows=[['Протоны Z',e.z],['Нейтроны N',n],['Электроны в нейтральном атоме',e.z],['Массовое число A',a],
-      ['Заряд ядра',`+${e.z}e`],['Масса атома изотопа',`${isotopicNumber.format(mass)} а.е.м.`],
-      ['Природная доля',percent===null?'—':`${isotopicNumber.format(percent)} %`]];
-    if(!e.mass.startsWith('['))rows.push(['Относительная атомная масса элемента',e.mass]);
+      ['Заряд ядра',`+${e.z}`],['Масса атома изотопа',`${isotopicNumber.format(mass)} а.е.м.`]];
+    if(percent!==null)rows.push(['Природная доля',`${isotopicNumber.format(percent)} %`]);
     numbers.replaceChildren(...rows.map(([t,v])=>append(el('div'),el('dt','',t),el('dd','',v))));
     abundance.textContent=natural.length?'У изотопов одного элемента число протонов одинаковое, число нейтронов различается.':'Для этого элемента в справочнике нет стандартных природных долей изотопов.';
     canvas.setAttribute('aria-label',`Модель ядра ${e.name}-${a}. Протонов: ${e.z}. Нейтронов: ${n}.`);
@@ -324,10 +318,45 @@ function showNucleus(parent,e){
 }
 function orbitalPanel(parent,e,start){
   const pane=el('div','orbit-layout'),diagram=el('div','orbit-card'), cloud=el('div','cloud-panel');
-  const title=el('h3'), orbitalChoices=el('div','chips'), rows=new Map();
-  const canvas=el('canvas');canvas.width=360;canvas.height=290;
-  canvas.setAttribute('role','img');
-  const hint=el('p','muted small','Больше точек — выше относительная плотность. Цвета обозначают разные фазы, не заряды. Радиальное распределение условное.');
+  const title=el('h3'), orbitalChoices=el('div','chips'), rows=new Map(), occupation=el('p','cloud-occupation');
+  const description=el('p','muted small');
+  const canvas=el('canvas');canvas.width=570;canvas.height=420;
+  canvas.setAttribute('role','img');canvas.tabIndex=0;
+  let yaw=.62,pitch=.38,slice=false,hasNodes=false,draw,grab,frame;
+  const redraw=()=>draw(yaw,pitch,slice);
+  function rotate(dx,dy){
+    yaw+=dx;pitch=Math.max(-Math.PI/2,Math.min(Math.PI/2,pitch+dy));
+    if(!frame)frame=requestAnimationFrame(()=>{frame=0;redraw()});
+  }
+  canvas.addEventListener('pointerdown',ev=>{
+    if(!ev.isPrimary||ev.button!==0)return;
+    grab=[ev.pointerId,ev.clientX,ev.clientY];canvas.setPointerCapture(ev.pointerId);
+  });
+  canvas.addEventListener('pointermove',ev=>{
+    if(grab?.[0]!==ev.pointerId)return;
+    rotate((ev.clientX-grab[1])*.012,(ev.clientY-grab[2])*.012);
+    grab=[ev.pointerId,ev.clientX,ev.clientY];
+  });
+  canvas.addEventListener('lostpointercapture',()=>{grab=null});
+  canvas.addEventListener('keydown',ev=>{
+    const delta={ArrowLeft:[-.16,0],ArrowRight:[.16,0],ArrowUp:[0,.16],ArrowDown:[0,-.16]}[ev.key];
+    if(delta){ev.preventDefault();rotate(...delta)}
+  });
+  const volume=btn('3D-облако',()=>pickView(false),'tool-btn'),section=btn('Срез через ядро',()=>pickView(true),'tool-btn');
+  function pickView(value){
+    slice=value;
+    volume.setAttribute('aria-pressed',String(!slice));section.setAttribute('aria-pressed',String(slice));
+    hint.textContent=slice?'Яркость показывает плотность вероятности.':'Где больше точек, там выше вероятность обнаружить электрон.';
+    nodeHint.hidden=!slice||!hasNodes;
+    redraw();
+  }
+  const hint=el('p','muted small');
+  const nodeHint=el('p','muted small','На срезе радиальные узлы отмечены пунктиром.');
+  const tools=append(el('div','cloud-tools'),volume,section,
+    btn('Сбросить поворот',()=>{yaw=.62;pitch=.38;redraw()},'tool-btn'));
+  canvas.setAttribute('aria-describedby','cloud-rotation-hint');
+  const rotateHint=el('p','muted small cloud-rotate-hint','Поворот мышью, пальцем или клавишами со стрелками.');
+  rotateHint.id='cloud-rotation-hint';
   const strip=el('div','orbit-scroll'), steps=el('div','orbit-steps');
   strip.tabIndex=0;
   strip.setAttribute('role','region');
@@ -347,25 +376,37 @@ function orbitalPanel(parent,e,start){
     const label=el('span','orbital-label',id);
     label.append(el('sup','',k));
     append(steps,append(selector,cells,label));
-    rows.set(id,selector);
+    rows.set(id,{selector,n,l,k});
   }
   append(diagram,append(strip,steps));
-  const cloudInfo=append(el('div','cloud-info'),title,el('p','muted small','Учебная модель угловой формы орбиталей'),hint,orbitalChoices);
-  append(cloud,canvas,cloudInfo);
+  const phases=append(el('div','cloud-phases'),el('span','cloud-positive','Фаза +'),el('span','cloud-negative','Фаза −'));
+  const cloudInfo=append(el('div','cloud-info'),title,orbitalChoices,occupation,description,hint,nodeHint,phases,
+    el('p','muted small','Цвет показывает фазу, а не заряд. Формы рассчитаны по модели водорода. Масштаб подбирается для каждой орбитали.'));
+  append(cloud,append(el('div','cloud-viewer'),tools,canvas,rotateHint),cloudInfo);
   append(parent,append(pane,diagram,cloud));
   function select(id){
-    const l=id.at(-1), controls=shapes[l].map((name,i)=>btn(name,()=>paint(i),'tool-btn'));
+    const {n,l,k}=rows.get(id),size=shapes[l].length;
+    const nodes=n-'spdf'.indexOf(l)-1;
+    hasNodes=nodes>0;nodeHint.hidden=!slice||!hasNodes;
+    const controls=shapes[l].map((name,i)=>btn(name,()=>paint(i),'tool-btn'));
     const paint=i=>{
       controls.forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));
-      canvas.setAttribute('aria-label',`Точечная схема орбитали ${shapes[l][i]} подуровня ${id}`);
-      drawCloud(canvas,l,i);
+      const count=Number(i<k)+Number(i+size<k);
+      occupation.textContent=count===0?'Орбиталь свободна':count===1?'↑ На орбитали 1 электрон':'↑↓ На орбитали 2 электрона';
+      canvas.setAttribute('aria-label',`Распределение вероятности для орбитали ${shapes[l][i]} подуровня ${id}. ${occupation.textContent}.`);
+      draw=orbitalCloud(canvas,n,l,i);
+      redraw();
     };
-    rows.forEach((b,key)=>b.setAttribute('aria-pressed',String(id===key)));
-    title.textContent=`Облака подуровня ${id}`;
+    rows.forEach(({selector},key)=>selector.setAttribute('aria-pressed',String(id===key)));
+    title.replaceChildren(document.createTextNode(`Облака подуровня ${id}`),el('sup','',k));
+    title.setAttribute('aria-label',`Облака подуровня ${id}`);
+    const shape={s:'Сферическая форма.',p:'Две доли, разделённые узловой плоскостью.',d:'Форма зависит от орбитали: у большинства четыре доли.',f:'Семь орбиталей со сложными формами.'}[l];
+    description.textContent=`${shape} Радиальных узлов: ${nodes}.`;
     orbitalChoices.replaceChildren(...controls);
     paint(0);
   }
   select(rows.has(start)?start:[...rows.keys()].at(-1));
+  pickView(false);
 }
 
 function makeQuestion(a,q,i,sideUpdate){

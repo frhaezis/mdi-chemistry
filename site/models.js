@@ -13,7 +13,7 @@ export function atomFigure(z, shells) {
     if(value) n.textContent=value;
     return n;
   };
-  const n = shape('svg',{viewBox:'0 0 300 270',role:'img','aria-label':`Ядро +${z}e. Электроны по уровням: ${shells.join(', ')}.`});
+  const n = shape('svg',{viewBox:'0 0 300 270',role:'img','aria-label':`Ядро +${z}. Электроны по уровням: ${shells.join(', ')}.`});
   const cx=126,cy=135;
   shells.forEach((v,i)=>{
     const r=26+(i+1)*88/shells.length;
@@ -28,32 +28,106 @@ export function atomFigure(z, shells) {
     n.append(shape('text',{x:tx,y:ty,fill:'#c0d8ff','font-size':13},`${i+1} · ${v}e⁻`));
   });
   n.append(shape('circle',{cx,cy,r:24,fill:'#233f67',stroke:'#88b5f8'}));
-  n.append(shape('text',{x:cx,y:cy+4,'text-anchor':'middle',fill:'#e5efff','font-size':z>99?13:15},`+${z}e`));
+  n.append(shape('text',{x:cx,y:cy+4,'text-anchor':'middle',fill:'#e5efff','font-size':z>99?13:15},`+${z}`));
   return n;
 }
-export function drawCloud(canvas, l, index) {
+// Hydrogen-like orbitals: rho = 2r/(n a₀) for hydrogen. The omitted
+// normalisation cancels in both the probability sampler and the slice.
+const radialModels=new Map();
+export function orbitalRadial(n,l){
+  const key=n+l;
+  if(radialModels.has(key))return radialModels.get(key);
+  const ell='spdf'.indexOf(l), order=n-ell-1, alpha=2*ell+1;
+  function amplitude(rho){
+    let prev=1, poly=1+alpha-rho;
+    for(let i=2;i<=order;i++){
+      const next=((2*i-1+alpha-rho)*poly-(i-1+alpha)*prev)/i;
+      prev=poly;poly=next;
+    }
+    return Math.exp(-rho/2)*rho**ell*(order?poly:1);
+  }
+  const cdf=new Float64Array(2049), step=(4*n+28)/(cdf.length-1), nodes=[];
+  for(let i=1;i<cdf.length;i++){
+    const r=(i-.5)*step, a=amplitude(r);
+    cdf[i]=cdf[i-1]+(r*a)**2;
+    const left=(i-1)*step, right=i*step;
+    const aLeft=amplitude(left), aRight=amplitude(right);
+    if(aLeft*aRight<0)nodes.push(left+step*Math.abs(aLeft)/(Math.abs(aLeft)+Math.abs(aRight)));
+  }
+  function quantile(p){
+    const target=p*cdf.at(-1);
+    let lo=0,hi=cdf.length-1;
+    while(hi-lo>1){const mid=(lo+hi)>>1;if(cdf[mid]<target)lo=mid;else hi=mid}
+    return step*(lo+(target-cdf[lo])/(cdf[hi]-cdf[lo]));
+  }
+  const model={amplitude,quantile,nodes,extent:quantile(.985)};
+  radialModels.set(key,model);
+  return model;
+}
+
+export function orbitalCloud(canvas,n,l,index){
   const ctx=canvas.getContext('2d'), w=canvas.width, h=canvas.height, cx=w/2, cy=h/2;
+  const image=ctx.createImageData(w,h), radius=Math.min(w,h)*.43;
+  const radial=orbitalRadial(n,l), angular=glyphs[l][index][1];
+  // Every listed angular polynomial has |amplitude| ≤ 1 on the unit sphere.
   let seed=341021;
-  const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)|0;return (seed>>>0)/4294967296};
-  const amplitude=glyphs[l][index][1];
-  function project(x,y,z){return [cx+75*(.88*x-.475*y),cy-75*(.25*x+.46*y+.852*z)];}
-  ctx.clearRect(0,0,w,h);
-  ctx.strokeStyle='#395471'; ctx.fillStyle='#a5bbd9'; ctx.font='15px system-ui';
-  for(const [name,x,y,z] of [['x',1,0,0],['y',0,1,0],['z',0,0,1]]){
-    const [a,b]=project(x*1.6,y*1.6,z*1.6), [c,d]=project(-x*1.6,-y*1.6,-z*1.6);
-    ctx.beginPath();ctx.moveTo(c,d);ctx.lineTo(a,b);ctx.stroke();ctx.fillText(name,a+4,b+4);
-  }
-  for(let i=0,accepted=0;i<90000&&accepted<10500;i++){
+  const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)|0;return ((seed>>>0)+.5)/4294967296};
+  const points=[[],[]];
+  for(let accepted=0;accepted<14500;){
     const z=2*rand()-1,a=2*Math.PI*rand(),q=Math.sqrt(1-z*z),x=q*Math.cos(a),y=q*Math.sin(a);
-    const f=amplitude(x,y,z);
-    if(rand()>f*f) continue;
-    const r=.17+.27*(-Math.log(Math.max(1e-8,rand()*rand()*rand())));
-    if(r>1.92) continue;
-    const [px,py]=project(r*x,r*y,r*z);
-    ctx.fillStyle=f>=0?'rgba(130,192,255,.16)':'rgba(230,150,253,.16)';
-    ctx.fillRect(px,py,1.35,1.35); accepted++;
+    const f=angular(x,y,z);
+    if(rand()>f*f)continue;
+    const rho=radial.quantile(rand()*.985), r=rho/radial.extent*radius;
+    points[+(f*radial.amplitude(rho)<0)].push([x*r,y*r,z*r]);
+    accepted++;
   }
-  ctx.fillStyle='#fff';ctx.fillRect(cx-1,cy-1,2,2);
+  const colors=[[107,220,255],[255,173,113]];
+  const density=new Float32Array(w*h);
+  let peak=0;
+  // Upper bound for the slice brightness, independent of how it is rotated.
+  for(let i=0;i<512;i++)peak=Math.max(peak,Math.abs(radial.amplitude(i*radial.extent/512)));
+  return (yaw=.62,pitch=.38,slice=false)=>{
+    const c=Math.cos(yaw),s=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
+    const project=(x,y,z)=>[cx+x*c-y*s,cy-(sp*(x*s+y*c)+cp*z)];
+    ctx.clearRect(0,0,w,h);
+    if(slice){
+      for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+        const u=(x+.5-cx)/radius, v=(cy-y-.5)/radius, r=Math.hypot(u,v);
+        const f=r===0?(l==='s'?1:0):angular((u*c+v*sp*s)/r,(-u*s+v*sp*c)/r,v*cp/r);
+        density[y*w+x]=f*radial.amplitude(r*radial.extent)/peak;
+      }
+      for(let i=0;i<density.length;i++){
+        const a=density[i], color=colors[+(a<0)], j=i*4;
+        image.data[j]=color[0];image.data[j+1]=color[1];image.data[j+2]=color[2];
+        // Compression reveals the fainter outer regions; a node stays dark.
+        image.data[j+3]=255*Math.min(1,(Math.abs(a)*1.8)**.58);
+      }
+      ctx.putImageData(image,0,0);
+      if(radial.nodes.length){
+        ctx.strokeStyle='#dfecfc70';ctx.lineWidth=1;ctx.setLineDash([4,5]);
+        for(const node of radial.nodes){
+          ctx.beginPath();ctx.arc(cx,cy,node/radial.extent*radius,0,Math.PI*2);ctx.stroke();
+        }
+        ctx.setLineDash([]);
+      }
+    }else{
+      for(const [i,group] of points.entries()){
+        ctx.fillStyle=`rgba(${colors[i].join(',')},.23)`;
+        for(const [x,y,z] of group){
+          const u=cx+x*c-y*s,v=cy-(sp*(x*s+y*c)+cp*z);
+          ctx.fillRect(u,v,1.7,1.7);
+        }
+      }
+    }
+    ctx.strokeStyle='#a5bbd956';ctx.fillStyle='#becee3';ctx.font='16px system-ui';
+    for(const [name,x,y,z] of [['x',1,0,0],['y',0,1,0],['z',0,0,1]]){
+      const [a,b]=project(x*radius,y*radius,z*radius),[d,e]=project(-x*radius,-y*radius,-z*radius);
+      if(Math.hypot(a-cx,b-cy)<16)continue;
+      ctx.beginPath();ctx.moveTo(d,e);ctx.lineTo(a,b);ctx.stroke();
+      ctx.fillText(name,a+(a>=cx?5:-14),b+(b>=cy?14:-4));
+    }
+    ctx.fillStyle='#edf6ff';ctx.beginPath();ctx.arc(cx,cy,2.1,0,2*Math.PI);ctx.fill();
+  };
 }
 
 // Face-centred sphere packing for illustration, not a physical nuclear model.
@@ -89,11 +163,11 @@ export function nucleusModel(canvas, z, a){
     for(const [u,v,,proton] of points){
       const x=w/2+u*scale,y=h*.48+v*scale;
       const grad=ctx.createRadialGradient(x-radius*.28,y-radius*.34,radius*.07,x,y,radius);
-      grad.addColorStop(0,proton?'#ffebc5':'#e0f6ff');
-      grad.addColorStop(.55,proton?'#e4955f':'#75bbef');
-      grad.addColorStop(1,proton?'#8a3c39':'#28588e');
+      grad.addColorStop(0,proton?'#ffe4df':'#ddfff3');
+      grad.addColorStop(.55,proton?'#ff796f':'#65e0b5');
+      grad.addColorStop(1,proton?'#9c354c':'#236e62');
       ctx.beginPath();ctx.arc(x,y,radius,0,Math.PI*2);ctx.fillStyle=grad;ctx.fill();
-      ctx.strokeStyle=proton?'#b46c52':'#487ca8';ctx.lineWidth=.85;ctx.stroke();
+      ctx.strokeStyle=proton?'#de6570':'#4aa28e';ctx.lineWidth=.85;ctx.stroke();
     }
   };
 }
