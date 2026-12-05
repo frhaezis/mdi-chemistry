@@ -256,25 +256,23 @@ function rotatable(canvas,render,{initialYaw=.62,initialPitch=.38}={}){
   return {draw,reset(){yaw=initialYaw;pitch=initialPitch;draw()}};
 }
 
-function allOrbitalClouds(e,shells){
-  const section=el('details','orbital-overview');
-  const model=el('div','atom-cloud');
-  const canvas=el('canvas');canvas.width=490;canvas.height=425;
-  canvas.setAttribute('role','img');canvas.setAttribute('aria-label',`Облака занятых орбиталей: ${e.name}`);
+function occupiedOrbitalView(e,shells,canvas,redraw,announce){
+  const info=el('div','cloud-info occupied-orbitals');
   const levelButtons=el('div','atom-shells');
   levelButtons.setAttribute('role','group');levelButtons.setAttribute('aria-label','Показать отдельный уровень');
   let cut=false,level=0,paint;
-  const controller=rotatable(canvas,(yaw,pitch)=>{(paint??=atomCloudModel(canvas,e.z,e.orbitals))(yaw,pitch,cut,level)});
-  const help=el('p','muted small',rotationHelp);help.id='atom-rotate-hint';canvas.setAttribute('aria-describedby',help.id);
-  const cutButton=btn('Разрез',()=>{
-    cut=!cut;cutButton.setAttribute('aria-pressed',String(cut));controller.draw();
+  const cutButton=btn('Открыть внутренние слои',()=>{
+    cut=!cut;cutButton.setAttribute('aria-pressed',String(cut));redraw();
   },'tool-btn');
   cutButton.setAttribute('aria-pressed','false');
+  function label(){
+    return `Облака занятых орбиталей: ${e.name}. ${level?'Уровень '+level:'Все уровни'}.`;
+  }
   function selectLevel(n){
     level=level===n?0:n;
     for(const [i,b] of [...levelButtons.children].entries())b.setAttribute('aria-pressed',String(level===i+1));
-    canvas.setAttribute('aria-label',`Облака занятых орбиталей: ${e.name}. ${level?'Уровень '+level:'Все уровни'}.`);
-    controller.draw();
+    announce(label());
+    redraw();
   }
   shells.forEach((electrons,i)=>{
     const chip=btn(`${i+1} · ${electrons}`,()=>selectLevel(i+1),'tool-btn');
@@ -282,11 +280,11 @@ function allOrbitalClouds(e,shells){
     chip.setAttribute('aria-pressed','false');chip.style.setProperty('--shell-color',shellColors[i]);
     levelButtons.append(chip);
   });
-  append(model,canvas,append(el('div','cloud-tools atom-cloud-tools'),cutButton,
-    btn('Сбросить поворот',()=>controller.reset(),'tool-btn')),levelButtons,help,
+  append(info,el('h3','','Занятые орбитали'),
+    el('p','muted small','Здесь показаны вместе орбитали атома, на которых есть электроны.'),
+    levelButtons,cutButton,
     el('p','muted small','Цвет показывает уровень. Нажмите на номер уровня, чтобы оставить только его. Размеры условны, точки не являются отдельными электронами.'));
-  section.addEventListener('toggle',()=>{if(section.open&&!paint)controller.draw()});
-  return append(section,el('summary','','Все облака'),model);
+  return {info,label,draw(yaw,pitch){(paint??=atomCloudModel(canvas,e.z,e.orbitals))(yaw,pitch,cut,level)}};
 }
 
 function showElement(e,which='atom',startOrbit){
@@ -380,21 +378,42 @@ function orbitalPanel(parent,e,shells,start){
   const description=el('p','muted small');
   const canvas=el('canvas');canvas.width=570;canvas.height=420;
   canvas.setAttribute('role','img');canvas.tabIndex=0;
-  let slice=false,hasNodes=false,draw,activePreview;
-  const controller=rotatable(canvas,(yaw,pitch)=>draw(yaw,pitch,slice));
+  let mode='orbital',singleMode='orbital',hasNodes=false,draw,activePreview,singleLabel;
+  const context=canvas.getContext('2d');
+  const controller=rotatable(canvas,(yaw,pitch)=>{
+    context.save();
+    try{
+      if(mode==='occupied')occupied.draw(yaw,pitch);
+      else draw(yaw,pitch,mode==='slice');
+    }finally{context.restore()}
+  });
   const redraw=controller.draw;
-  const volume=btn('3D-облако',()=>pickView(false),'tool-btn'),section=btn('Срез через ядро',()=>pickView(true),'tool-btn');
+  const announce=label=>canvas.setAttribute('aria-label',label);
+  const occupied=occupiedOrbitalView(e,shells,canvas,redraw,announce);
+  const modes=[
+    ['orbital','Орбиталь в 3D'],
+    ['occupied','Занятые орбитали'],
+    ['slice','Срез орбитали']
+  ].map(([id,label])=>[id,btn(label,()=>pickView(id),'tool-btn')]);
   function pickView(value){
-    slice=value;cloud.classList.toggle('is-slice',slice);
-    volume.setAttribute('aria-pressed',String(!slice));section.setAttribute('aria-pressed',String(slice));
+    mode=value;
+    if(mode!=='occupied')singleMode=mode;
+    const slice=mode==='slice';
+    cloud.classList.toggle('is-slice',slice);
+    for(const [id,button] of modes)button.setAttribute('aria-pressed',String(id===mode));
+    cloudInfo.hidden=mode==='occupied';
+    occupied.info.hidden=mode!=='occupied';
+    announce(mode==='occupied'?occupied.label():singleLabel);
     hint.textContent=slice?'Яркость показывает плотность вероятности.':'Где больше точек, там выше вероятность обнаружить электрон.';
     nodeHint.hidden=!slice||!hasNodes;
     redraw();
   }
   const hint=el('p','muted small');
   const nodeHint=el('p','muted small','На срезе радиальные узлы отмечены пунктиром.');
-  const tools=append(el('div','cloud-tools'),volume,section,
-    btn('Сбросить поворот',()=>controller.reset(),'tool-btn'));
+  const reset=btn('Сброс',()=>controller.reset(),'tool-btn');
+  reset.title='Вернуть исходный ракурс';
+  const tools=append(el('div','cloud-tools orbital-view-tools'),...modes.map(([,button])=>button),reset);
+  tools.setAttribute('role','group');tools.setAttribute('aria-label','Режим визуализации');
   canvas.setAttribute('aria-describedby','cloud-rotation-hint');
   const rotateHint=el('p','muted small cloud-rotate-hint',rotationHelp);
   rotateHint.id='cloud-rotation-hint';
@@ -426,7 +445,7 @@ function orbitalPanel(parent,e,shells,start){
     el('p','small','Чтобы получить плотность вероятности, волновую функцию возводят в квадрат. Поэтому при одинаковой величине знаки «+» и «−» дают одинаковую плотность. Там, где функция равна нулю, находится узел. При наложении волн одинаковые знаки усиливают друг друга, противоположные могут гасить.'));
   const cloudInfo=append(el('div','cloud-info'),title,orbitalChoices,occupation,description,hint,nodeHint,phases,phaseInfo,
     el('p','muted small','Формы рассчитаны по модели водорода. Масштаб подбирается для каждой орбитали.'));
-  append(cloud,append(el('div','cloud-viewer'),tools,canvas,rotateHint),cloudInfo);
+  append(cloud,append(el('div','cloud-viewer'),tools,canvas,rotateHint),cloudInfo,occupied.info);
   const gallery=hydrogenGallery((n,l,index,tile)=>{
     activePreview?.setAttribute('aria-pressed','false');activePreview=tile;tile.setAttribute('aria-pressed','true');
     rows.forEach(({selector})=>selector.setAttribute('aria-pressed','false'));
@@ -435,24 +454,24 @@ function orbitalPanel(parent,e,shells,start){
     occupation.textContent='Справочный срез. Орбиталь не обязательно занята.';
     const nodes=n-'spdf'.indexOf(l)-1;
     hasNodes=nodes>0;description.textContent=`Радиальных узлов: ${nodes}.`;
-    canvas.setAttribute('aria-label',title.textContent);
+    singleLabel=title.textContent;
     draw=orbitalCloud(canvas,n,l,index);
-    pickView(true);canvas.focus();
+    pickView('slice');canvas.focus();
   });
-  append(parent,append(pane,diagram,allOrbitalClouds(e,shells),cloud,gallery));
+  append(parent,append(pane,diagram,cloud,gallery));
   function select(id){
     activePreview?.setAttribute('aria-pressed','false');activePreview=null;
     const {n,l,k}=rows.get(id),size=shapes[l].length;
     const nodes=n-'spdf'.indexOf(l)-1;
-    hasNodes=nodes>0;nodeHint.hidden=!slice||!hasNodes;
+    hasNodes=nodes>0;
     const controls=shapes[l].map((name,i)=>btn(name,()=>paint(i),'tool-btn'));
     const paint=i=>{
       controls.forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));
       const count=Number(i<k)+Number(i+size<k);
       occupation.textContent=count===0?'Орбиталь свободна':count===1?'↑ На орбитали 1 электрон':'↑↓ На орбитали 2 электрона';
-      canvas.setAttribute('aria-label',`Распределение вероятности для орбитали ${shapes[l][i]} подуровня ${id}. ${occupation.textContent}.`);
+      singleLabel=`Распределение вероятности для орбитали ${shapes[l][i]} подуровня ${id}. ${occupation.textContent}.`;
       draw=orbitalCloud(canvas,n,l,i);
-      redraw();
+      pickView(singleMode);
     };
     rows.forEach(({selector},key)=>selector.setAttribute('aria-pressed',String(id===key)));
     title.replaceChildren(document.createTextNode(`Облака подуровня ${id}`),el('sup','',k));
@@ -463,7 +482,6 @@ function orbitalPanel(parent,e,shells,start){
     paint(0);
   }
   select(rows.has(start)?start:[...rows.keys()].at(-1));
-  pickView(false);
 }
 
 function hydrogenGallery(choose){
