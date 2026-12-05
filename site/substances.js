@@ -588,7 +588,7 @@ function standardCard(item,onClose){
 const substanceName=item=>item.name+' '+prettyFormula(item.formula);
 let substanceDialogCount=0;
 
-export function openSubstance(item,opener=document.activeElement,{restoreFocus,compare=false}={}){
+export function openSubstance(item,opener=document.activeElement,{restoreFocus}={}){
   const dialog=node('dialog','bond-dialog');
   const dialogId='substances-'+ ++substanceDialogCount;
   const comparisonTitle=node('h2','','Сравнение веществ');
@@ -678,53 +678,5 @@ export function openSubstance(item,opener=document.activeElement,{restoreFocus,c
   });
   dialog.addEventListener('close',()=>{dialog.remove();if(opener?.isConnected){if(restoreFocus)restoreFocus();else opener.focus({preventScroll:true})}},{once:true});
   document.body.append(dialog);dialog.showModal();
-  if(compare)showPicker(initial);else initial.close.focus();
-}
-
-const catalogViews=[
-  ['structure','Строение'],['pairs','Электронные пары'],['formula','Структурная формула / Льюис'],
-  ['orbitals','Электронные конфигурации'],['hybrid','Гибридизация sp³'],['crystal','Кристалл'],
-  ['ion-sites','Позиции ионов'],['resonance','Резонанс аниона'],['cage-bonds','Связи в клетке']
-];
-const availableViews={
-  acid:['structure','pairs','formula'],
-  permanganate:['crystal','ion-sites','formula','resonance'],
-  methane:['structure','pairs','formula','hybrid'],
-  co:['structure','pairs','formula','orbitals'],
-  fullerene:['structure','cage-bonds'],
-  carbonate:['crystal','ion-sites','formula','resonance']
-};
-
-export function substanceCatalog(){
-  const title=node('h2','','Карточки веществ');
-  title.id='substance-catalog-title';title.tabIndex=-1;
-  const section=append(node('section','substance-catalog'),title,
-    node('p','muted small','Галочка означает, что визуализация есть в карточке. Нажми на название, чтобы открыть карточку, или выбери «Сравнить».'));
-  section.setAttribute('aria-labelledby',title.id);
-  function heading(label,scope){const cell=node('th','',label);cell.scope=scope;return cell}
-  const matrix=append(node('table','substance-matrix'),
-    append(node('thead'),append(node('tr'),heading('Вещество','col'),
-      ...catalogViews.map(([,label])=>heading(label,'col')))));
-  matrix.setAttribute('aria-labelledby',title.id);
-  const rows=node('tbody');
-  for(const item of substances){
-    const name=button(substanceName(item),()=>openSubstance(item,name),'substance-catalog-name');
-    const compare=button('Сравнить',()=>openSubstance(item,compare,{compare:true}),'tool-btn substance-catalog-compare');
-    compare.setAttribute('aria-label','Сравнить: '+substanceName(item));
-    const label=heading('','row');label.append(name,compare);
-    const row=append(node('tr'),label);
-    for(const [key] of catalogViews){
-      const available=availableViews[item.id].includes(key);
-      const mark=node('span',available?'matrix-yes':'matrix-no',available?'✓':'—');
-      mark.setAttribute('aria-hidden','true');
-      row.append(append(node('td'),mark,node('span','substance-sr',available?'Есть':'Нет')));
-    }
-    rows.append(row);
-  }
-  matrix.append(rows);
-  const scrolling=append(node('div','substance-catalog-scroll'),matrix);
-  scrolling.tabIndex=0;
-  scrolling.setAttribute('role','region');scrolling.setAttribute('aria-label','Таблица визуализаций');
-  section.append(scrolling);
-  return section;
+  initial.close.focus();
 }

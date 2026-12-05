@@ -1,7 +1,7 @@
 import {atomFigure,atomCloudModel,orbitalExtent,nucleusModel,shapes,orbitalCloud} from './models.js';
 import {api,loginCard,teacherReports,studentAccounts,submissionCard,accountActions} from './reports-ui.js';
 import {bindGames} from './lab-games.js';
-import {findSubstances,openSubstance,prettyFormula,relatedSubstanceSearch,substanceCatalog} from './substances.js';
+import {findSubstances,openSubstance,prettyFormula,relatedSubstanceSearch} from './substances.js';
 import {atlasLook,atlasModes} from './table-modes.js';
 
 const $=(s,root=document)=>root.querySelector(s);
@@ -92,20 +92,41 @@ function makeTable(task=false,picks=[]){
   scroll.setAttribute('aria-label','Периодическая таблица элементов');scroll.tabIndex=0;
   let ratio=1, tiles=[], userSearch=false, mode='groups', selected=null, previewElement=elements[7];
   if(!task)try{const stored=localStorage.getItem('elementarium:atlas-mode');if(Object.hasOwn(atlasModes,stored))mode=stored}catch{}
-  const fit=()=>Math.min(1,Math.max(.69,(scroll.clientWidth-24-88)/(18*68)));
+  function fit(){
+    if(task)return {scale:Math.min(1,Math.max(.69,(scroll.clientWidth-24-88)/(18*68))),maxRatio:2.2,compact:false};
+    const available=Math.max(1,scroll.clientWidth-24),compact=available<680;
+    const frame=compact?46:106;
+    const widthScale=Math.max(.08,(available-frame)/(18*68));
+    // Fit the whole grid below the toolbar on first view. On very short screens
+    // prefer normal page scroll over cutting off rows or shrinking past readability.
+    const top=scroll.getBoundingClientRect().top+window.scrollY;
+    const projectedHeight=window.innerHeight-top-26-(compact?30:62);
+    const heightScale=projectedHeight/(9*(compact?3.5*19:5.35*12.3));
+    const scale=Math.min(widthScale,Math.max(compact?.24:.5,heightScale),1.25);
+    return {scale,maxRatio:Math.max(1,Math.min(2.2,widthScale/scale)),compact};
+  }
   const update=()=>{
-    const s=fit()*ratio, width=Math.round(18*68*s+88);
+    if(!scroll.clientWidth)return;
+    const {scale,maxRatio,compact}=fit();
+    ratio=Math.min(ratio,maxRatio);
+    const s=scale*ratio;
+    const width=Math.floor(18*68*s+(task?88:compact?46:106));
+    grid.classList.toggle('atlas-compact',compact);
     grid.style.setProperty('--grid-width',width+'px');
-    grid.style.setProperty('--grid-font',Math.max(9,12.3*s)+'px');
+    grid.style.setProperty('--grid-font',Math.max(task?9:compact?5:6.15,(compact?19:12.3)*s)+'px');
     label.textContent=Math.round(ratio*100)+'%';
-    minus.disabled=ratio<=.86;plus.disabled=ratio>=2.19;
+    minus.disabled=ratio<=.86;plus.disabled=ratio>=maxRatio-.005;
   };
-  const change=(x)=>{const old=grid.offsetWidth, anchor=(scroll.scrollLeft+scroll.clientWidth/2)/old;ratio=Math.max(.85,Math.min(2.2,x));update();scroll.scrollLeft=Math.max(0,anchor*grid.offsetWidth-scroll.clientWidth/2)};
+  const change=(x)=>{
+    const anchor=(scroll.scrollLeft+scroll.clientWidth/2)/grid.offsetWidth;
+    ratio=Math.max(.85,Math.min(fit().maxRatio,x));update();
+    if(task)scroll.scrollLeft=Math.max(0,anchor*grid.offsetWidth-scroll.clientWidth/2);
+  };
   const minus=btn('−',()=>change(ratio-.15),'icon');
   const plus=btn('+',()=>change(ratio+.15),'icon');
   minus.setAttribute('aria-label','Уменьшить таблицу');plus.setAttribute('aria-label','Увеличить таблицу');
-  const label=el('output','zoom-label','100%');label.setAttribute('aria-label','Масштаб от подгонки по ширине');
-  append(group,minus,label,plus,btn('По ширине',()=>{ratio=1;update();scroll.scrollLeft=0},'tool-btn'));
+  const label=el('output','zoom-label','100%');label.setAttribute('aria-label',task?'Масштаб от подгонки по ширине':'Масштаб от полного вида');
+  append(group,minus,label,plus,btn(task?'По ширине':'Вся таблица',()=>{ratio=1;update();scroll.scrollLeft=0},'tool-btn'));
   const name=el('label','search',task?'Найти элемент':'Поиск');const input=el('input');input.type='search';input.placeholder=task?'Например, Cl или хлор':'Например, Cl или KMnO₄';
   if(!task)input.setAttribute('aria-label','Найти элемент или вещество');append(name,input);
   const switches=el('div','atlas-switch');switches.setAttribute('role','group');switches.setAttribute('aria-label','Режим просмотра таблицы');
@@ -280,7 +301,9 @@ function makeTable(task=false,picks=[]){
     else first?.[0].click();
   });
   append(scroll,grid);append(outer,bar,...(substanceResult?[substanceResult]:[]),scroll,legend,status);
-  new ResizeObserver(()=>{if(scroll.clientWidth)update()}).observe(scroll);
+  const tableObserver=new ResizeObserver(update);
+  tableObserver.observe(scroll);
+  if(!task){tableObserver.observe(bar);tableObserver.observe(substanceResult);window.addEventListener('resize',update);}
   if(task)filter();else updateMode();
   update();return outer;
 }
@@ -793,8 +816,6 @@ async function route(){
   if(active==='table'){
     if(!tableMounted){
       $('#table-target').append(makeTable());
-      $('#substance-catalog-target').append(substanceCatalog());
-      $('#substance-catalog-open').addEventListener('click',()=>$('#substance-catalog-title').focus());
       tableMounted=true;
     }
   }else if(['biology','physics'].includes(active))return;

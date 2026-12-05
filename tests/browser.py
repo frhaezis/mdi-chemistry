@@ -75,10 +75,13 @@ def run(base, manifest):
         check_atlas(page, OUT)
         check_bonds(page, OUT)
         width = page.locator('.periodic').evaluate('(n) => n.offsetWidth')
+        page.get_by_role('button', name='Уменьшить таблицу').click()
+        assert page.locator('.periodic').evaluate('(n) => n.offsetWidth') < width
+        expect(page.get_by_text('85%', exact=True)).to_be_visible()
         page.get_by_role('button', name='Увеличить таблицу').click()
-        assert page.locator('.periodic').evaluate('(n) => n.offsetWidth') > width
-        expect(page.get_by_text('115%', exact=True)).to_be_visible()
-        page.get_by_role('button', name='По ширине').click()
+        expect(page.get_by_text('100%', exact=True)).to_be_visible()
+        page.get_by_role('button', name='Уменьшить таблицу').click()
+        page.get_by_role('button', name='Вся таблица').click()
         expect(page.get_by_text('100%', exact=True)).to_be_visible()
         page.get_by_role('searchbox').fill('хлор')
         page.get_by_role('searchbox').press('Enter')

@@ -77,3 +77,29 @@
 .periodic-atlas[data-view=groups] .atlas-legend-series{padding-top:8px;border-top:1px solid var(--atlas-line)}
 @media(max-width:1080px){.periodic-atlas[data-view=groups] .atlas-legend-items{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:560px){.periodic-atlas[data-view=groups] .atlas-legend-items{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* The atlas is a full grid, not a second scrolling viewport. */
+.periodic-atlas .table-scroll{overflow:visible;max-height:none;min-height:0}
+.periodic-atlas .periodic.atlas-compact{
+  grid-template-columns:10px repeat(18,minmax(0,1fr));
+  grid-template-rows:12px repeat(9,var(--cell-height));
+  gap:2px;--cell-height:3.5em;
+}
+.periodic-atlas .atlas-compact .element{grid-template-rows:min-content 1fr;padding:0;min-width:0;border-radius:4px}
+.periodic-atlas .atlas-compact .element-top{font-size:.92em;justify-content:center}
+.periodic-atlas .atlas-compact .element strong{font-size:1.75em;justify-self:center;align-self:center;text-shadow:none}
+.periodic-atlas .atlas-compact :is(.element-tag,.el-name,.el-mass,.atlas-specimen){display:none}
+.periodic-atlas .atlas-compact .placeholder{font-size:.71em;padding:0;border-radius:4px}
+@media(max-width:360px){
+  .chemistry-heading .lab-kicker,.chemistry-heading h1{padding-right:0}
+  .chemistry-heading h1{font-size:1.15rem}
+  .chemistry-heading .lab-launch{min-height:36px;margin-top:8px;padding:3px 8px;gap:6px}
+  .chemistry-heading .lab-mini-icon{width:24px;height:24px;font-size:.85rem}
+  .chemistry-heading .lab-launch small{display:none}
+  .chemistry-heading .lab-launch strong{font-size:.82rem}
+  .periodic-atlas .tool-group{flex-wrap:nowrap;gap:4px}
+  .periodic-atlas .tool-group .icon{width:32px;height:32px}
+  .periodic-atlas .tool-group .zoom-label{min-width:40px}
+  .periodic-atlas .tool-group .tool-btn{min-height:32px;padding:4px 7px;font-size:.85rem}
+  .periodic-atlas .periodic.atlas-compact{--cell-height:3.15em}
+}

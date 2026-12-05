@@ -102,11 +102,30 @@ def check_atlas(page, screenshots=None):
     page.reload()
     expect(table).to_have_attribute('data-view', 'groups')
     desktop = page.viewport_size
-    page.set_viewport_size({'width': 390, 'height': 820})
-    choices.get_by_role('button', name='Группы', exact=True).click()
-    expect(table).to_have_attribute('data-view', 'groups')
-    assert groups.evaluate("(n) => getComputedStyle(n).gridTemplateColumns.split(' ').length") == 2
-    assert page.locator('body').evaluate('(n) => n.scrollWidth') == 390
-    assert table.locator('.table-scroll').evaluate('(n) => n.scrollWidth > n.clientWidth')
+    scroll = table.locator('.table-scroll')
+    for viewport in [{'width':1920,'height':820},{'width':390,'height':820},{'width':320,'height':680}]:
+        page.set_viewport_size(viewport)
+        choices.get_by_role('button', name='Группы', exact=True).click()
+        expect(table).to_have_attribute('data-view', 'groups')
+        expect(table.get_by_role('button',name='Вся таблица',exact=True)).to_be_visible()
+        assert page.locator('body').evaluate('(n) => n.scrollWidth') == viewport['width']
+        assert scroll.evaluate("""n => n.scrollWidth === n.clientWidth && n.scrollHeight === n.clientHeight
+            && getComputedStyle(n).overflowY === 'visible'""")
+        assert scroll.evaluate("""n => {
+            const frame = n.getBoundingClientRect();
+            const tiles = [...n.querySelectorAll('.element')];
+            return tiles.length === 118 && tiles.every(tile => {
+                const b = tile.getBoundingClientRect();
+                return b.width > 0 && b.height > 0 && b.left >= frame.left && b.right <= frame.right
+                  && b.top >= frame.top && b.bottom <= frame.bottom;
+            });
+        }""")
+        if viewport['width'] <= 360:
+            scroll.evaluate("n => n.scrollIntoView({block:'start'})")
+        else:
+            page.evaluate('window.scrollTo(0,0)')
+        assert scroll.evaluate("""(n, height) => {const r=n.getBoundingClientRect();return r.top>=0 && r.bottom <= height+1}""", viewport['height']), (viewport,scroll.bounding_box())
+        if viewport['width'] <= 560:
+            assert groups.evaluate("(n) => getComputedStyle(n).gridTemplateColumns.split(' ').length") == 2
     if desktop:
         page.set_viewport_size(desktop)

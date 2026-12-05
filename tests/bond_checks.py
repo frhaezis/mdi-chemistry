@@ -317,18 +317,9 @@ def check_bonds(page, screenshots=None):
     expect(table.locator('.element.hit')).to_have_count(0)
 
 
-    page.get_by_role('button',name='Карточки веществ',exact=True).click()
-    matrix = page.get_by_role('table',name='Карточки веществ',exact=True)
-    expect(page.get_by_role('heading',name='Карточки веществ',exact=True)).to_be_focused()
-    expect(matrix.get_by_role('columnheader')).to_have_count(10)
-    expect(matrix.get_by_role('row')).to_have_count(7)
-    for name,live in [('Серная кислота H₂SO₄',[0,1,2]),('Перманганат калия KMnO₄',[2,5,6,7]),
-                      ('Метан CH₄',[0,1,2,4]),('Угарный газ CO',[0,1,2,3]),
-                      ('Фуллерен C₆₀',[0,8]),('Карбонат кальция CaCO₃',[2,5,6,7])]:
-        row = matrix.get_by_role('row').filter(has=page.get_by_role('button',name=name,exact=True))
-        expect(row.get_by_role('cell')).to_have_text(['✓Есть' if i in live else '—Нет' for i in range(9)])
-    entry = matrix.get_by_role('button',name='Метан CH₄',exact=True)
-    entry.click()
+    expect(page.get_by_role('table',name='Карточки веществ',exact=True)).to_have_count(0)
+    expect(page.get_by_role('button',name='Карточки веществ',exact=True)).to_have_count(0)
+    find('метан', ['C','H'], 'Метан CH₄')
     methane.get_by_role('button',name='Гибридизация sp³',exact=True).click()
     methane.get_by_role('button',name='Сравнить',exact=True).click()
     picker = methane.get_by_role('region',name='С чем сравнить «Метан CH₄»?',exact=True)
@@ -361,14 +352,8 @@ def check_bonds(page, screenshots=None):
     remaining = page.get_by_role('dialog',name='Угарный газ CO',exact=True)
     expect(remaining).to_be_visible()
     remaining.get_by_role('button',name='Закрыть вещество',exact=True).click()
-    expect(entry).to_be_focused()
-
-    row_compare = matrix.get_by_role('button',name='Сравнить: Серная кислота H₂SO₄',exact=True)
-    row_compare.click()
-    acid.get_by_role('region',name='С чем сравнить «Серная кислота H₂SO₄»?',exact=True).get_by_role(
-        'button',name='Карбонат кальция CaCO₃',exact=True).click()
-    comparison.get_by_role('button',name='Закрыть сравнение',exact=True).click()
-    expect(row_compare).to_be_focused()
+    expect(action).to_be_focused()
+    search.fill('')
 
 
 def check_mobile_substance_search(page):
