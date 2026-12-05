@@ -300,9 +300,9 @@ function showElement(e,which='atom',startOrbit){
   const tabs=el('div','dialog-tabs'), modelArea=el('div'), orbArea=el('div'), nucleusArea=el('div');
   let rendered=false, nucleusRendered=false;
   const atomTab=btn('Модель атома',()=>switchTo('atom'));
-  const orbitTab=btn('Орбитальная диаграмма',()=>switchTo('orbit'));
+  const orbitTab=btn('Электронная конфигурация',()=>switchTo('orbit'));
   const nucleusTab=btn('Ядро',()=>switchTo('nucleus'));
-  append(tabs,atomTab,orbitTab,nucleusTab);
+  append(tabs,atomTab,nucleusTab,orbitTab);
   const shellMap=new Map();
   for(const [n,,k] of e.orbitals)shellMap.set(n,(shellMap.get(n)||0)+k);
   const shells=[...shellMap.values()];
@@ -316,7 +316,7 @@ function showElement(e,which='atom',startOrbit){
   if(e.z>=104)atomText.append(el('p','muted small','Для сверхтяжёлого элемента конфигурация может быть расчётной.'));
   const figure=append(el('div','atom-figure'),atomFigure(e.z,shells),el('p','muted small','Уровни энергии'));
   append(modelArea,append(atomLayout,figure,atomText));
-  append(body,close,heading,tabs,modelArea,orbArea,nucleusArea);
+  append(body,close,heading,tabs,modelArea,nucleusArea,orbArea);
   dialog.replaceChildren(body);
   function switchTo(tab){
     modelArea.hidden=tab!=='atom';orbArea.hidden=tab!=='orbit';nucleusArea.hidden=tab!=='nucleus';
