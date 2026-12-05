@@ -1,25 +1,7 @@
 import {fullereneC60,permanganateCell,permanganateSource,calciteCell,calciteSource} from './substance-geometry.js';
 
-const svgNS='http://www.w3.org/2000/svg';
-function node(tag,cls='',text){
-  const element=document.createElement(tag);
-  if(cls)element.className=cls;
-  if(text!==undefined)element.textContent=text;
-  return element;
-}
-function append(parent,...children){parent.append(...children);return parent}
-function button(label,action,cls='tool-btn'){
-  const control=node('button',cls,label);
-  control.type='button';
-  control.addEventListener('click',action);
-  return control;
-}
-function svg(tag,attributes={},text){
-  const element=document.createElementNS(svgNS,tag);
-  for(const [key,value] of Object.entries(attributes))element.setAttribute(key,value);
-  if(text!==undefined)element.textContent=text;
-  return element;
-}
+import {node,append,button,svg} from './substance-ui.js';
+import {carbonMonoxideViews} from './carbon-monoxide.js';
 
 const substances=[
   {id:'acid',name:'Серная кислота',formula:'H2SO4',symbols:['H','S','O'],aliases:['кислота серная'],cid:1118},
@@ -197,16 +179,6 @@ function structureDialog(){
 function atomShape(symbol,x,y,r,showLabel=true,label=symbol==='K'?'K⁺':symbol==='Ca'?'Ca²⁺':symbol){
   return append(svg('g',{class:'bond-atom','data-atom':symbol,'data-particle':label===symbol?'atom':'ion','aria-hidden':'true'}),
     svg('circle',{cx:x,cy:y,r}),...(showLabel?[svg('text',{x,y},label)]:[]));
-}
-
-function monoxideDiagram(){
-  const picture=svg('svg',{viewBox:'0 0 442 288',class:'bond-drawing',role:'img',
-    'aria-label':'Схема Льюиса CO. Тройная связь, по одной неподелённой паре у C и O.'});
-  for(const dy of [-7,0,7])picture.append(svg('line',{x1:149,y1:144+dy,x2:293,y2:144+dy,class:'bond-line'}));
-  picture.append(atomShape('C',126,144,31),atomShape('O',316,144,31));
-  for(const [x,y,text] of [[152,105,'−'],[342,105,'+']])picture.append(svg('text',{x,y,class:'formula-charge'},text));
-  for(const x of [83,359])for(const y of [140,148])picture.append(svg('circle',{cx:x,cy:y,r:2.8,class:'bond-pair'}));
-  return picture;
 }
 
 function methaneFormula(){
@@ -474,11 +446,11 @@ function standardDialog(item){
   }else if(item.id==='methane')model=methaneViews(item,detailTitle,description,note);
   else if(item.id==='fullerene')model=fullereneView(item,detail,description);
   else{
-    model=monoxideDiagram();
-    note.textContent='Каждая пара точек — неподелённая пара. Знаки − у C и + у O — формальные заряды в схеме Льюиса. Молекула в целом нейтральна и не состоит из ионов.';
+    detail.append(description);
+    model=carbonMonoxideViews(detailTitle,detail,description,note,footer);
   }
   if(item.ion)detail.append(append(node('div','substance-ions'),node('span','',item.ion),node('span','',item.group)));
-  detail.append(description);
+  if(!description.parentElement)detail.append(description);
   append(dialog,append(node('div','dialog-body'),close,node('p','eyebrow',item.kind),title,
     append(node('div','bond-result-layout'),model,detail),note,footer));
   return {dialog,close};

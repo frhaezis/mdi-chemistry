@@ -85,3 +85,48 @@
 .cage-face[data-sides="6"]{fill:#af8def66;stroke:#dbc6ff}
 .show-lone-pairs .bond-line{opacity:.42}
 .show-lone-pairs .bond-pair{fill:#ffe6a3;filter:drop-shadow(0 0 3px #ffd483)}
+
+.co-rod{stroke:#63768d;stroke-width:7;stroke-linecap:round}
+.co-rod-glint{stroke:#c8d4e4;stroke-width:1.75;stroke-linecap:round;opacity:.72}
+.co-sphere{stroke-width:1.6}
+.co-carbon-sphere{stroke:#aab9cf}
+.co-oxygen-sphere{stroke:#ffa0a1}
+.co-sphere-label{fill:#fff;text-anchor:middle;dominant-baseline:central;font:760 31px system-ui}
+.co-dimension-guide{stroke:#88a5bc;stroke-dasharray:3 4;stroke-width:1}
+.co-dimension-line{fill:none;stroke:#9ae9d2;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.co-dimension-value,.co-dimension-label{text-anchor:middle;fill:#b5cbe0;font:500 13px system-ui}
+.co-dimension-value{font-size:23px;font-weight:750;fill:#ddf9ee}
+.co-lewis text,.co-pair-preview text{user-select:none;-webkit-user-select:none}
+.co-atom-letter{font:760 45px system-ui;text-anchor:middle;dominant-baseline:central;fill:#e2edfa}
+.co-oxygen-letter{fill:#ffb1b8}
+.co-formal-charge{font:750 22px system-ui;fill:#edf5ff;text-anchor:middle}
+.co-lone-pair{fill:#d7e5f5}
+.co-shared-pair{cursor:pointer;outline:none}
+.co-pair-target{fill:#13273b;stroke:#3b536b;stroke-width:1}
+.co-shared-pair:is(:hover,[aria-pressed=true]) .co-pair-target{fill:#21463e;stroke:#83d9bb}
+.co-shared-pair:focus-visible .co-pair-target{stroke:#cde7ff;stroke-width:2}
+.co-electron-cross{fill:none;stroke:#9eead7;stroke-width:2.9;stroke-linecap:round}
+.co-electron-dot{fill:#ffadb6}
+.co-lewis-line{stroke:#a9bdd5;stroke-width:3;stroke-linecap:round}
+.co-shared-pair[aria-pressed=true] .co-lewis-line,.co-lewis-line.is-mapped{stroke:#aaf3d9;stroke-width:4}
+.co-pair-preview{display:block;width:min(165px,100%);height:auto;margin:2px 0}
+.co-pair-preview .co-atom-letter{font-size:26px}
+.co-pair-preview .co-lewis-line{opacity:.52}
+.co-pair-preview .is-mapped{opacity:1}
+.co-legend{display:flex;flex-wrap:wrap;gap:4px 12px}
+.co-cross-mark{color:#9eead7}
+.co-dot-mark{color:#ffadb6}
+.co-properties,.co-pairs-info{padding-top:8px;margin-top:8px;border-top:1px solid #334b64}
+.co-pair-readout{margin:8px 0}
+.co-explanation{border:1px solid #3a566e;border-radius:8px;padding:7px 8px;background:#16253b}
+.co-explanation summary{color:#dcecff;cursor:pointer;font-size:.88rem;font-weight:650}
+.co-explanation p{margin-top:7px}
+.co-donor-note{color:#e0f6ee;font-size:.84rem}
+.co-orbital-pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:7px;margin-top:5px}
+.co-orbitals{padding:6px;border:1px solid #46617d;border-radius:7px;color:#dcecff;font-size:.84rem}
+.co-orbitals>strong{margin-right:7px}
+.co-orbital-boxes{display:flex;margin-top:4px}
+.co-orbital-boxes span{display:grid;place-items:center;min-width:22px;height:24px;padding-right:2px;padding-left:2px;border:1px solid #557595;font-size:.8rem}
+.co-orbital-boxes span+span{border-left:0}
+.co-orbital-boxes span:nth-child(2){margin-left:4px;border-left:1px solid #557595}
+.co-orbitals p{font-size:.72rem}
