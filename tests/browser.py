@@ -10,6 +10,7 @@ import shutil
 import os
 from playwright.sync_api import sync_playwright, expect
 from atlas_checks import check_atlas
+from bond_checks import check_bonds
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 OUT = ROOT / 'test-artifacts'
@@ -72,6 +73,7 @@ def run(base, manifest):
         expect(heading).to_be_visible()
         page.screenshot(path=OUT/'table.png', full_page=True)
         check_atlas(page, OUT)
+        check_bonds(page, OUT)
         width = page.locator('.periodic').evaluate('(n) => n.offsetWidth')
         page.get_by_role('button', name='Увеличить таблицу').click()
         assert page.locator('.periodic').evaluate('(n) => n.offsetWidth') > width

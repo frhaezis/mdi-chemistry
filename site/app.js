@@ -1,6 +1,7 @@
 import {atomFigure,atomCloudModel,orbitalExtent,nucleusModel,shapes,orbitalCloud} from './models.js';
 import {api,loginCard,teacherReports,studentAccounts,submissionCard,accountActions} from './reports-ui.js';
 import {bindGames} from './lab-games.js';
+import {createBondLab} from './bond-lab.js';
 import {atlasLook,atlasModes} from './table-modes.js';
 
 const $=(s,root=document)=>root.querySelector(s);
@@ -116,7 +117,20 @@ function makeTable(task=false,picks=[]){
     }
     bar.append(switches);
   }
-  append(bar,name,group);
+  const bondLab=task?null:createBondLab({
+    onToggle(active){
+      outer.classList.toggle('is-bond-building',active);
+      name.hidden=active;switches.hidden=active;legend.hidden=active;
+      filter();
+    },
+    locate(symbol){
+      const tile=tiles.find(([,e])=>e.s===symbol)?.[0];
+      if(!tile)return;
+      tile.scrollIntoView({block:'nearest',inline:'center'});
+      tile.focus({preventScroll:true});
+    }
+  });
+  append(bar,name,...(bondLab?[bondLab.toggle]:[]),group);
   const position=(node,col,row)=>{node.style.gridColumn=col;node.style.gridRow=row;return node};
   for(let n=1;n<=18;n++)grid.append(position(el('div','axis',n),n+1,1));
   for(let n=1;n<=7;n++)grid.append(position(el('div','axis period-label',n),1,n+1));
@@ -127,7 +141,7 @@ function makeTable(task=false,picks=[]){
   const sampler=el('div','atlas-specimen');
   if(!task)grid.append(sampler);
   for(const e of elements){
-    const tile=btn('',()=>showElement(e),'element');
+    const tile=btn('',()=>{if(bondLab?.active)bondLab.add(e);else showElement(e)},'element');
     tile.dataset.cat=e.cat;tile.dataset.symbol=e.s;
     tile.setAttribute('aria-label',`${e.name}, ${e.s}, Z ${e.z}, заряд ядра +${e.z}, масса ${e.mass}`);
     const tag=el('span','element-tag',`+${e.z}`);
@@ -196,6 +210,15 @@ function makeTable(task=false,picks=[]){
     updateLegend();renderPreview();filter();
   }
   function filter(){
+    if(bondLab?.active){
+      for(const [tile,e] of tiles){
+        tile.classList.toggle('hit',bondLab.isIngredient(e.s));
+        tile.classList.toggle('dim',!bondLab.isIngredient(e.s));
+      }
+      for(const gap of gaps)gap.hidden=true;
+      status.classList.add('empty-status');
+      return [];
+    }
     const q=input.value.trim().toLowerCase().replaceAll('ё','е');
     const active=Boolean(q)||selected!==null;
     const hits=tiles.filter(([node,a])=>active&&
@@ -224,7 +247,7 @@ function makeTable(task=false,picks=[]){
   }
   input.addEventListener('input',()=>{userSearch=true;filter()});
   input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();filter()[0]?.[0].click()}});
-  append(scroll,grid);append(outer,bar,scroll,legend,status);
+  append(scroll,grid);append(outer,bar,...(bondLab?[bondLab.panel]:[]),scroll,legend,status);
   new ResizeObserver(()=>{if(scroll.clientWidth)update()}).observe(scroll);
   if(task)filter();else updateMode();
   update();return outer;
