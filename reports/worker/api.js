@@ -90,7 +90,8 @@ export function application(assets,catalog){
       const assetPath=path==='/'?'/index.html':path==='/about/'?'/about/index.html':path;
       const asset=assets[assetPath];
       if(!asset)return new Response('Не найдено',{status:404});
-      return new Response(method==='HEAD'?null:asset.body,{headers:{'Content-Type':asset.type,
+      const body=method==='HEAD'?null:asset.base64?Uint8Array.from(atob(asset.base64),c=>c.charCodeAt(0)):asset.body;
+      return new Response(body,{headers:{'Content-Type':asset.type,
         'Cache-Control':path==='/data/homework.json'?'no-store':assetPath.endsWith('.html')?'no-cache':'public, max-age=300',
         'X-Content-Type-Options':'nosniff','Referrer-Policy':'same-origin'}});
     }

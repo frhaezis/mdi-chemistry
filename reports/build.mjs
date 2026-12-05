@@ -6,11 +6,16 @@ const root=dirname(fileURLToPath(import.meta.url));
 const site=join(root,'../site');
 const dist=join(root,'dist');
 const types={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.json':'application/json; charset=utf-8','.svg':'image/svg+xml','.md':'text/plain; charset=utf-8'};
+const binaryTypes={'.webp':'image/webp'};
 const assets={};
 async function walk(path,prefix=''){
   for(const x of await readdir(path,{withFileTypes:true})){
     if(x.isDirectory())await walk(join(path,x.name),prefix+'/'+x.name);
-    else if(types[extname(x.name)])assets[prefix+'/'+x.name]={type:types[extname(x.name)],body:await readFile(join(path,x.name),'utf8')};
+    else{
+      const ext=extname(x.name),key=prefix+'/'+x.name;
+      if(types[ext])assets[key]={type:types[ext],body:await readFile(join(path,x.name),'utf8')};
+      else if(binaryTypes[ext])assets[key]={type:binaryTypes[ext],base64:await readFile(join(path,x.name),'base64')};
+    }
   }
 }
 await walk(site);

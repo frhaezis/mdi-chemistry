@@ -3,6 +3,9 @@ body[data-subject=biology]{--bg:#0e1a16;--panel:#172821;--panel2:#1d3329;--line:
 body[data-subject=physics]{--bg:#171421;--panel:#231d30;--panel2:#2c243a;--line:#4c3e60;--text:#fbf5ff;--muted:#d0c3dc;--accent:#fad18b;--lab-dark:#22192f;--lab-border:#6a567f;--lab-soft:#332743;--lab-ink:#321e15;--lab-glow:#513a68;--top-bg:#20192c;--ambient:#402d55}
 body{background:radial-gradient(ellipse at 34% -15%,var(--ambient) 0,transparent 55rem),var(--bg)}
 .top{background:var(--top-bg);border-color:var(--line)}
+.subject-brand img{display:block;width:clamp(176px,24vw,260px);max-width:100%;height:40px;object-fit:contain;object-position:left center}
+@media(max-width:690px){.subject-brand img{height:34px}}
+.subject-heading-hidden{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .top-inner nav{padding:4px;border:1px solid var(--line);border-radius:11px;gap:3px;background:color-mix(in srgb,var(--bg) 72%,transparent)}
 .top-inner nav a{position:relative;display:flex;align-items:center;gap:7px;min-height:36px;padding:6px 12px}
 .top-inner nav a::before,.lab-kicker span{content:'';flex:none;width:6px;height:6px;border-radius:50%;background:var(--nav-tone,var(--accent))}

@@ -814,7 +814,10 @@ async function route(){
     }else if(active==='login'&&id==='teacher')wantedRole='teacher';
   }
   homeworkButton.hidden=!['table','homework','archive'].includes(active);
-  document.body.dataset.subject=active==='biology'||active==='physics'?active:'chemistry';
+  const subject=active==='biology'||active==='physics'?active:'chemistry';
+  document.body.dataset.subject=subject;
+  const logo=$('#subject-logo'), logoPath='art/brand/'+subject+'.webp';
+  if(logo.getAttribute('src')!==logoPath)logo.setAttribute('src',logoPath);
   $('.role-switch').hidden=integrated();
   $('#account-nav').hidden=!integrated();
   $('#account-nav').href=session.signedIn?(session.teacher?'#teacher':'#account'):'#login';

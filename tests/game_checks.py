@@ -59,7 +59,10 @@ def check_games(page):
     for nav in ('Биология', 'Физика'):
         page.get_by_role('link', name=nav, exact=True).click()
         heading = page.get_by_role('heading', name=nav, exact=True)
-        expect(heading).to_be_visible()
+        expect(heading).to_have_class('subject-heading-hidden')
+        logo = page.get_by_role('img', name='science_sicktion', exact=True)
+        expect(logo).to_have_attribute('src', 'art/brand/' + ('biology' if nav == 'Биология' else 'physics') + '.webp')
+        logo.evaluate('n => n.decode()')
         assert page.locator('body').evaluate('(node) => node.scrollWidth') == 390
         page.get_by_role('button', name='Начать игру').click()
         expect(dialog.locator('.game-option').last).to_be_visible()
