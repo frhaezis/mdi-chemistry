@@ -144,3 +144,12 @@ dialog{color:var(--text);background:var(--panel);border:1px solid #466185;border
 .orbital-zoom-value{min-width:3.6em;text-align:center;color:#dcecff;font-size:.81rem;font-variant-numeric:tabular-nums}
 .orbital-scale-note{margin-top:4px}
 .occupied-tools{margin:10px 0}
+
+.element-heading-info{min-width:0}
+.element-name-line{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 14px;margin-bottom:3px}
+.element-heading .element-name-line h2{line-height:1.13;overflow-wrap:anywhere}
+.element-alternate-names{color:#c4d6ef;font-size:.96rem;font-weight:600;overflow-wrap:anywhere}
+@media(max-width:520px){
+  .element-heading .element-name-line h2{font-size:clamp(1.3rem,5.5vw,2rem)}
+  .element-alternate-names{font-size:.87rem}
+}

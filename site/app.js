@@ -208,6 +208,12 @@ function makeTable(task=false,picks=[]){
   }
   function updateMode(){
     outer.dataset.view=mode;
+    for(const gap of gaps){
+      const lanthanide=gap.dataset.cat==='lanth';
+      const key=lanthanide?'ln':'an';
+      const tone=mode==='groups'?atlasModes.groups.list.find(([id])=>id===key)[2]:lanthanide?'#b99bef':'#e98cad';
+      gap.style.setProperty('--tone',tone);
+    }
     try{localStorage.setItem('elementarium:atlas-mode',mode)}catch{}
     for(const item of switches.children)item.setAttribute('aria-pressed',String(item.dataset.mode===mode));
     for(const [tile,e,badge] of tiles){
@@ -374,7 +380,11 @@ function showElement(e,which='atom',startOrbit){
   const heading=el('div','element-heading'),badge=el('span','badge',e.s);badge.dataset.cat=e.cat;
   const h=el('h2','',e.name);h.id='element-title';
   const descriptor=`Период ${e.period}${e.group?` · Группа ${e.group}`:''} · ${cats[e.cat]}`;
-  append(heading,badge,append(el('div'),h,el('p','muted small',descriptor)));
+  const latin=el('span','',e.latin),english=el('span','',e.english);
+  latin.lang='la';english.lang='en';
+  const names=append(el('p','element-alternate-names'),latin,document.createTextNode(' · '),english);
+  append(heading,badge,append(el('div','element-heading-info'),
+    append(el('div','element-name-line'),h,names),el('p','muted small',descriptor)));
   const tabs=el('div','dialog-tabs'), modelArea=el('div'), orbArea=el('div'), nucleusArea=el('div');
   let rendered=false, nucleusRendered=false;
   const atomTab=btn('Модель атома',()=>switchTo('atom'));

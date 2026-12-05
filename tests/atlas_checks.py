@@ -18,6 +18,14 @@ def check_atlas(page, screenshots=None):
     expect(actinide_marker).to_be_visible()
     expect(choices.get_by_role('button')).to_have_count(3)
     expect(choices.get_by_role('button', name='Периоды')).to_have_count(0)
+    def tone(locator):
+        return locator.evaluate("n => n.style.getPropertyValue('--tone')")
+    assert tone(lutetium) == tone(lanthanide_marker) == '#c5d0dc'
+    actinium = table.locator('[data-symbol="Ac"]')
+    assert tone(actinium) == tone(actinide_marker) == '#c6b193'
+    assert tone(table.locator('[data-symbol="C"]')) == '#c29df9'
+    assert tone(helium) == '#f896c2'
+    assert [tone(button) for button in table.locator('.atlas-legend-series button').all()] == ['#c5d0dc','#c6b193']
     expect(helium).to_have_attribute('data-view-key', '18')
     groups = table.locator('.atlas-legend-items:not(.atlas-legend-series)')
     expect(groups.locator('button')).to_have_count(18)
@@ -73,6 +81,9 @@ def check_atlas(page, screenshots=None):
             assert 'repeating-radial-gradient' in helium.evaluate("(n) => getComputedStyle(n,'::before').backgroundImage")
         else:
             assert lutetium.evaluate('(n) => n.style.gridRow') == '9'
+            assert tone(lanthanide_marker) == '#b99bef'
+            assert tone(actinide_marker) == '#e98cad'
+            assert tone(lutetium) == tone(actinium) == '#ffb46f'
             metal = table.locator('[data-symbol="Fe"]')
             assert 'rgb(121, 62, 32)' in metal.evaluate('(n) => getComputedStyle(n).backgroundImage')
             assert 'rgb(7, 88, 115)' in hydrogen.evaluate('(n) => getComputedStyle(n).backgroundImage')
@@ -127,5 +138,25 @@ def check_atlas(page, screenshots=None):
         assert scroll.evaluate("""(n, height) => {const r=n.getBoundingClientRect();return r.top>=0 && r.bottom <= height+1}""", viewport['height']), (viewport,scroll.bounding_box())
         if viewport['width'] <= 560:
             assert groups.evaluate("(n) => getComputedStyle(n).gridTemplateColumns.split(' ').length") == 2
+    page.evaluate("""async () => {
+        const elements = await (await fetch('data/elements.json')).json();
+        if (elements.length !== 118 || elements.some(e => !e.latin?.trim() || !e.english?.trim()))
+            throw Error('Missing Latin or English element names');
+    }""")
+    for symbol,russian,latin,english in [
+        ('Bh','Борий','Bohrium','Bohrium'),
+        ('P','Фосфор','Phosphorus','Phosphorus'),
+        ('Hg','Ртуть','Hydrargyrum','Mercury')
+    ]:
+        table.locator(f'[data-symbol="{symbol}"]').click()
+        card = page.get_by_role('dialog',name=russian,exact=True)
+        expect(card.get_by_role('heading',name=russian,exact=True)).to_be_visible()
+        names = card.locator('.element-alternate-names')
+        expect(names).to_have_text(f'{latin} · {english}')
+        expect(names.locator('[lang=la]')).to_have_text(latin)
+        expect(names.locator('[lang=en]')).to_have_text(english)
+        assert names.evaluate('n => n.scrollWidth <= n.clientWidth')
+        page.keyboard.press('Escape')
+        expect(card).not_to_be_visible()
     if desktop:
         page.set_viewport_size(desktop)
