@@ -128,27 +128,19 @@ dialog{color:var(--text);background:var(--panel);border:1px solid #466185;border
 .rotatable:active{cursor:grabbing}
 .rotatable:focus-visible{outline:2px solid #a6c8ff;outline-offset:2px}
 .atom-figure{min-width:0;align-content:center}
-.atom-shells{display:flex;flex-wrap:wrap;gap:6px}
-.atom-shells{margin:8px 0 10px}
-.atom-shells button{color:var(--shell-color);border-color:color-mix(in srgb,var(--shell-color),#16243a 60%)}
-.atom-shells button[aria-pressed=true]{color:#091422;background:var(--shell-color);border-color:var(--shell-color)}
-.hydrogen-atlas button[aria-pressed=true]{background:#263e60;border-color:#789ac7;color:#f0f7ff}
 .nucleus-reset{margin-bottom:6px}
 .nucleus-model p + p{margin-top:5px}
 .phase-explainer{margin:9px 0 10px;padding:8px 10px;background:#142239;border:1px solid #304963;border-radius:8px}
-.phase-explainer summary,.hydrogen-atlas summary{cursor:pointer;color:#dcecff;font-weight:690}
-.phase-explainer p,.hydrogen-atlas p{margin-top:8px}
+.phase-explainer summary{cursor:pointer;color:#dcecff;font-weight:690}
+.phase-explainer p{margin-top:8px}
 .is-slice .cloud-positive::before{background:linear-gradient(120deg,#5b4aa9,#4adaff,#efffff)}
 .is-slice .cloud-negative::before{background:linear-gradient(120deg,#692179,#ff674b,#ffe7a0)}
-.hydrogen-atlas{min-width:0;padding:14px 15px;border:1px solid #384e6a;border-radius:10px;background:#111b2e}
-.hydrogen-atlas .cloud-tools{margin:10px 0}
-.hydrogen-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(86px,1fr));gap:7px}
-.hydrogen-tile{min-width:0;padding:0;overflow:hidden;background:#151e30;border:1px solid #334661;border-radius:8px;color:#edf4ff;font:inherit}
-.hydrogen-tile:hover{border-color:#9bbce7}
-.hydrogen-tile canvas{display:block;width:100%;height:auto;background:#0c0a1a}
-.hydrogen-tile span{display:block;padding:4px 2px;font-size:.81rem}
 
 .orbital-view-tools{gap:6px}
 .orbital-view-tools button{white-space:nowrap}
-.occupied-orbitals button + p{margin-top:8px}
-.cloud-panel .atom-shells button[aria-pressed=true]{color:#091422;background:var(--shell-color);border-color:var(--shell-color)}
+
+.orbital-zoom{align-items:center;gap:6px}
+.orbital-zoom button:disabled{opacity:.55}
+.orbital-zoom-value{min-width:3.6em;text-align:center;color:#dcecff;font-size:.81rem;font-variant-numeric:tabular-nums}
+.orbital-scale-note{margin-top:4px}
+.occupied-tools{margin:10px 0}

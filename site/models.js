@@ -88,17 +88,50 @@ const heatLut=phaseHeat.map(stops=>Array.from({length:256},(_,i)=>{
   return stops[j].map((c,k)=>Math.round(c+(stops[j+1][k]-c)*(t-j)));
 }));
 
-export function orbitalCloud(canvas,n,l,index,{preview=false}={}){
+// The radial solver uses rho=2r/(n·a₀). Convert its visible envelope back
+// to the same units before comparing different orbitals.
+export const orbitalExtent=(n,l)=>n*orbitalRadial(n,l).extent/2;
+
+const angularNorms=new Map();
+function meanAngularSquare(l,i){
+  const key=l+i;
+  if(!angularNorms.has(key)){
+    const angular=glyphs[l][i][1];
+    angularNorms.set(key,sphereDirections.reduce((sum,dir)=>sum+angular(...dir)**2,0)/sphereDirections.length);
+  }
+  return angularNorms.get(key);
+}
+export function orbitalCloud(canvas,n,l,index,electrons=0){
   const ctx=canvas.getContext('2d'), w=canvas.width, h=canvas.height, cx=w/2, cy=h/2;
-  const image=ctx.createImageData(w,h), radius=Math.min(w,h)*.43;
-  const radial=orbitalRadial(n,l), angular=glyphs[l][index][1];
-  const points=preview?[]:orbitalSamples(radial,angular,14500,341021);
+  const image=ctx.createImageData(w,h), frameRadius=Math.min(w,h)*.43;
+  const radial=orbitalRadial(n,l), total=index===null;
+  const orbitals=glyphs[l];
+  let angular,points;
+  if(total){
+    // Add occupied densities, not wave functions. Different angular
+    // polynomials have different norms even within the same subshell.
+    const filled=orbitals.map(([,f],i)=>{
+      const count=Number(i<electrons)+Number(i+orbitals.length<electrons);
+      return {f,count,weight:count/meanAngularSquare(l,i),seed:341021+1103*i};
+    }).filter(o=>o.count);
+    const norm=filled.reduce((sum,o)=>sum+o.weight,0);
+    angular=(x,y,z)=>{
+      let sum=0;
+      for(const {f,weight} of filled)sum+=weight*f(x,y,z)**2;
+      return Math.sqrt(sum/norm);
+    };
+    points=[filled.flatMap(o=>orbitalSamples(radial,o.f,Math.round(14500*o.count/electrons),o.seed).flat())];
+  }else{
+    angular=orbitals[index][1];
+    points=orbitalSamples(radial,angular,14500,341021);
+  }
   const colors=[[107,220,255],[255,173,113]];
   const density=new Float32Array(w*h);
   let peak=0;
   // Upper bound for the slice brightness, independent of how it is rotated.
   for(let i=0;i<512;i++)peak=Math.max(peak,Math.abs(radial.amplitude(i*radial.extent/512)));
-  return (yaw=.62,pitch=.38,slice=false)=>{
+  return (yaw=.62,pitch=.38,slice=false,scale=1)=>{
+    const radius=frameRadius*scale;
     const c=Math.cos(yaw),s=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
     const project=(x,y,z)=>[cx+x*c-y*s,cy-(sp*(x*s+y*c)+cp*z)];
     ctx.clearRect(0,0,w,h);
@@ -106,7 +139,8 @@ export function orbitalCloud(canvas,n,l,index,{preview=false}={}){
       for(let y=0;y<h;y++)for(let x=0;x<w;x++){
         const u=(x+.5-cx)/radius, v=(cy-y-.5)/radius, r=Math.hypot(u,v);
         const f=r===0?(l==='s'?1:0):angular((u*c+v*sp*s)/r,(-u*s+v*sp*c)/r,v*cp/r);
-        density[y*w+x]=f*radial.amplitude(r*radial.extent)/peak;
+        const radialValue=radial.amplitude(r*radial.extent)/peak;
+        density[y*w+x]=f*(total?Math.abs(radialValue):radialValue);
       }
       for(let i=0;i<density.length;i++){
         const a=density[i], j=i*4;
@@ -116,7 +150,7 @@ export function orbitalCloud(canvas,n,l,index,{preview=false}={}){
         image.data[j]=color[0];image.data[j+1]=color[1];image.data[j+2]=color[2];image.data[j+3]=255;
       }
       ctx.putImageData(image,0,0);
-      if(!preview&&radial.nodes.length){
+      if(radial.nodes.length){
         ctx.strokeStyle='#dfecfc70';ctx.lineWidth=1;ctx.setLineDash([4,5]);
         for(const node of radial.nodes){
           ctx.beginPath();ctx.arc(cx,cy,node/radial.extent*radius,0,Math.PI*2);ctx.stroke();
@@ -132,10 +166,9 @@ export function orbitalCloud(canvas,n,l,index,{preview=false}={}){
         }
       }
     }
-    if(preview)return;
     ctx.strokeStyle='#a5bbd956';ctx.fillStyle='#becee3';ctx.font='16px system-ui';
     for(const [name,x,y,z] of [['x',1,0,0],['y',0,1,0],['z',0,0,1]]){
-      const [a,b]=project(x*radius,y*radius,z*radius),[d,e]=project(-x*radius,-y*radius,-z*radius);
+      const [a,b]=project(x*frameRadius,y*frameRadius,z*frameRadius),[d,e]=project(-x*frameRadius,-y*frameRadius,-z*frameRadius);
       if(Math.hypot(a-cx,b-cy)<16)continue;
       ctx.beginPath();ctx.moveTo(d,e);ctx.lineTo(a,b);ctx.stroke();
       ctx.fillText(name,a+(a>=cx?5:-14),b+(b>=cy?14:-4));
@@ -146,7 +179,7 @@ export function orbitalCloud(canvas,n,l,index,{preview=false}={}){
 
 // Distinct radii and colors keep the principal levels legible when superposed.
 // This is an illustration of occupied shapes, not a total density calculation.
-export const shellColors=['#f9da8d','#68f3c1','#56cfff','#aa9bff','#f39bd7','#ffab85','#dce9ff'];
+const shellColors=['#f9da8d','#68f3c1','#56cfff','#aa9bff','#f39bd7','#ffab85','#dce9ff'];
 const lobeCache=new Map();
 const sphereDirections=Array.from({length:650},(_,i)=>{
   const z=1-2*(i+.5)/650,r=Math.sqrt(1-z*z),phi=i*2.39996323;
@@ -192,19 +225,22 @@ export function atomCloudModel(canvas,z,orbitals){
   const ctx=canvas.getContext('2d'),w=canvas.width,h=canvas.height,cx=w/2,cy=h/2;
   const maxN=Math.max(...orbitals.map(([n])=>n));
   const size=n=>Math.min(w,h)*.43*(.27+.73*(n-.4)/(maxN-.4));
-  const layers=orbitals.map(([n,l,k])=>{
+  const layers=orbitals.map(([n,l,k],order)=>{
     const count=Math.min(k,glyphs[l].length);
-    return {n,l,ring:l==='d'&&count===5,
+    return {n,l,order,id:n+l,ring:l==='d'&&count===5,
       lobes:l==='s'?[]:Array.from({length:count},(_,i)=>lobeShapes(l,i)).flat()};
   }).sort((a,b)=>b.n-a.n||('spdf'.indexOf(b.l)-'spdf'.indexOf(a.l)));
-  return (yaw=.62,pitch=.38,cut=false,level=0)=>{
+  return (yaw=.62,pitch=.38,{cut=false,active='',innerOnly=false,zoom=1}={})=>{
     const c=Math.cos(yaw),s=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
     const depth=([x,y,z])=>-(x*s+y*c)*cp+z*sp;
     const projected=([x,y,z],r)=>[cx+r*(x*c-y*s),cy-r*(sp*(x*s+y*c)+cp*z)];
     ctx.clearRect(0,0,w,h);
-    for(const {n,l,ring,lobes} of layers){
-      if(level&&n!==level)continue;
-      const scale=size(n), color=shellColors[n-1];
+    const selected=layers.find(layer=>layer.id===active);
+    const others=layers.filter(layer=>layer!==selected&&(!innerOnly||!selected||layer.order<selected.order));
+    for(const layer of selected?[...others,selected]:others){
+      const {n,l,ring,lobes}=layer;
+      const scale=size(n)*zoom, color=layer===selected?'#ffdf95':shellColors[n-1];
+      ctx.globalAlpha=selected&&layer!==selected ? .22 : 1;
       ctx.strokeStyle=color+'8a';ctx.lineWidth=1;
       if(l==='s'){
         const r=scale*.64,glow=ctx.createRadialGradient(cx-r*.27,cy-r*.28,0,cx,cy,r);
@@ -232,6 +268,7 @@ export function atomCloudModel(canvas,z,orbitals){
         ctx.closePath();ctx.fill();ctx.stroke();
       }
     }
+    ctx.globalAlpha=1;
     const r=18,core=ctx.createRadialGradient(cx-5,cy-5,1,cx,cy,r);
     core.addColorStop(0,'#ffe9d0');core.addColorStop(.32,'#f99e79');core.addColorStop(1,'#763351');
     ctx.fillStyle=core;ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.fill();
