@@ -1,4 +1,4 @@
-import {atomFigure,nucleusModel,shapes,orbitalCloud} from './models.js';
+import {atomFigure,atomCloudModel,shellColors,nucleusModel,shapes,orbitalCloud} from './models.js';
 import {api,loginCard,teacherReports,studentAccounts,submissionCard,accountActions} from './reports-ui.js';
 import {bindGames} from './lab-games.js';
 import {atlasLook,atlasModes} from './table-modes.js';
@@ -230,6 +230,74 @@ function makeTable(task=false,picks=[]){
   update();return outer;
 }
 
+const rotationHelp='Вращайте мышью, пальцем или клавишами со стрелками.';
+function rotatable(canvas,render,{initialYaw=.62,initialPitch=.38,onMove}={}){
+  let yaw=initialYaw,pitch=initialPitch,grab,frame;
+  canvas.classList.add('rotatable');canvas.tabIndex=0;
+  const draw=()=>render(yaw,pitch);
+  const rotate=(dx,dy)=>{
+    yaw+=dx;pitch+=dy;
+    if(!frame)frame=requestAnimationFrame(()=>{frame=0;draw()});
+    onMove?.(yaw);
+  };
+  canvas.addEventListener('pointerdown',ev=>{
+    if(!ev.isPrimary||ev.button!==0)return;
+    grab=[ev.pointerId,ev.clientX,ev.clientY];canvas.setPointerCapture(ev.pointerId);
+  });
+  canvas.addEventListener('pointermove',ev=>{
+    if(grab?.[0]!==ev.pointerId)return;
+    rotate((ev.clientX-grab[1])*.012,(ev.clientY-grab[2])*.012);
+    grab=[ev.pointerId,ev.clientX,ev.clientY];
+  });
+  canvas.addEventListener('lostpointercapture',()=>{grab=null});
+  canvas.addEventListener('keydown',ev=>{
+    const delta={ArrowLeft:[-.16,0],ArrowRight:[.16,0],ArrowUp:[0,.16],ArrowDown:[0,-.16]}[ev.key];
+    if(delta){ev.preventDefault();rotate(...delta)}
+  });
+  return {draw,reset(){yaw=initialYaw;pitch=initialPitch;onMove?.(yaw);draw()},setYaw(value){yaw=value;draw()}};
+}
+
+function atomIllustration(e,shells){
+  const figure=el('div','atom-figure');
+  const model=el('div','atom-cloud'),rings=el('div','atom-rings');
+  const canvas=el('canvas');canvas.width=490;canvas.height=425;
+  canvas.setAttribute('role','img');canvas.setAttribute('aria-label',`Облака занятых орбиталей: ${e.name}`);
+  const clouds=btn('Все облака',()=>switchView(false),'tool-btn'), levels=btn('Уровни энергии',()=>switchView(true),'tool-btn');
+  const levelButtons=el('div','atom-shells');
+  levelButtons.setAttribute('role','group');levelButtons.setAttribute('aria-label','Показать отдельный уровень');
+  let cut=false,level=0,paint;
+  const controller=rotatable(canvas,(yaw,pitch)=>{(paint??=atomCloudModel(canvas,e.z,e.orbitals))(yaw,pitch,cut,level)});
+  const help=el('p','muted small',rotationHelp);help.id='atom-rotate-hint';canvas.setAttribute('aria-describedby',help.id);
+  const cutButton=btn('Разрез',()=>{
+    cut=!cut;cutButton.setAttribute('aria-pressed',String(cut));controller.draw();
+  },'tool-btn');
+  cutButton.setAttribute('aria-pressed','false');
+  function selectLevel(n){
+    level=level===n?0:n;
+    for(const [i,b] of [...levelButtons.children].entries())b.setAttribute('aria-pressed',String(level===i+1));
+    canvas.setAttribute('aria-label',`Облака занятых орбиталей: ${e.name}. ${level?'Уровень '+level:'Все уровни'}.`);
+    controller.draw();
+  }
+  shells.forEach((electrons,i)=>{
+    const chip=btn(`${i+1} · ${electrons}`,()=>selectLevel(i+1),'tool-btn');
+    chip.setAttribute('aria-label',`Уровень ${i+1} · электронов: ${electrons}`);
+    chip.setAttribute('aria-pressed','false');chip.style.setProperty('--shell-color',shellColors[i]);
+    levelButtons.append(chip);
+  });
+  append(model,canvas,append(el('div','cloud-tools atom-cloud-tools'),cutButton,
+    btn('Сбросить поворот',()=>controller.reset(),'tool-btn')),levelButtons,help,
+    el('p','muted small','Цвет показывает уровень. Нажмите на номер уровня, чтобы оставить только его. Размеры условны, точки не являются отдельными электронами.'));
+  append(rings,atomFigure(e.z,shells),el('p','muted small','Уровни энергии, а не траектории.'));
+  append(figure,append(el('div','cloud-tools atom-view-tools'),clouds,levels),model,rings);
+  function switchView(showRings){
+    rings.hidden=!showRings;model.hidden=showRings;
+    clouds.setAttribute('aria-pressed',String(!showRings));levels.setAttribute('aria-pressed',String(showRings));
+    if(!showRings)controller.draw();
+  }
+  switchView(false);
+  return figure;
+}
+
 function showElement(e,which='atom',startOrbit){
   const opening=document.activeElement;
   const body=el('div','dialog-body');
@@ -255,8 +323,7 @@ function showElement(e,which='atom',startOrbit){
     el('h3','','Сокращённая конфигурация'),el('p','config',config(e.short)),
     el('p','muted small',`Электронов по уровням от ядра наружу: ${shells.join(' · ')}.`));
   if(e.z>=104)atomText.append(el('p','muted small','Для сверхтяжёлого элемента конфигурация может быть расчётной.'));
-  atomText.append(btn('Открыть полную диаграмму',()=>{switchTo('orbit');orbitTab.focus()},'button primary'));
-  const figure=append(el('div','atom-figure'),atomFigure(e.z,shells),el('p','muted small','Уровни энергии, а не траектории.'));
+  const figure=atomIllustration(e,shells);
   append(modelArea,append(atomLayout,figure,atomText));
   append(body,close,heading,tabs,modelArea,orbArea,nucleusArea);
   dialog.replaceChildren(body);
@@ -287,7 +354,13 @@ function showNucleus(parent,e){
   const rotation=el('input');rotation.type='range';rotation.min=0;rotation.max=360;rotation.value=20;rotation.id='nucleus-rotation';
   const rotationLabel=el('label','small muted','Поворот модели');rotationLabel.htmlFor=rotation.id;
   const legend=append(el('div','nucleus-legend'),el('span','nucleus-proton','Протон'),el('span','nucleus-neutron','Нейтрон'));
-  append(model,canvas,legend,append(el('div','nucleus-rotation'),rotationLabel,rotation),
+  const help=el('p','muted small',rotationHelp);help.id='nucleus-rotate-hint';
+  canvas.setAttribute('aria-describedby',help.id);
+  let draw;
+  const controller=rotatable(canvas,(yaw,pitch)=>draw(yaw,pitch),{initialYaw:Math.PI/9,
+    onMove:yaw=>{rotation.value=Math.round(((yaw*180/Math.PI)%360+360)%360)}});
+  append(model,canvas,legend,append(el('div','nucleus-rotation'),rotationLabel,rotation,
+    btn('Сбросить поворот',()=>controller.reset(),'tool-btn')),help,
     el('p','muted small','Шары показывают состав ядра. Их расположение и размеры условны. Электроны находятся вне ядра.'));
   const numbers=el('dl','nucleus-stats'), nuclide=el('div','nuclide'), selection=el('div','nucleus-selection');
   const abundance=el('p','small muted');abundance.setAttribute('role','status');
@@ -296,7 +369,6 @@ function showNucleus(parent,e){
   const caption=natural.length?append(selection,label,picker):el('p','muted small',`Для примера показан изотоп ${e.s}-${principal[0]}.`);
   append(details,el('h3','','Состав ядра'),caption,nuclide,numbers,abundance,
     ...(natural.length?[el('p','small muted','Доли приблизительны и зависят от образца.'),append(el('p','small'),source)]:[]));
-  let draw;
   function refresh(){
     const [a,mass,percent]=natural.find(i=>String(i[0])===picker.value)??principal;
     const n=a-e.z;
@@ -309,10 +381,10 @@ function showNucleus(parent,e){
     abundance.textContent=natural.length?'У изотопов одного элемента число протонов одинаковое, число нейтронов различается.':'Для этого элемента в справочнике нет стандартных природных долей изотопов.';
     canvas.setAttribute('aria-label',`Модель ядра ${e.name}-${a}. Протонов: ${e.z}. Нейтронов: ${n}.`);
     draw=nucleusModel(canvas,e.z,a);
-    draw(Number(rotation.value));
+    controller.draw();
   }
   picker.addEventListener('change',refresh);
-  rotation.addEventListener('input',()=>draw(Number(rotation.value)));
+  rotation.addEventListener('input',()=>controller.setYaw(Number(rotation.value)*Math.PI/180));
   append(parent,append(el('div','nucleus-layout'),model,details));
   refresh();
 }
@@ -322,29 +394,12 @@ function orbitalPanel(parent,e,start){
   const description=el('p','muted small');
   const canvas=el('canvas');canvas.width=570;canvas.height=420;
   canvas.setAttribute('role','img');canvas.tabIndex=0;
-  let yaw=.62,pitch=.38,slice=false,hasNodes=false,draw,grab,frame;
-  const redraw=()=>draw(yaw,pitch,slice);
-  function rotate(dx,dy){
-    yaw+=dx;pitch=Math.max(-Math.PI/2,Math.min(Math.PI/2,pitch+dy));
-    if(!frame)frame=requestAnimationFrame(()=>{frame=0;redraw()});
-  }
-  canvas.addEventListener('pointerdown',ev=>{
-    if(!ev.isPrimary||ev.button!==0)return;
-    grab=[ev.pointerId,ev.clientX,ev.clientY];canvas.setPointerCapture(ev.pointerId);
-  });
-  canvas.addEventListener('pointermove',ev=>{
-    if(grab?.[0]!==ev.pointerId)return;
-    rotate((ev.clientX-grab[1])*.012,(ev.clientY-grab[2])*.012);
-    grab=[ev.pointerId,ev.clientX,ev.clientY];
-  });
-  canvas.addEventListener('lostpointercapture',()=>{grab=null});
-  canvas.addEventListener('keydown',ev=>{
-    const delta={ArrowLeft:[-.16,0],ArrowRight:[.16,0],ArrowUp:[0,.16],ArrowDown:[0,-.16]}[ev.key];
-    if(delta){ev.preventDefault();rotate(...delta)}
-  });
+  let slice=false,hasNodes=false,draw,activePreview;
+  const controller=rotatable(canvas,(yaw,pitch)=>draw(yaw,pitch,slice));
+  const redraw=controller.draw;
   const volume=btn('3D-облако',()=>pickView(false),'tool-btn'),section=btn('Срез через ядро',()=>pickView(true),'tool-btn');
   function pickView(value){
-    slice=value;
+    slice=value;cloud.classList.toggle('is-slice',slice);
     volume.setAttribute('aria-pressed',String(!slice));section.setAttribute('aria-pressed',String(slice));
     hint.textContent=slice?'Яркость показывает плотность вероятности.':'Где больше точек, там выше вероятность обнаружить электрон.';
     nodeHint.hidden=!slice||!hasNodes;
@@ -353,9 +408,9 @@ function orbitalPanel(parent,e,start){
   const hint=el('p','muted small');
   const nodeHint=el('p','muted small','На срезе радиальные узлы отмечены пунктиром.');
   const tools=append(el('div','cloud-tools'),volume,section,
-    btn('Сбросить поворот',()=>{yaw=.62;pitch=.38;redraw()},'tool-btn'));
+    btn('Сбросить поворот',()=>controller.reset(),'tool-btn'));
   canvas.setAttribute('aria-describedby','cloud-rotation-hint');
-  const rotateHint=el('p','muted small cloud-rotate-hint','Поворот мышью, пальцем или клавишами со стрелками.');
+  const rotateHint=el('p','muted small cloud-rotate-hint',rotationHelp);
   rotateHint.id='cloud-rotation-hint';
   const strip=el('div','orbit-scroll'), steps=el('div','orbit-steps');
   strip.tabIndex=0;
@@ -380,11 +435,27 @@ function orbitalPanel(parent,e,start){
   }
   append(diagram,append(strip,steps));
   const phases=append(el('div','cloud-phases'),el('span','cloud-positive','Фаза +'),el('span','cloud-negative','Фаза −'));
-  const cloudInfo=append(el('div','cloud-info'),title,orbitalChoices,occupation,description,hint,nodeHint,phases,
-    el('p','muted small','Цвет показывает фазу, а не заряд. Формы рассчитаны по модели водорода. Масштаб подбирается для каждой орбитали.'));
+  const phaseInfo=append(el('details','phase-explainer'),el('summary','','Что такое фаза?'),
+    el('p','small','Волновая функция описывает электрон как волну. «+» и «−» здесь похожи на гребень и впадину: это разные знаки волны, а не разные заряды.'),
+    el('p','small','Чтобы получить плотность вероятности, волновую функцию возводят в квадрат. Поэтому при одинаковой величине знаки «+» и «−» дают одинаковую плотность. Там, где функция равна нулю, находится узел. При наложении волн одинаковые знаки усиливают друг друга, противоположные могут гасить.'));
+  const cloudInfo=append(el('div','cloud-info'),title,orbitalChoices,occupation,description,hint,nodeHint,phases,phaseInfo,
+    el('p','muted small','Формы рассчитаны по модели водорода. Масштаб подбирается для каждой орбитали.'));
   append(cloud,append(el('div','cloud-viewer'),tools,canvas,rotateHint),cloudInfo);
-  append(parent,append(pane,diagram,cloud));
+  const gallery=hydrogenGallery((n,l,index,tile)=>{
+    activePreview?.setAttribute('aria-pressed','false');activePreview=tile;tile.setAttribute('aria-pressed','true');
+    rows.forEach(({selector})=>selector.setAttribute('aria-pressed','false'));
+    title.textContent=`Орбиталь водорода ${n+l} · ${shapes[l][index]}`;title.removeAttribute('aria-label');
+    orbitalChoices.replaceChildren();
+    occupation.textContent='Справочный срез. Орбиталь не обязательно занята.';
+    const nodes=n-'spdf'.indexOf(l)-1;
+    hasNodes=nodes>0;description.textContent=`Радиальных узлов: ${nodes}.`;
+    canvas.setAttribute('aria-label',title.textContent);
+    draw=orbitalCloud(canvas,n,l,index);
+    pickView(true);canvas.focus();
+  });
+  append(parent,append(pane,diagram,cloud,gallery));
   function select(id){
+    activePreview?.setAttribute('aria-pressed','false');activePreview=null;
     const {n,l,k}=rows.get(id),size=shapes[l].length;
     const nodes=n-'spdf'.indexOf(l)-1;
     hasNodes=nodes>0;nodeHint.hidden=!slice||!hasNodes;
@@ -407,6 +478,34 @@ function orbitalPanel(parent,e,start){
   }
   select(rows.has(start)?start:[...rows.keys()].at(-1));
   pickView(false);
+}
+
+function hydrogenGallery(choose){
+  const details=el('details','hydrogen-atlas');
+  const grid=el('div','hydrogen-grid'), controls=el('div','cloud-tools');
+  const cache=new Map();
+  function show(n){
+    [...controls.children].forEach((b,i)=>b.setAttribute('aria-pressed',String(i===n-1)));
+    if(!cache.has(n)){
+      const cards=[];
+      for(const l of [...'spdf'].slice(0,n))for(const [i,name] of shapes[l].entries()){
+        const thumbnail=el('canvas');thumbnail.width=110;thumbnail.height=96;thumbnail.setAttribute('aria-hidden','true');
+        orbitalCloud(thumbnail,n,l,i,{preview:true})(.63,.37,true);
+        const tile=btn('',()=>choose(n,l,i,tile),'hydrogen-tile');
+        tile.setAttribute('aria-label',`Открыть срез ${n+l} · ${name}`);
+        tile.setAttribute('aria-pressed','false');
+        cards.push(append(tile,thumbnail,el('span','',l==='s'?n+l:`${n+l} · ${name}`)));
+      }
+      cache.set(n,cards);
+    }
+    grid.replaceChildren(...cache.get(n));
+  }
+  for(let n=1;n<=4;n++)controls.append(btn(`n = ${n}`,()=>show(n),'tool-btn'));
+  append(details,el('summary','','Атлас орбиталей водорода'),
+    el('p','muted small','Сравните срезы разных орбиталей. Яркость показывает плотность вероятности, цвет — знак фазы. Нажмите на карточку, чтобы увеличить и повернуть срез.'),
+    controls,grid);
+  details.addEventListener('toggle',()=>{if(details.open&&!cache.size)show(2)});
+  return details;
 }
 
 function makeQuestion(a,q,i,sideUpdate){
