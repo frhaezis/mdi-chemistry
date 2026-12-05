@@ -118,15 +118,24 @@
 .co-dot-mark{color:#ffadb6}
 .co-properties,.co-pairs-info{padding-top:8px;margin-top:8px;border-top:1px solid #334b64}
 .co-pair-readout{margin:8px 0}
-.co-explanation{border:1px solid #3a566e;border-radius:8px;padding:7px 8px;background:#16253b}
-.co-explanation summary{color:#dcecff;cursor:pointer;font-size:.88rem;font-weight:650}
-.co-explanation p{margin-top:7px}
-.co-donor-note{color:#e0f6ee;font-size:.84rem}
-.co-orbital-pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:7px;margin-top:5px}
-.co-orbitals{padding:6px;border:1px solid #46617d;border-radius:7px;color:#dcecff;font-size:.84rem}
-.co-orbitals>strong{margin-right:7px}
-.co-orbital-boxes{display:flex;margin-top:4px}
-.co-orbital-boxes span{display:grid;place-items:center;min-width:22px;height:24px;padding-right:2px;padding-left:2px;border:1px solid #557595;font-size:.8rem}
-.co-orbital-boxes span+span{border-left:0}
-.co-orbital-boxes span:nth-child(2){margin-left:4px;border-left:1px solid #557595}
-.co-orbitals p{font-size:.72rem}
+
+.co-model .co-views{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.co-model .co-views button{white-space:normal;line-height:1.2}
+.co-lewis-arrow{display:none;fill:none;stroke:#9eead7;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.co-lewis.has-donor-arrow [data-pair="3"] .co-lewis-line{display:none}
+.co-lewis.has-donor-arrow [data-pair="3"] .co-lewis-arrow{display:inline}
+.co-shared-pair[aria-pressed=true] .co-lewis-arrow{stroke:#c0ffe9;stroke-width:4}
+.co-arrow-controls{margin-top:0}
+.co-configuration text{user-select:none;-webkit-user-select:none}
+.co-config-heading{fill:#e2edfa;font:700 19px system-ui}
+.co-config-heading.co-oxygen-letter{fill:#ffb1b8}
+.co-config-label{text-anchor:middle;fill:#bacde1;font:650 15px system-ui}
+.co-spin{text-anchor:middle;fill:#e5f1ff;font:650 25px system-ui}
+.co-config-cell rect{fill:#12273d;stroke:#61829e;stroke-width:1.2}
+.co-config-channel{fill:#122338;stroke:none}
+.co-config-pair{cursor:pointer;outline:none}
+.co-orbital-link{fill:none;stroke:#a8c0da;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.co-orbital-donor{stroke:#9eead7}
+.co-config-pair:is(:hover,[aria-pressed=true]) .co-config-channel{fill:#203d39}
+.co-config-pair[aria-pressed=true] .co-config-cell rect,.co-config-pair[aria-pressed=true] .co-orbital-link{stroke:#aaf3d9;stroke-width:2.4}
+.co-config-pair:focus-visible .co-config-channel{stroke:#cde7ff;stroke-width:1.7}
