@@ -3,6 +3,7 @@ import {fullereneC60,permanganateCell,permanganateSource,calciteCell,calciteSour
 
 import {node,append,button,svg,pairFrame} from './substance-ui.js';
 import {carbonMonoxideViews} from './carbon-monoxide.js';
+import {etheneViews,etheneSource} from './ethene.js';
 
 const substances=[
   {id:'acid',name:'Серная кислота',formula:'H2SO4',symbols:['H','S','O'],aliases:['кислота серная'],cid:1118},
@@ -12,6 +13,7 @@ const substances=[
     kind:'Молекула',shape:'Тетраэдрическая молекула',
     detail:'Четыре атома водорода образуют с углеродом четыре одинаковые одинарные связи. Водороды находятся у вершин тетраэдра, а углерод — в центре.',
     note:'Угол H–C–H около 109,5°. Поверни модель, чтобы увидеть, что атомы водорода не лежат в одной плоскости.'},
+  {id:'ethene',name:'Этен',formula:'C2H4',symbols:['C','H'],aliases:['этилен','ethene','ethylene'],cid:6325,kind:'Молекула'},
   {id:'co',name:'Угарный газ',formula:'CO',symbols:['C','O'],aliases:['монооксид углерода','оксид углерода ii','оксид углерода (ii)','окись углерода'],cid:281,
     kind:'Молекула',shape:'Линейная молекула',
     detail:'Молекула состоит из одного атома C и одного атома O. В схеме Льюиса тройная связь C≡O обозначена тремя линиями.',
@@ -244,7 +246,18 @@ function rotatingDiagram({initialYaw=.43,initialPitch=.31}={}){
         const u=vx/L,v=vy/L,w=23*Math.sqrt(zoom)*Math.min(1,L/28);
         const point=(t,o)=>[a[0]+vx*t-v*o,a[1]+vy*t+u*o].join(' ');
         primitives.push([(a[2]+b[2])*.5,svg('path',{class:'hybrid-lobe',d:`M ${point(0,0)} Q ${point(.44,w)} ${point(.67,w*.72)} Q ${point(.91,w*.5)} ${point(.94,0)} Q ${point(.91,-w*.5)} ${point(.67,-w*.72)} Q ${point(.44,-w)} ${point(0,0)} Z`})]);
-      }else primitives.push(rod(a,b,cls,emphasized||a[2]+b[2]>=0?1:.47));
+      }else{
+        const opacity=emphasized||a[2]+b[2]>=0?1:.47;
+        if(graph.bondOrders?.[index]===2){
+          const dx=b[0]-a[0],dy=b[1]-a[1],length=Math.hypot(dx,dy);
+          const ux=length>1e-6?-dy/length:0,uy=length>1e-6?dx/length:1;
+          const gap=3.7*Math.sqrt(zoom);
+          for(const sign of [-1,1]){
+            const move=([x,y,z])=>[x+ux*gap*sign,y+uy*gap*sign,z];
+            primitives.push(rod(move(a),move(b),cls+' bond-double',opacity));
+          }
+        }else primitives.push(rod(a,b,cls,opacity));
+      }
     }
     if(closest>=0)primitives[closest][1].classList.add('is-cage-focus');
     if(faceSides&&graph.faces){
@@ -257,18 +270,20 @@ function rotatingDiagram({initialYaw=.43,initialPitch=.31}={}){
       const a=coords[i],b=coords[j];
       primitives.push(rod(a,b,'tetra-guide'));
     }
-    for(const {pos,radii,kind} of graph.regions??[]){
+    for(const {pos,radii,kind,rotationX=0,opacity=1} of graph.regions??[]){
       const [x,y,z]=project(pos);
       // The covariance of a projected ellipsoid gives its 2D silhouette.
       const basis=radii.map((r,i)=>{
-        const offset=pos.map((v,j)=>v+(i===j?r:0)), projected=project(offset);
+        const u=i===0?r:0,v=i===1?r:0,w=i===2?r:0;
+        const c=Math.cos(rotationX),s=Math.sin(rotationX);
+        const projected=project([pos[0]+u,pos[1]+v*c-w*s,pos[2]+v*s+w*c]);
         return [projected[0]-x,projected[1]-y];
       });
       const xx=basis.reduce((sum,[u])=>sum+u*u,0),yy=basis.reduce((sum,[,v])=>sum+v*v,0);
       const xy=basis.reduce((sum,[u,v])=>sum+u*v,0),d=Math.hypot(xx-yy,2*xy);
       const angle=Math.atan2(2*xy,xx-yy)*90/Math.PI;
       primitives.push([z,svg('ellipse',{cx:x,cy:y,rx:Math.sqrt((xx+yy+d)/2),ry:Math.sqrt(Math.max(0,xx+yy-d)/2),
-        transform:`rotate(${angle} ${x} ${y})`,class:'co-bond-region','data-orbital':kind,'aria-hidden':'true'})]);
+        transform:`rotate(${angle} ${x} ${y})`,opacity,class:'co-bond-region','data-orbital':kind,'aria-hidden':'true'})]);
     }
     for(const [a,b] of graph.outline??[])primitives.push(rod(project(a),project(b),'substance-cell-edge'));
     primitives.sort((a,b)=>a[0]-b[0]);picture.replaceChildren(...primitives.map(([,element])=>element));
@@ -599,6 +614,11 @@ function standardCard(item,onClose){
     const hybrid=node('a','','Модель sp³ · OpenStax');
     hybrid.href='https://openstax.org/books/organic-chemistry/pages/1-6-sp3-hybrid-orbitals-and-the-structure-of-methane';
     hybrid.target='_blank';hybrid.rel='noopener';footer.append(document.createTextNode(' · '),hybrid);
+  }else if(item.id==='ethene'){
+    model=etheneViews(detailTitle,detail,description,note,{rotatingDiagram,zoomControls});
+    const hybrid=node('a','','C=C и орбитали sp² · OpenStax');
+    hybrid.href=etheneSource;hybrid.target='_blank';hybrid.rel='noopener';
+    footer.append(document.createTextNode(' · '),hybrid);
   }else if(item.id==='fullerene')model=fullereneView(item,detailTitle,detail,description,note);
   else{
     detail.append(description);

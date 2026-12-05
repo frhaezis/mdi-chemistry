@@ -231,3 +231,16 @@
 .hybrid-overlap-link svg{width:18px;height:20px;fill:none;stroke:#9eead7;stroke-width:1.7}
 .hybrid-overlap strong{font-size:.68rem}
 .hybrid-summary{font-size:.78rem;text-align:center;margin:8px 0 0;color:#9ef0cd}
+
+.ethene-orbital-view{display:grid;gap:8px}
+.ethene-twist{padding:9px 10px;background:#112437;border:1px solid #3a566e;border-radius:8px}
+.ethene-twist-label,.ethene-twist-controls{display:flex;align-items:center;gap:8px}
+.ethene-twist-label{justify-content:space-between;margin-bottom:5px;font-weight:650;font-size:.86rem}
+.ethene-angle-value{font-variant-numeric:tabular-nums;color:#e5f6ff}
+.ethene-twist-controls input{flex:1;min-width:0;width:100%;accent-color:#e4b962;cursor:pointer}
+.ethene-twist-controls button{min-width:3.1em}
+.ethene-overlap-state{margin:0;padding:7px 9px;border-left:2px solid #d6b66e;background:#172b3b;border-radius:3px}
+.co-bond-region[data-orbital=ethene-p-plus]{fill:#76baff49;stroke:#92caff}
+.co-bond-region[data-orbital=ethene-p-minus]{fill:#bc9eff4d;stroke:#cfbaff}
+.co-bond-region[data-orbital=ethene-overlap]{fill:#efc76a5f;stroke:#f7d688}
+.ethene-pi-key{color:#f7d688}
