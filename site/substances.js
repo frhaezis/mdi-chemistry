@@ -1,3 +1,5 @@
+import {fullereneC60,permanganateCell,permanganateSource} from './substance-geometry.js';
+
 const svgNS='http://www.w3.org/2000/svg';
 function node(tag,cls='',text){
   const element=document.createElement(tag);
@@ -33,6 +35,10 @@ const substances=[
     kind:'Молекула',shape:'Линейная молекула',
     detail:'Молекула состоит из одного атома C и одного атома O. В схеме Льюиса тройная связь C≡O обозначена тремя линиями.',
     note:'Это угарный газ CO, а не углекислый газ CO₂. У двухатомной молекулы нет угла связи.'},
+  {id:'fullerene',name:'Фуллерен',formula:'C60',symbols:['C'],aliases:['бакминстерфуллерен','фуллерен с60'],cid:123591,
+    kind:'Аллотропная форма углерода',shape:'Углеродная клетка C₆₀',
+    detail:'Шестьдесят атомов углерода образуют замкнутую клетку из 12 пятиугольников и 20 шестиугольников. Каждый атом C связан с тремя соседями.',
+    note:'Показана геометрическая модель молекулы. Различия в длинах и порядках связей не обозначены.'},
   {id:'carbonate',name:'Карбонат кальция',formula:'CaCO3',symbols:['Ca','C','O'],aliases:['углекислый кальций'],cid:10112,
     kind:'Ионное соединение',ion:'Ca²⁺',group:'CO₃²⁻',shape:'Плоский карбонат-ион',
     detail:'Три атома O окружают C в одной плоскости. В карбонат-ионе все три связи C–O равнозначны, поэтому на рисунке они выглядят одинаково.',
@@ -43,14 +49,77 @@ const normalized=text=>text.normalize('NFKC').trim().toLowerCase().replaceAll('�
 const formulaKey=text=>normalized(text).replaceAll(' ','');
 export const prettyFormula=formula=>formula.replace(/\d/g,n=>'₀₁₂₃₄₅₆₇₈₉'[n]);
 export const substancesFor=symbol=>substances.filter(item=>item.symbols.includes(symbol));
+function matchesSubstances(query,catalog){
+  const q=normalized(query);
+  if(!q)return catalog;
+  const exact=catalog.find(item=>formulaKey(item.formula)===formulaKey(query)||[item.name,...item.aliases].some(name=>normalized(name)===q));
+  if(exact)return [exact];
+  return catalog.filter(item=>[item.name,...item.aliases].some(name=>normalized(name).includes(q))||
+    formulaKey(item.formula).startsWith(formulaKey(query)));
+}
 export function findSubstances(query,{exactElementSymbol=false}={}){
   const q=normalized(query);
   if(!q||exactElementSymbol)return [];
-  const exact=substances.find(item=>formulaKey(item.formula)===formulaKey(query)||[item.name,...item.aliases].some(name=>normalized(name)===q));
-  if(exact)return [exact];
-  if(q.length<3)return [];
-  return substances.filter(item=>[item.name,...item.aliases].some(name=>normalized(name).includes(q))||
-    formulaKey(item.formula).startsWith(formulaKey(query)));
+  const matches=matchesSubstances(query,substances);
+  if(q.length<3&&!matches.some(item=>formulaKey(item.formula)===formulaKey(query)))return [];
+  return matches;
+}
+
+export function relatedSubstanceSearch(symbol){
+  const catalog=substancesFor(symbol);
+  if(!catalog.length)return null;
+  const section=node('section','atom-substances');
+  const label=node('label','','Вещества с этим элементом');
+  const input=node('input','related-search');input.id='atom-substance-input';input.type='text';
+  input.autocomplete='off';input.placeholder='Название или формула';label.htmlFor=input.id;
+  const list=node('div','related-results');list.id='atom-substance-results';list.hidden=true;
+  list.setAttribute('role','listbox');list.setAttribute('aria-label','Вещества с этим элементом');
+  const empty=node('p','muted small related-empty','Подходящих веществ пока нет.');empty.hidden=true;
+  input.setAttribute('role','combobox');input.setAttribute('aria-controls',list.id);
+  input.setAttribute('aria-autocomplete','list');input.setAttribute('aria-expanded','false');
+  let matches=[],active=-1;
+  function hide(){
+    list.hidden=true;empty.hidden=true;input.setAttribute('aria-expanded','false');input.removeAttribute('aria-activedescendant');
+  }
+  function choose(item){
+    input.value=prettyFormula(item.formula);hide();
+    openSubstance(item,input,{restoreFocus:()=>{input.focus({preventScroll:true});hide()}});
+  }
+  function highlight(index){
+    active=index;
+    for(const [i,option] of [...list.children].entries())option.setAttribute('aria-selected',String(index===i));
+    const option=list.children[index];
+    if(option){input.setAttribute('aria-activedescendant',option.id);option.scrollIntoView({block:'nearest'})}
+    else input.removeAttribute('aria-activedescendant');
+  }
+  function render(){
+    matches=matchesSubstances(input.value,catalog);active=-1;
+    list.replaceChildren(...matches.map((item,i)=>{
+      const option=node('div','related-option',item.name+' · '+prettyFormula(item.formula));
+      option.setAttribute('role','option');option.setAttribute('aria-selected','false');option.id=`atom-substance-option-${i}`;
+      option.addEventListener('pointerdown',event=>event.preventDefault());
+      option.addEventListener('click',()=>choose(item));return option;
+    }));
+    list.hidden=!matches.length;empty.hidden=Boolean(matches.length);
+    input.setAttribute('aria-expanded',String(Boolean(matches.length)));input.removeAttribute('aria-activedescendant');
+  }
+  input.addEventListener('input',render);input.addEventListener('focus',render);
+  input.addEventListener('click',()=>{if(list.hidden)render()});
+  input.addEventListener('blur',hide);
+  input.addEventListener('keydown',event=>{
+    if(event.key==='Escape'&&(!list.hidden||!empty.hidden)){event.preventDefault();event.stopPropagation();hide()}
+    else if(event.key==='ArrowDown'||event.key==='ArrowUp'){
+      event.preventDefault();
+      if(list.hidden)render();
+      if(matches.length){
+        const direction=event.key==='ArrowDown'?1:-1;
+        highlight(active<0?(direction>0?0:matches.length-1):(active+direction+matches.length)%matches.length);
+      }
+    }else if(event.key==='Enter'&&!list.hidden&&matches.length){
+      event.preventDefault();choose(matches[active<0?0:active]);
+    }
+  });
+  return append(section,label,input,list,empty);
 }
 
 const bonds=[
@@ -123,9 +192,9 @@ function structureDialog(){
 }
 
 
-function atomShape(symbol,x,y,r){
+function atomShape(symbol,x,y,r,showLabel=true){
   return append(svg('g',{class:'bond-atom','data-atom':symbol,'aria-hidden':'true'}),
-    svg('circle',{cx:x,cy:y,r}),svg('text',{x,y},symbol));
+    svg('circle',{cx:x,cy:y,r}),...(showLabel?[svg('text',{x,y},symbol==='K'?'K⁺':symbol)]:[]));
 }
 
 function simpleDiagram(item){
@@ -145,43 +214,63 @@ function simpleDiagram(item){
 }
 
 function tetrahedron(item){
-  const center=item.id==='methane'?'C':'Mn',outer=item.id==='methane'?'H':'O';
+  const methane=item.id==='methane',center=methane?'C':'Mn',outer=methane?'H':'O';
+  const atoms=[{symbol:center,pos:[0,0,0],r:28},
+    ...[[1,1,1],[-1,-1,1],[-1,1,-1],[1,-1,-1]].map(pos=>({symbol:outer,pos,r:methane?21:24}))];
+  return {atoms,edges:[[0,1],[0,2],[0,3],[0,4]]};
+}
+
+function rotatingDiagram(){
   const picture=svg('svg',{viewBox:'0 0 442 288',class:'bond-drawing substance-rotating',role:'img',
-    'aria-label':item.shape,'aria-describedby':'substance-rotate-help',tabindex:'0'});
+    'aria-describedby':'substance-rotate-help',tabindex:'0'});
   const help=node('p','muted small substance-help','Вращай модель мышью, пальцем или клавишами со стрелками.');
   help.id='substance-rotate-help';
-  let yaw=.43,pitch=.31,drag=null;
-  const vertices=[[1,1,1],[-1,-1,1],[-1,1,-1],[1,-1,-1]];
-  function render(){
+  let yaw=.43,pitch=.31,drag=null,graph,scale;
+  function project([x,y,z]){
     const a=Math.cos(yaw),b=Math.sin(yaw),c=Math.cos(pitch),d=Math.sin(pitch);
-    const points=vertices.map(([x,y,z])=>{
-      const u=x*a+z*b,w=-x*b+z*a,v=y*c-w*d;
-      return [221+63*u,144-63*v,y*d+w*c];
-    }).sort((a,b)=>a[2]-b[2]);
-    function drawSide(list){
-      return list.flatMap(([x,y,z])=>[svg('line',{x1:221,y1:144,x2:x,y2:y,class:'bond-line',opacity:z<0 ? .55 : 1}),
-        atomShape(outer,x,y,outer==='H'?21:24)]);
+    const u=x*a+z*b,w=-x*b+z*a,v=y*c-w*d;
+    return [221+scale*u,144-scale*v,y*d+w*c];
+  }
+  function render(){
+    const coords=graph.atoms.map(atom=>project(atom.pos));
+    const primitives=graph.atoms.map(({symbol,r,showLabel},index)=>{
+      const [x,y,z]=coords[index];
+      return [z,atomShape(symbol,x,y,r,showLabel)];
+    });
+    function rod(a,b,cls,opacity=1){
+      return [(.5*a[2]+.5*b[2]),svg('line',{x1:a[0],y1:a[1],x2:b[0],y2:b[1],class:cls,opacity})];
     }
-    picture.replaceChildren(...drawSide(points.filter(([, ,z])=>z<0)),
-      ...drawSide(points.filter(([, ,z])=>z>=0)));
-    // Keep the nucleus symbol visible where the front rods originate.
-    picture.append(atomShape(center,221,144,27));
+    for(const [i,j] of graph.edges){
+      const a=coords[i],b=coords[j];
+      primitives.push(rod(a,b,'bond-line',a[2]+b[2]<0 ? .63 : 1));
+    }
+    for(const [a,b] of graph.outline??[])primitives.push(rod(project(a),project(b),'substance-cell-edge'));
+    primitives.sort((a,b)=>a[0]-b[0]);picture.replaceChildren(...primitives.map(([,element])=>element));
   }
   picture.addEventListener('pointerdown',event=>{
-    if(event.button!==0)return;
-    drag=[event.clientX,event.clientY];picture.setPointerCapture(event.pointerId);
+    if(!event.isPrimary||event.button!==0)return;
+    event.preventDefault();picture.focus({preventScroll:true});
+    drag={id:event.pointerId,x:event.clientX,y:event.clientY};
+    picture.setPointerCapture(event.pointerId);
   });
   picture.addEventListener('pointermove',event=>{
-    if(!drag)return;
-    yaw+=(event.clientX-drag[0])*.012;pitch+=(event.clientY-drag[1])*.012;drag=[event.clientX,event.clientY];render();
+    if(drag?.id!==event.pointerId)return;
+    yaw+=(event.clientX-drag.x)*.012;pitch+=(event.clientY-drag.y)*.012;
+    drag.x=event.clientX;drag.y=event.clientY;render();
   });
   picture.addEventListener('lostpointercapture',()=>{drag=null});
+  picture.addEventListener('dragstart',event=>event.preventDefault());
   picture.addEventListener('keydown',event=>{
     const delta={ArrowLeft:[-.16,0],ArrowRight:[.16,0],ArrowUp:[0,.16],ArrowDown:[0,-.16]}[event.key];
     if(delta){event.preventDefault();yaw+=delta[0];pitch+=delta[1];render()}
   });
-  render();
-  return append(node('div'),picture,help);
+  return {element:append(node('div'),picture,help),set(label,data,fit){
+    graph=data;
+    scale=fit/Math.max(...data.atoms.map(atom=>Math.hypot(...atom.pos)),...(data.outline??[]).flat().map(p=>Math.hypot(...p)));
+    picture.setAttribute('aria-label',label);
+    picture.dataset.view=data.outline?'crystal':data.atoms.length===60?'cage':'tetrahedron';
+    render();
+  }};
 }
 
 function standardDialog(item){
@@ -191,19 +280,43 @@ function standardDialog(item){
   const close=button('×',()=>dialog.close(),'icon close');close.setAttribute('aria-label','Закрыть вещество');
   const source=node('a','','Карточка вещества в PubChem');
   source.href='https://pubchem.ncbi.nlm.nih.gov/compound/'+item.cid;source.target='_blank';source.rel='noopener';
-  const model=item.id==='methane'||item.id==='permanganate'?tetrahedron(item):simpleDiagram(item);
-  const detail=append(node('div','bond-explanation'),node('h3','',item.shape));
+  const hasRotation=['methane','permanganate','fullerene'].includes(item.id);
+  const viewer=hasRotation?rotatingDiagram():null;
+  const detailTitle=node('h3','',item.shape), description=node('p','muted small',item.detail);
+  const detail=append(node('div','bond-explanation'),detailTitle);
+  const note=node('p','muted small',item.note);
+  const footer=append(node('p','small bond-source'),source);
+  if(item.id==='permanganate'){
+    const variants=node('div','bond-options');
+    variants.setAttribute('role','group');variants.setAttribute('aria-label','Модель перманганата калия');
+    const crystal=permanganateCell(),ion=tetrahedron(item);
+    const crystalBtn=button('Кристалл',()=>choose(true));
+    const ionBtn=button('Ион MnO₄⁻',()=>choose(false));
+    function choose(crystalMode){
+      crystalBtn.setAttribute('aria-pressed',String(crystalMode));ionBtn.setAttribute('aria-pressed',String(!crystalMode));
+      viewer.set(crystalMode?'Элементарная ячейка кристалла KMnO₄':item.shape,crystalMode?crystal:ion,crystalMode?122:108);
+      detailTitle.textContent=crystalMode?'Фрагмент кристалла':item.shape;
+      description.textContent=crystalMode?'Золотые шары — четыре иона K⁺. Каждый фиолетовый Mn с четырьмя розовыми O образует отдельный ион MnO₄⁻. Пунктир показывает границы повторяющейся ячейки.':item.detail;
+      note.textContent=crystalMode?'Положения атомов взяты из рентгеновских данных при 120 K. Некоторые атомы O показаны за границей ячейки, чтобы сохранить целыми тетраэдры.':item.note;
+    }
+    variants.append(crystalBtn,ionBtn);detail.append(variants);
+    const diffraction=node('a','','Данные кристалла');
+    diffraction.href=permanganateSource;diffraction.target='_blank';diffraction.rel='noopener';
+    footer.append(document.createTextNode(' · '),diffraction);
+    choose(true);
+  }else if(viewer){
+    viewer.set(item.shape,item.id==='fullerene'?fullereneC60():tetrahedron(item),108);
+  }
   if(item.ion)detail.append(append(node('div','substance-ions'),node('span','',item.ion),node('span','',item.group)));
-  detail.append(node('p','muted small',item.detail));
+  detail.append(description);
   append(dialog,append(node('div','dialog-body'),close,node('p','eyebrow',item.kind),title,
-    append(node('div','bond-result-layout'),model,detail),node('p','muted small',item.note),
-    append(node('p','small bond-source'),source)));
+    append(node('div','bond-result-layout'),viewer?.element??simpleDiagram(item),detail),note,footer));
   return {dialog,close};
 }
 
-export function openSubstance(item,opener=document.activeElement){
+export function openSubstance(item,opener=document.activeElement,{restoreFocus}={}){
   const {dialog,close}=item.id==='acid'?structureDialog():standardDialog(item);
   dialog.addEventListener('click',event=>{if(event.target===dialog)dialog.close()});
-  dialog.addEventListener('close',()=>{dialog.remove();if(opener?.isConnected)opener.focus({preventScroll:true})},{once:true});
+  dialog.addEventListener('close',()=>{dialog.remove();if(opener?.isConnected){if(restoreFocus)restoreFocus();else opener.focus({preventScroll:true})}},{once:true});
   document.body.append(dialog);dialog.showModal();close.focus();
 }

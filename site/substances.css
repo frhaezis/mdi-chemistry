@@ -1,13 +1,17 @@
 .substance-result{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 14px;padding:10px 14px;background:linear-gradient(112deg,#192c3d,#122331 62%,#122f2d);border-bottom:1px solid #41675e}
 .substance-match{display:grid;min-width:0}
 .substance-match strong{color:#d8fff1}
-.substance-matches,.related-substances{display:flex;flex-wrap:wrap;gap:6px}
+.substance-matches,.substance-actions{display:flex;flex-wrap:wrap;gap:6px}
 .substance-matches{width:100%}
 .substance-matches button[aria-pressed=true]{color:#e1fff1;background:#254739;border-color:#79c7a6}
 .has-substance-result .periodic .element.hit{outline:2px solid #96f2c9;outline-offset:-2px;box-shadow:0 0 12px #80f5c34a}
 .atom-substances{align-self:stretch;border-top:1px solid #304762;padding-top:10px}
-.related-substances{margin-top:7px}
-.related-substances button{white-space:normal;text-align:left}
+.atom-substances label{display:block;color:#dcecff;font-weight:690;font-size:.88rem;margin-bottom:5px}
+.related-search{display:block;width:100%;font-size:16px;padding:7px 10px;color:var(--text);background:#0d1626;border:1px solid #486380;border-radius:7px}
+.related-results{margin-top:4px;padding:3px;max-height:9.5rem;overflow:auto;background:#111f32;border:1px solid #486380;border-radius:7px}
+.related-option{cursor:pointer;padding:5px 8px;border-radius:4px;font-size:.87rem}
+.related-option:is(:hover,[aria-selected=true]){background:#263e60;color:#f0f7ff}
+.related-empty{margin-top:5px}
 .bond-dialog{width:min(850px,calc(100% - 24px))}
 .bond-dialog h2{margin:4px 44px 12px 0;font-size:clamp(1.35rem,4vw,2rem)}
 .bond-result-layout{display:grid;grid-template-columns:minmax(0,1.42fr) minmax(0,1fr);align-items:start;gap:14px;margin-bottom:12px}
@@ -36,10 +40,18 @@
 
 .substance-ions{display:flex;flex-wrap:wrap;gap:6px;margin:9px 0}
 .substance-ions span{border:1px solid #4d718c;border-radius:6px;background:#1a3549;padding:3px 8px;font-weight:720}
-.substance-rotating{cursor:grab;touch-action:none}
+.substance-rotating{cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+.substance-rotating *{user-select:none;-webkit-user-select:none}
 .substance-rotating:active{cursor:grabbing}
 .substance-rotating:focus-visible{outline:2px solid #a6c8ff;outline-offset:2px}
 .substance-help{margin-top:5px}
 .bond-atom[data-atom=C]{--element-fill:#333c52;--element-stroke:#a8bedf;--element-text:#edf5ff}
 .bond-atom[data-atom=Mn]{--element-fill:#583572;--element-stroke:#d0a6fb;--element-text:#fff1ff}
 .compound-dialog .bond-explanation h3{margin:0 0 6px}
+
+.substance-cell-edge{fill:none;stroke:#8bb4d3;stroke-width:1;stroke-dasharray:4 4;opacity:.65}
+.bond-atom[data-atom=K]{--element-fill:#694916;--element-stroke:#ffdb83;--element-text:#fff3ca}
+.substance-rotating[data-view=crystal] .bond-atom text{font-size:12px}
+.substance-rotating[data-view=crystal] .bond-line{stroke-width:1.75}
+.substance-rotating[data-view=cage] .bond-atom circle{fill:#667d9a;stroke:#dbeaff;stroke-width:.7}
+.substance-rotating[data-view=cage] .bond-line{stroke-width:1.35}

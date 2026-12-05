@@ -1,7 +1,7 @@
 import {atomFigure,atomCloudModel,orbitalExtent,nucleusModel,shapes,orbitalCloud} from './models.js';
 import {api,loginCard,teacherReports,studentAccounts,submissionCard,accountActions} from './reports-ui.js';
 import {bindGames} from './lab-games.js';
-import {findSubstances,openSubstance,prettyFormula,substancesFor} from './substances.js';
+import {findSubstances,openSubstance,prettyFormula,relatedSubstanceSearch} from './substances.js';
 import {atlasLook,atlasModes} from './table-modes.js';
 
 const $=(s,root=document)=>root.querySelector(s);
@@ -211,7 +211,8 @@ function makeTable(task=false,picks=[]){
     const header=append(el('div','substance-match'),el('strong','',item.name+' · '+prettyFormula(item.formula)),
       el('span','muted small','В таблице выделены '+item.symbols.join(', ')));
     substanceButton=btn('Открыть вещество',()=>openSubstance(item,substanceButton),'button primary');
-    substanceResult.append(header,substanceButton);
+    const clear=btn('Снять выделение',clearSubstanceSearch,'tool-btn');
+    substanceResult.append(header,append(el('div','substance-actions'),substanceButton,clear));
     if(matches.length>1){
       const options=el('div','substance-matches');
       options.setAttribute('role','group');options.setAttribute('aria-label','Найденные вещества');
@@ -223,6 +224,10 @@ function makeTable(task=false,picks=[]){
       }
       substanceResult.append(options);
     }
+  }
+  function clearSubstanceSearch(){
+    input.value='';chosenSubstance=null;selected=null;userSearch=true;
+    updateLegend();filter();input.focus({preventScroll:true});
   }
   function filter(){
     const raw=input.value.trim(),q=raw.toLowerCase().replaceAll('ё','е');
@@ -267,6 +272,7 @@ function makeTable(task=false,picks=[]){
   }
   input.addEventListener('input',()=>{userSearch=true;chosenSubstance=null;filter()});
   input.addEventListener('keydown',event=>{
+    if(event.key==='Escape'&&activeSubstance){event.preventDefault();clearSubstanceSearch();return}
     if(event.key!=='Enter')return;
     event.preventDefault();
     const [first]=filter();
@@ -362,15 +368,8 @@ function showElement(e,which='atom',startOrbit){
     el('p','muted small',e.mass.startsWith('[')?`${e.mass} — массовое число одного из изотопов`:`Относительная атомная масса ${e.mass}`),
     el('h3','','Сокращённая конфигурация'),el('p','config',config(e.short)),
     el('p','muted small',`Электронов по уровням от ядра наружу: ${shells.join(' · ')}.`));
-  const related=substancesFor(e.s);
-  if(related.length){
-    const choices=el('div','related-substances');
-    for(const item of related){
-      const option=btn(item.name+' · '+prettyFormula(item.formula),()=>openSubstance(item,option),'tool-btn');
-      choices.append(option);
-    }
-    atomText.append(append(el('section','atom-substances'),el('h3','','Вещества с этим элементом'),choices));
-  }
+  const related=relatedSubstanceSearch(e.s);
+  if(related)atomText.append(related);
   if(e.z>=104)atomText.append(el('p','muted small','Для сверхтяжёлого элемента конфигурация может быть расчётной.'));
   const figure=append(el('div','atom-figure'),atomFigure(e.z,shells),el('p','muted small','Уровни энергии'));
   append(modelArea,append(atomLayout,figure,atomText));
