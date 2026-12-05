@@ -31,27 +31,6 @@ function methaneElectronDrawing(asPairs){
 export const methanePairs=()=>methaneElectronDrawing(true);
 export const methaneLewis=()=>methaneElectronDrawing(false);
 
-export function methaneHybridKey(){
-  function orbital(text,occupancy,kind=''){
-    const cell=append(node('div','hybrid-orbital'+(kind?' hybrid-'+kind:'')),node('span','',text),node('b','',occupancy));
-    if(kind)cell.dataset.orbital=kind;
-    return cell;
-  }
-  const lines=Array.from({length:4},()=>append(node('div','hybrid-overlap-link'),
-    svg('svg',{viewBox:'0 0 22 22','aria-hidden':'true'})));
-  for(const line of lines)line.firstChild.append(svg('path',{d:'M11 1 C2 7 20 15 11 21'}));
-  const table=append(node('div','hybrid-key'),
-    append(node('div','hybrid-row'),node('strong','','Орбитали C'),orbital('2s','↑↓'),orbital('2p','↑'),orbital('2p','↑'),orbital('2p','')),
-    node('p','hybrid-transition','↓  Сочетание одной 2s и трёх 2p'),
-    append(node('div','hybrid-row'),node('strong','','C · sp³'),...Array.from({length:4},()=>orbital('sp³','↑','sp3'))),
-    append(node('div','hybrid-row hybrid-overlap'),node('strong','','Перекрывание'),...lines),
-    append(node('div','hybrid-row'),node('strong','','4 атома H'),...Array.from({length:4},()=>orbital('1s','↑','hydrogen'))),
-    node('p','co-dimension-label hybrid-summary','4 перекрывания = 4 σ-связи C–H'));
-  table.setAttribute('role','group');
-  table.setAttribute('aria-label','Четыре орбитали sp³ углерода, каждая сопоставлена с орбиталью 1s отдельного атома водорода.');
-  return table;
-}
-
 export function electronMark(x,y,element){
   const attributes={'data-electron':element,'aria-hidden':'true'};
   if(element==='O'||element==='H'||element==='anion')return svg('circle',{...attributes,cx:x,cy:y,r:3.3,class:'electron-origin'});
@@ -109,14 +88,21 @@ export function atomicConfigurations(symbols){
   return {panel,highlight(atoms){for(const row of rows)row.classList.toggle('is-highlighted',atoms.includes(row.dataset.configAtom))}};
 }
 
-function configurationParticipant(entry,side){
+function diagramParticipant(entry,side,model){
   const symbol=typeof entry==='string'?entry:entry.symbol;
   const [formula,orbitals]=typeof entry==='string'?valenceData[entry]:[entry.formula,[]];
-  const row=append(node('section','configuration-participant'),
-    append(node('div','atomic-config-title'),node('strong','',symbol),node('span','',formula)));
-  row.dataset.configAtom=symbol;row.dataset.side=side;
-  if(orbitals.length)row.append(append(node('div','atomic-config-cells'),...orbitals.map(([orbital,occupancy])=>
-    append(node('div','hybrid-orbital'),node('span','',orbital),node('b','',occupancy||' ')))));
+  const row=svg('g',{class:'configuration-participant','data-config-atom':symbol,'data-side':side});
+  const top=side==='top', y=top?67:179;
+  row.append(label(32,top?34:269,symbol+'   '+formula,'co-config-heading'+(top?'':' co-config-lower-heading')));
+  const items=model??orbitals,step=items.length>5?58:62;
+  for(const [i,[orbital,occupancy]] of items.entries()){
+    const x=items.length===4?99+i*62:224+(i-(items.length-1)/2)*step;
+    const cls='co-config-cell'+(model&&(model.length===1||i===2)?' is-overlap-cell':'');
+    const cell=svg('g',{class:cls,'data-electrons':occupancy.length});
+    cell.append(svg('rect',{x:x-27,y,width:54,height:45,rx:5}),
+      label(x,y+30,occupancy,'co-spin'),label(x,top?60:239,orbital,'co-config-label'));
+    row.append(cell);
+  }
   return row;
 }
 
@@ -139,11 +125,11 @@ const configCases={
   acid:[
     shared('double','S=O','S','O',2,'Две общие пары в записи Льюиса. Это не указание на участие 3d-орбиталей серы.'),
     shared('so','S–O','S','O',1,'Одна общая пара S и O в группе –OH.'),
-    shared('oh','O–H','O','H',1,'Один электрон от O и один от H в записи Льюиса. В орбитальной модели 1s водорода перекрывается с орбиталью кислорода.')
+    {...shared('oh','O–H','O','H',1,'В модели σ-связи 1s водорода перекрывается с направленной орбиталью кислорода. Ячейки показывают выбранные орбитали, а не все орбитали атомов.'),
+      topModel:[['орбиталь O','↑']],bottomModel:[['1s','↑']]}
   ],
-  co:[{id:'triple',label:'C≡O',top:'C',bottom:'O',pairs:[commonPair,commonPair,['bottom','bottom']],
-    detail:'Три общие пары. В этой электронно-точечной записи оба электрона одной пары показаны со стороны O.'}],
-  methane:[shared('ch','C–H','C','H',1,'Одна из четырёх одинаковых σ-связей. Орбиталь 1s водорода перекрывается с sp³-орбиталью углерода.')],
+  methane:[{...shared('ch','C–H','C','H',1,'Одна из четырёх одинаковых σ-связей. 1s водорода перекрывается с одной из четырёх sp³-орбиталей углерода.'),
+    topModel:[['sp³','↑'],['sp³','↑'],['sp³','↑'],['sp³','↑']],bottomModel:[['1s','↑']]}],
   fullerene:[
     shared('sigma','C–C · σ','C','C',1,'Одна общая пара в σ-каркасе. У каждого атома C три σ-связи с соседями.'),
     {id:'pi',label:'π-система',top:'C',bottom:{symbol:'Клетка C₆₀',formula:'60 электронов в общей π-системе'},
@@ -154,36 +140,37 @@ const configCases={
   permanganate:saltCases(false)
 };
 
-export const bondConfigHelp=['Как читать схему','Выбери связь или взаимодействие сверху. Если есть общие пары, нажми на одну из них, чтобы подсветить вклад участников.'];
+export const bondConfigHelp=['Как читать схему','Сверху и снизу — участники связи. Нажми на пару между ними, чтобы выделить её. Волнистая линия обозначает сопоставление орбиталей, точки и крестики — формальный вклад в запись Льюиса.'];
 
-export function bondConfigurations(kind,{extra,onCase,onPair}={}){
+export function bondConfigurations(kind,{extra,onCase}={}){
   const cases=configCases[kind];
   const panel=node('div','bond-configurations');
   panel.setAttribute('role','group');panel.setAttribute('aria-label','Разбор электронных конфигураций');
   const controls=node('div','bond-options config-case-controls');
   controls.setAttribute('role','group');controls.setAttribute('aria-label','Выбор связи или взаимодействия');
-  const visual=node('div','bond-config-visual');
-  const middle=node('div','config-pair-region');
-  const summary=node('p','muted small config-summary');summary.setAttribute('role','status');
-  const note=node('p','muted small config-method','Ячейки показывают орбитали свободных атомов или ионов. × — вклад участника сверху, ● — снизу. Это метки в записи Льюиса, а не траектории электронов.');
-  const more=append(node('details','config-more'),node('summary','','Подробнее о модели'),
-    extra??node('p','muted small','Метки показывают электронный счёт. Они не обозначают отдельные орбитали готовой молекулы.'));
-  append(panel,controls,visual,summary,note,more);
+  controls.hidden=cases.length===1;
+  const visual=svg('svg',{viewBox:'0 0 442 288',class:'bond-drawing co-configuration configuration-scheme',role:'group',
+    'aria-label':'Схема электронных конфигураций и общих пар'});
+  const middle=svg('g',{class:'config-pair-region'});
+  const readout=node('div','co-pairs-info config-readout');readout.setAttribute('role','status');
+  append(panel,controls,visual,...(extra?[extra]:[]));
   let current=cases[0],pairButtons=[];
   const controlsByCase=new Map();
-  function setPair(id,{notify=false}={}){
+  function setPair(id){
     const data=current.pairs[id-1];
-    middle.dataset.fromTop=String(Boolean(data?.includes('top')));
-    middle.dataset.fromBottom=String(Boolean(data?.includes('bottom')));
+    pairButtons.forEach((g,i)=>g.setAttribute('aria-pressed',String(i===id-1)));
     for(const participant of visual.querySelectorAll('.configuration-participant'))
       participant.classList.toggle('contributes',Boolean(data?.includes(participant.dataset.side)));
-    pairButtons.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===id-1)));
+    const paragraph=node('p','muted small',current.detail);
+    if(!data){readout.replaceChildren(paragraph);return}
     const who=v=>typeof v==='string'?v:v.symbol;
     const top=who(current.top),bottom=who(current.bottom);
-    const contributors=data?.[0]===data?.[1]?(data?.[0]==='top'?top:bottom):null;
-    summary.textContent=data?(contributors?`Пара ${id}: оба электрона в этой записи от ${contributors}.`:
-      `Пара ${id}: по одному электрону от каждого участника (${top===bottom?'оба '+top:top+' и '+bottom}).`):current.detail;
-    if(notify)onPair?.(id);
+    const preview=svg('svg',{viewBox:'0 0 158 54',class:'co-pair-preview',role:'img','aria-label':'Выделена общая пара '+id});
+    preview.append(label(26,27,top,'co-atom-letter'),label(132,27,bottom,'co-atom-letter co-config-lower-heading'));
+    const ys=current.pairs.length===1?[27]:current.pairs.length===2?[22,32]:[18,27,36];
+    for(const [i,y] of ys.entries())preview.append(svg('line',{x1:51,y1:y,x2:107,y2:y,
+      class:'co-lewis-line'+(i===id-1?' is-mapped':'')}));
+    readout.replaceChildren(preview,paragraph);
   }
   function select(id,{notify=false}={}){
     const item=cases.find(x=>x.id===id);if(!item)return;
@@ -191,18 +178,27 @@ export function bondConfigurations(kind,{extra,onCase,onPair}={}){
     current=item;
     for(const [key,control] of controlsByCase)control.setAttribute('aria-pressed',String(key===id));
     if(changed){
-      const top=configurationParticipant(item.top,'top'),bottom=configurationParticipant(item.bottom,'bottom');
-      const list=node('div','config-pair-controls');
-      list.setAttribute('role','group');list.setAttribute('aria-label','Общие электронные пары');
+      const orbital=Boolean(item.topModel&&item.bottomModel);
+      const top=diagramParticipant(item.top,'top',item.topModel),bottom=diagramParticipant(item.bottom,'bottom',item.bottomModel);
       pairButtons=item.pairs.map((contribution,i)=>{
-        const id=i+1,b=button('',()=>setPair(id,{notify:true}),'config-pair-control');
-        b.setAttribute('aria-label','Общая пара '+id);
-        b.append(node('span','config-pair-number',String(id)),...contribution.map(side=>node('span','config-mark-'+side,side==='top'?'×':'●')));
-        return b;
+        const id=i+1,x=224+(i-(item.pairs.length-1)/2)*65;
+        const group=svg('g',{class:'co-config-pair',role:'button',tabindex:'0','data-pair':id,
+          'aria-label':'Общая пара '+id});
+        group.addEventListener('click',()=>setPair(id));
+        group.addEventListener('keydown',event=>{
+          if(event.key==='Enter'||event.key===' '){event.preventDefault();setPair(id)}
+        });
+        group.append(svg('rect',{x:x-29,y:113,width:58,height:65,rx:6,class:'co-config-channel','aria-hidden':'true'}));
+        if(orbital)group.append(svg('path',{d:`M ${x} 125 C ${x-12} 139 ${x+12} 151 ${x} 165`,class:'co-orbital-link','aria-hidden':'true'}));
+        else group.append(...contribution.map((side,j)=>label(x-9+18*j,153,side==='top'?'×':'●',
+          'co-config-label '+(side==='top'?'config-mark-top':'config-mark-bottom'))));
+        return group;
       });
-      list.append(...pairButtons);
-      middle.replaceChildren(node('strong','','Общие электронные пары'),
-        pairButtons.length?list:node('span','config-no-pair',item.middle));
+      const caption=label(221,105,!pairButtons.length?item.middle:orbital?'':'× вклад сверху · ● вклад снизу','config-scheme-caption');
+      middle.replaceChildren(...pairButtons,...(!orbital?[caption]:[]));
+      visual.setAttribute('aria-label',orbital?'Схема электронных конфигураций и перекрывания орбиталей':'Схема электронных конфигураций и общих пар');
+      if(!pairButtons.length)caption.setAttribute('y','148');
+      else if(!orbital)caption.setAttribute('y','129');
       visual.replaceChildren(top,middle,bottom);
       setPair(0);
     }
@@ -213,7 +209,7 @@ export function bondConfigurations(kind,{extra,onCase,onPair}={}){
     controlsByCase.set(item.id,control);controls.append(control);
   }
   select(current.id);
-  return {panel,select,setPair};
+  return {panel,readout,select};
 }
 
 export function resonanceViews(carbonate){

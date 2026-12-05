@@ -4,10 +4,11 @@ from playwright.sync_api import expect
 
 def expect_common_config(card, atoms, pair_count):
     config = card.get_by_role('group',name='Разбор электронных конфигураций',exact=True)
-    expect(config.get_by_role('group',name='Выбор связи или взаимодействия',exact=True)).to_be_visible()
-    expect(config.locator('[data-config-atom] .atomic-config-title strong')).to_have_text(atoms)
-    expect(config.locator('.config-pair-control')).to_have_count(pair_count)
-    assert config.locator('.bond-config-visual').evaluate('n=>[...n.children].map(c=>c.className.split(" ")[0])') == [
+    scheme = config.locator('svg.co-configuration')
+    expect(scheme).to_be_visible()
+    assert scheme.locator('[data-config-atom]').evaluate_all('nodes=>nodes.map(n=>n.dataset.configAtom)') == atoms
+    expect(scheme.locator('.co-config-pair')).to_have_count(pair_count)
+    assert scheme.evaluate("n=>[...n.children].map(c=>c.getAttribute('class').split(' ')[0])") == [
         'configuration-participant','config-pair-region','configuration-participant']
     return config
 
@@ -75,7 +76,7 @@ def check_bonds(page, screenshots=None):
     expect_common_config(acid,['O','H'],1)
     acid_config.get_by_role('button',name='Общая пара 1',exact=True).click()
     expect(acid_config.locator('.configuration-participant.contributes')).to_have_count(2)
-    expect(acid_config.get_by_role('status').filter(has_text='по одному электрону')).to_be_visible()
+    expect(acid.get_by_role('status').filter(has_text='1s водорода перекрывается')).to_be_visible()
     acid.get_by_role('button',name='Формула Льюиса',exact=True).click()
     expect(selector.get_by_role('button',name='O–H',exact=True)).to_have_attribute('aria-pressed','true')
     selector.get_by_role('button',name='Неподелённые пары',exact=True).click()
@@ -211,11 +212,8 @@ def check_bonds(page, screenshots=None):
     expect(methane.locator('.electron-map:visible ellipse')).to_have_count(0)
     methane.get_by_role('button',name='Электронные конфигурации',exact=True).click()
     methane_config = expect_common_config(methane,['C','H'],1)
-    expect(methane_config.locator('details')).not_to_have_attribute('open','')
-    methane_config.get_by_text('Подробнее о модели',exact=True).click()
-    expect(methane.locator('[data-orbital=sp3]')).to_have_count(4)
-    expect(methane.locator('[data-orbital=hydrogen] span')).to_have_text(['1s']*4)
-    expect(methane.locator('.hybrid-overlap-link')).to_have_count(4)
+    expect(methane_config.locator('.co-config-cell')).to_have_count(5)
+    expect(methane_config.locator('.co-orbital-link')).to_have_count(1)
     hybrid = methane.get_by_role('img', name='Четыре большие доли sp³-орбиталей', exact=False)
     expect(hybrid.locator('.hybrid-lobe')).to_have_count(4)
     expect(hybrid.locator('.bond-atom[data-atom=H]')).to_have_count(4)
@@ -289,11 +287,6 @@ def check_bonds(page, screenshots=None):
     if screenshots:
         monoxide.screenshot(path=screenshots/'co-lewis.png')
     modes.get_by_role('button', name='Электронные конфигурации', exact=True).click()
-    co_config = expect_common_config(monoxide,['C','O'],3)
-    pair3 = co_config.get_by_role('button',name='Общая пара 3',exact=True)
-    pair3.click()
-    expect(co_config.locator('.configuration-participant.contributes .atomic-config-title strong')).to_have_text(['O'])
-    co_config.get_by_text('Подробнее о модели',exact=True).click()
     configuration = monoxide.get_by_role('group',name='Электронные конфигурации C и O и сопоставление их валентных орбиталей',exact=True)
     expect(configuration.get_by_text('C 1s² 2s² 2p²',exact=True)).to_be_visible()
     expect(configuration.get_by_text('O 1s² 2s² 2p⁴',exact=True)).to_be_visible()
@@ -532,7 +525,7 @@ def check_mobile_substance_search(page):
     monoxide.get_by_role('button',name='Общая пара 3',exact=True).tap()
     expect(monoxide.get_by_role('img',name='В записи C≡O выделена черта 3.')).to_be_visible()
     monoxide.get_by_role('button', name='Электронные конфигурации', exact=True).tap()
-    expect(expect_common_config(monoxide,['C','O'],3).get_by_role('button',name='Общая пара 3',exact=True)).to_have_attribute('aria-pressed','true')
+    expect(monoxide.get_by_role('button',name='Пара 3. Заполненная орбиталь O и пустая орбиталь C',exact=True)).to_have_attribute('aria-pressed','true')
     monoxide.get_by_role('button', name='Формула Льюиса', exact=True).tap()
     expect(monoxide.locator('.co-lewis-arrow')).to_be_visible()
     monoxide.get_by_role('button',name='Закрыть вещество').tap()

@@ -163,11 +163,9 @@
 .molecule-metrics .cage-key-long{color:#f4cfa4}
 .tetra-guide{stroke:#85acda;stroke-width:1.55;stroke-dasharray:4 4;opacity:.65}
 .hybrid-key{margin-bottom:7px;padding:8px;background:#12273a;border:1px solid #3a586e;border-radius:8px}
-.hybrid-row{display:grid;grid-template-columns:minmax(5em,1.3fr) repeat(4,minmax(1.7em,1fr));align-items:center;gap:4px}
-.hybrid-row strong,.hybrid-orbital span,.hybrid-transition{font-size:.77rem;color:#bed3e9}
+.hybrid-orbital span{font-size:.77rem;color:#bed3e9}
 .hybrid-orbital{display:grid;text-align:center;gap:1px}
 .hybrid-orbital b{padding:2px;color:#e3efff;border:1px solid #5b7c9a;border-radius:4px;font-size:.88rem}
-.hybrid-transition{margin:5px 0;color:#9ef0cd}
 .hybrid-lobe{fill:#67f1bf48;stroke:#8cecc8;stroke-width:1.4}
 .substance-rotating.is-hybrid .bond-atom[data-atom=H]{--element-fill:#84b9ff36;--element-stroke:#a8cdff}
 .substance-rotating[data-view=cage] .cage-short{stroke:#9cf4d0;stroke-width:2.5}
@@ -224,12 +222,6 @@
 .bond-pi1-key,.bond-hydrogen-key{color:#a8cdff}
 .bond-pi2-key{color:#d4beff}
 .hybrid-orbital b{min-height:1.7em;background:#12273d}
-.hybrid-orbital.hybrid-sp3 b{border-color:#578d88;color:#a7f2d5}
-.hybrid-orbital.hybrid-hydrogen b{color:#b4d7ff}
-.hybrid-overlap-link{display:grid;place-items:center}
-.hybrid-overlap-link svg{width:18px;height:20px;fill:none;stroke:#9eead7;stroke-width:1.7}
-.hybrid-overlap strong{font-size:.68rem}
-.hybrid-summary{font-size:.78rem;text-align:center;margin:8px 0 0;color:#9ef0cd}
 
 .ethene-orbital-view{display:grid;gap:8px}
 .ethene-twist{padding:9px 10px;background:#112437;border:1px solid #3a566e;border-radius:8px}
@@ -268,27 +260,8 @@
 
 .bond-configurations{display:grid;gap:8px;min-width:0}
 .config-case-controls{margin:0}
-.bond-config-visual{display:grid;row-gap:0;min-width:0;padding:10px;border:1px solid #385773;border-radius:10px;background:radial-gradient(ellipse,#163048,#0a1424 75%)}
-.configuration-participant{padding:8px 10px;border:1px solid #385773;border-radius:7px;background:#102338}
-.configuration-participant .atomic-config-title strong{color:#9eead7}
-.configuration-participant[data-side=bottom] .atomic-config-title strong{color:#ffb1b8}
-.config-pair-region{display:grid;justify-items:center;gap:6px;padding:10px 6px;margin:0 12px;border-inline:1px dashed #476880;text-align:center}
-.config-pair-region strong{font-size:.8rem;color:#c1d6ed}
-.config-pair-controls{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
-.config-pair-control{display:flex;align-items:center;justify-content:center;gap:8px;min-width:56px;min-height:34px;padding:4px 9px;border:1px solid #45617a;border-radius:7px;background:#142c41;color:#def2ff;cursor:pointer}
-.config-pair-control:is(:hover,[aria-pressed=true]){background:#21463e;border-color:#83d9bb}
-.config-mark-top{color:#9eead7;font-weight:800}
-.config-mark-bottom{color:#ffb1b8;font-weight:800}
-.config-summary{min-height:2.4em}
-.config-method{font-size:.78rem}
-.config-more{padding:7px 9px;border:1px solid #385773;border-radius:7px;background:#112437}
-.config-more summary{cursor:pointer;color:#d9eaff;font-weight:650;font-size:.86rem}
-.config-more[open] summary{margin-bottom:8px}
-
-.configuration-participant.contributes{border-color:#82cdbc;background:#163734}
-.config-no-pair{font-size:.84rem;color:#aeccdf}
-.config-pair-region[data-from-top=true]::before,.config-pair-region[data-from-bottom=true]::after{
-  content:'';justify-self:center;width:2px;height:7px;background:#9eead7;opacity:.85
-}
-.config-pair-region[data-from-bottom=true]::after{background:#ffb1b8}
-.config-pair-number{font-size:.68rem;color:#c3d6e9;border-right:1px solid #496883;padding-right:6px}
+.co-config-lower-heading{fill:#ffb1b8}
+.config-scheme-caption{pointer-events:none;fill:#bbd1e8;text-anchor:middle;font:650 13px system-ui}
+.co-config-label.config-mark-top{fill:#9eead7;font-size:17px}
+.co-config-label.config-mark-bottom{fill:#ffb1b8;font-size:17px}
+.configuration-participant.contributes .is-overlap-cell rect{stroke:#aaf3d9;stroke-width:2.4}
