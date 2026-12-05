@@ -107,9 +107,7 @@ def run(base, manifest):
         expect(dialog.get_by_role('img', name='Модель ядра Хлор-37. Протонов: 17. Нейтронов: 20.')).to_be_visible()
         expect(dialog.get_by_text('24,2 %', exact=True)).to_be_visible()
         nucleus_canvas=dialog.locator('.nucleus-model canvas')
-        before_rotation = nucleus_canvas.evaluate('n => n.toDataURL()')
-        dialog.get_by_label('Поворот модели').press('End')
-        assert nucleus_canvas.evaluate('n => n.toDataURL()') != before_rotation
+        expect(dialog.get_by_role('slider')).to_have_count(0)
         before_rotation = nucleus_canvas.evaluate('n => n.toDataURL()')
         rect = nucleus_canvas.bounding_box()
         x, y = rect['x'] + rect['width']/2, rect['y'] + rect['height']/2

@@ -47,11 +47,10 @@ dialog{color:var(--text);background:var(--panel);border:1px solid #466185;border
 .nucleus-card{min-width:0;padding:16px;background:#0f192a;border:1px solid var(--line);border-radius:10px}
 .nucleus-model{background:radial-gradient(ellipse at 50% 34%,#213652,#101b2c 64%);text-align:center}
 .nucleus-model canvas{display:block;width:min(100%,360px);height:auto;margin:0 auto}
-.nucleus-legend,.nucleus-rotation{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px 17px;margin:6px 0 12px}
+.nucleus-legend{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px 17px;margin:6px 0 12px}
 .nucleus-legend span{display:inline-flex;align-items:center;gap:6px;font-size:.88rem}
 .nucleus-legend span:before{content:'';display:inline-block;width:11px;height:11px;border-radius:50%;background:#65e0b5}
-.nucleus-legend .nucleus-proton:before{background:#ff796f}
-.nucleus-rotation input{width:min(48%,160px);accent-color:#a6c8ff}
+.nucleus-legend .nucleus-proton:before{width:15px;height:15px;background:linear-gradient(#4f1934,#4f1934) center / 7px 1.5px no-repeat,linear-gradient(#4f1934,#4f1934) center / 1.5px 7px no-repeat,#ff796f}
 .nucleus-selection{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:12px 0}
 .nucleus-selection label{font-weight:650;font-size:.9rem}
 .nucleus-selection select{max-width:100%;padding:6px 24px 6px 9px;border:1px solid #536a8a;border-radius:7px;background:#152239;color:var(--text);font:inherit}
@@ -138,8 +137,7 @@ dialog{color:var(--text);background:var(--panel);border:1px solid #466185;border
 .atom-shells button[aria-pressed=true]{color:#091422;background:var(--shell-color);border-color:var(--shell-color)}
 .atom-view-tools button[aria-pressed=true],.atom-cloud-tools button[aria-pressed=true],.hydrogen-atlas button[aria-pressed=true]{background:#263e60;border-color:#789ac7;color:#f0f7ff}
 .atom-cloud p + p{margin-top:5px}
-.nucleus-legend .nucleus-proton:before{content:'+';display:grid;place-items:center;width:15px;height:15px;color:#4f1934;font-size:12px;line-height:1;font-weight:800}
-.nucleus-model .nucleus-rotation{margin-bottom:5px}
+.nucleus-reset{margin-bottom:6px}
 .nucleus-model p + p{margin-top:5px}
 .phase-explainer{margin:9px 0 10px;padding:8px 10px;background:#142239;border:1px solid #304963;border-radius:8px}
 .phase-explainer summary,.hydrogen-atlas summary{cursor:pointer;color:#dcecff;font-weight:690}

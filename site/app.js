@@ -231,14 +231,13 @@ function makeTable(task=false,picks=[]){
 }
 
 const rotationHelp='Вращайте мышью, пальцем или клавишами со стрелками.';
-function rotatable(canvas,render,{initialYaw=.62,initialPitch=.38,onMove}={}){
+function rotatable(canvas,render,{initialYaw=.62,initialPitch=.38}={}){
   let yaw=initialYaw,pitch=initialPitch,grab,frame;
   canvas.classList.add('rotatable');canvas.tabIndex=0;
   const draw=()=>render(yaw,pitch);
   const rotate=(dx,dy)=>{
     yaw+=dx;pitch+=dy;
     if(!frame)frame=requestAnimationFrame(()=>{frame=0;draw()});
-    onMove?.(yaw);
   };
   canvas.addEventListener('pointerdown',ev=>{
     if(!ev.isPrimary||ev.button!==0)return;
@@ -254,7 +253,7 @@ function rotatable(canvas,render,{initialYaw=.62,initialPitch=.38,onMove}={}){
     const delta={ArrowLeft:[-.16,0],ArrowRight:[.16,0],ArrowUp:[0,.16],ArrowDown:[0,-.16]}[ev.key];
     if(delta){ev.preventDefault();rotate(...delta)}
   });
-  return {draw,reset(){yaw=initialYaw;pitch=initialPitch;onMove?.(yaw);draw()},setYaw(value){yaw=value;draw()}};
+  return {draw,reset(){yaw=initialYaw;pitch=initialPitch;draw()}};
 }
 
 function atomIllustration(e,shells){
@@ -351,16 +350,12 @@ function showNucleus(parent,e){
   }
   if(natural.length)picker.value=principal[0];
   const canvas=el('canvas');canvas.width=400;canvas.height=320;canvas.setAttribute('role','img');
-  const rotation=el('input');rotation.type='range';rotation.min=0;rotation.max=360;rotation.value=20;rotation.id='nucleus-rotation';
-  const rotationLabel=el('label','small muted','Поворот модели');rotationLabel.htmlFor=rotation.id;
   const legend=append(el('div','nucleus-legend'),el('span','nucleus-proton','Протон'),el('span','nucleus-neutron','Нейтрон'));
   const help=el('p','muted small',rotationHelp);help.id='nucleus-rotate-hint';
   canvas.setAttribute('aria-describedby',help.id);
   let draw;
-  const controller=rotatable(canvas,(yaw,pitch)=>draw(yaw,pitch),{initialYaw:Math.PI/9,
-    onMove:yaw=>{rotation.value=Math.round(((yaw*180/Math.PI)%360+360)%360)}});
-  append(model,canvas,legend,append(el('div','nucleus-rotation'),rotationLabel,rotation,
-    btn('Сбросить поворот',()=>controller.reset(),'tool-btn')),help,
+  const controller=rotatable(canvas,(yaw,pitch)=>draw(yaw,pitch),{initialYaw:Math.PI/9});
+  append(model,canvas,legend,btn('Сбросить поворот',()=>controller.reset(),'tool-btn nucleus-reset'),help,
     el('p','muted small','Шары показывают состав ядра. Их расположение и размеры условны. Электроны находятся вне ядра.'));
   const numbers=el('dl','nucleus-stats'), nuclide=el('div','nuclide'), selection=el('div','nucleus-selection');
   const abundance=el('p','small muted');abundance.setAttribute('role','status');
@@ -384,7 +379,6 @@ function showNucleus(parent,e){
     controller.draw();
   }
   picker.addEventListener('change',refresh);
-  rotation.addEventListener('input',()=>controller.setYaw(Number(rotation.value)*Math.PI/180));
   append(parent,append(el('div','nucleus-layout'),model,details));
   refresh();
 }
