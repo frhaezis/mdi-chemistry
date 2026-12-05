@@ -77,3 +77,11 @@
 .formula-target:is(:hover,:focus-visible,[aria-pressed=true]) .potassium-box{stroke:#ffdc8a;stroke-width:2}
 .formula-target:is(:hover,:focus-visible,[aria-pressed=true]) .formula-anion-box{stroke:#b997e5;stroke-width:2;stroke-opacity:1}
 .formula-target:focus-visible .formula-symbol{fill:#fff}
+
+.substance-rotating{overflow:hidden}
+.bond-atom[data-atom=Ca]{--element-fill:#694916;--element-stroke:#ffdb83;--element-text:#fff3ca}
+.bond-atom[data-atom=C][data-particle=ion]{--element-fill:#583572;--element-stroke:#d0a6fb;--element-text:#fff1ff}
+.cage-face{fill:#4cba9a66;stroke:#9af7d5;stroke-width:2.5;stroke-linejoin:round;pointer-events:none}
+.cage-face[data-sides="6"]{fill:#af8def66;stroke:#dbc6ff}
+.show-lone-pairs .bond-line{opacity:.42}
+.show-lone-pairs .bond-pair{fill:#ffe6a3;filter:drop-shadow(0 0 3px #ffd483)}

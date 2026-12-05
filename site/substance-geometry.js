@@ -44,6 +44,51 @@ export function permanganateCell(){
   return {atoms,edges,outline};
 }
 
+// Graf (1961), conventional hexagonal cell of calcite, R-3c.
+export const calciteSource='https://soilsfacstaff.cals.wisc.edu/facstaff/barak/virtual_museum/calcite/calcite_data.html';
+export function calciteCell(){
+  const a=4.99,c=17.0615,oxygen=.2578;
+  const translations=[[0,0,0],[2/3,1/3,1/3],[1/3,2/3,2/3]];
+  const cartesian=([u,v,w])=>[
+    a*(u-.5-.5*(v-.5)), a*Math.sqrt(3)/2*(v-.5), c*(w-.5)
+  ];
+  const atoms=[],edges=[];
+  const add=(symbol,frac,r)=>{atoms.push({symbol,pos:cartesian(frac),r});return atoms.length-1};
+  for(const [u,v,w] of translations){
+    for(const level of [0,.5])add('Ca',[u,v,(w+level)%1],13);
+    for(const level of [.25,.75]){
+      const z=(w+level)%1,center=add('C',[u,v,z],9),sign=level===.25?1:-1;
+      for(const [du,dv] of [[oxygen,0],[0,oxygen],[-oxygen,-oxygen]]){
+        // Keep each carbonate ion intact across the cell boundary.
+        edges.push([center,add('O',[u+sign*du,v+sign*dv,z],7)]);
+      }
+    }
+  }
+  const corners=Array.from({length:8},(_,mask)=>[1,2,4].map(bit=>Number(Boolean(mask&bit))));
+  const outline=corners.flatMap((p,i)=>[1,2,4].filter(bit=>!(i&bit)).map(bit=>[cartesian(p),cartesian(corners[i|bit])]));
+  return {atoms,edges,outline};
+}
+
+// The shortest simple cycles of the truncated icosahedron are its 5- and 6-sided faces.
+function cageFaces(count,edges){
+  const adjacent=Array.from({length:count},()=>[]);
+  for(const [i,j] of edges){adjacent[i].push(j);adjacent[j].push(i)}
+  const faces=[];
+  for(let start=0;start<count;start++){
+    function visit(path){
+      for(const next of adjacent[path.at(-1)]){
+        if(next===start){
+          if(path.length>=5&&path[1]<path.at(-1))faces.push(path);
+        }else if(next>start&&path.length<6&&!path.includes(next)){
+          visit([...path,next]);
+        }
+      }
+    }
+    visit([start]);
+  }
+  return faces;
+}
+
 export function fullereneC60(){
   const phi=(1+Math.sqrt(5))/2;
   const vertices=[];
@@ -66,5 +111,5 @@ export function fullereneC60(){
       }
     }
   }
-  return {atoms,edges};
+  return {atoms,edges,faces:cageFaces(atoms.length,edges)};
 }

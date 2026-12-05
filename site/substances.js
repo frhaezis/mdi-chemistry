@@ -1,4 +1,4 @@
-import {fullereneC60,permanganateCell,permanganateSource} from './substance-geometry.js';
+import {fullereneC60,permanganateCell,permanganateSource,calciteCell,calciteSource} from './substance-geometry.js';
 
 const svgNS='http://www.w3.org/2000/svg';
 function node(tag,cls='',text){
@@ -140,7 +140,9 @@ function structureDialog(){
   function select(kind){
     for(const [id,control] of bondButtons)control.setAttribute('aria-pressed',String(kind===id));
     for(const edge of edges)edge.setAttribute('aria-pressed',String(edge.dataset.kind===kind));
-    const {title,detail}=bonds.find(bond=>bond.id===kind);
+    drawing.classList.toggle('show-lone-pairs',kind==='pairs');
+    const {title,detail}=kind==='pairs'?{title:'Неподелённые пары на кислороде',
+      detail:'У каждого из четырёх O показаны две неподелённые пары. Всего это восемь пар (16 электронов). Остальные 16 валентных электронов входят в связи.'}:bonds.find(bond=>bond.id===kind);
     readout.replaceChildren(node('h3','',title),node('p','muted small',detail));
   }
   function edge(kind,name,x1,y1,x2,y2,offsets=[0]){
@@ -173,41 +175,46 @@ function structureDialog(){
     }
   }
   const options=node('div','bond-options');
-  options.setAttribute('role','group');options.setAttribute('aria-label','Тип связи');
+  options.setAttribute('role','group');options.setAttribute('aria-label','Разбор схемы Льюиса');
   for(const {id,label} of bonds){
     const option=button(label,()=>select(id));
     bondButtons.set(id,option);options.append(option);
   }
+  const pairButton=button('Неподелённые пары',()=>select('pairs'));
+  bondButtons.set('pairs',pairButton);options.append(pairButton);
   const source=node('a','','Структура H₂SO₄ в PubChem');
   source.href='https://pubchem.ncbi.nlm.nih.gov/compound/1118';source.target='_blank';source.rel='noopener';
   const note=node('p','small muted','Это плоская схема Льюиса, а не пространственная форма молекулы. Точки у O — неподелённые электронные пары. Всего в схеме 32 валентных электрона.');
   append(dialog,append(node('div','dialog-body'),close,node('p','eyebrow','ХИМИЧЕСКИЕ СВЯЗИ'),title,
     append(node('div','bond-result-layout'),drawing,append(node('div','bond-explanation'),
-      node('p','muted small','Нажми на линию на схеме или выбери тип связи ниже.'),options,readout)),
+      node('p','muted small','Нажми на линию или выбери, что показать на схеме.'),options,readout)),
     note,append(node('p','small bond-source'),source)));
   select('double');
   return {dialog,close};
 }
 
 
-function atomShape(symbol,x,y,r,showLabel=true,label=symbol==='K'?'K⁺':symbol){
-  return append(svg('g',{class:'bond-atom','data-atom':symbol,'aria-hidden':'true'}),
+function atomShape(symbol,x,y,r,showLabel=true,label=symbol==='K'?'K⁺':symbol==='Ca'?'Ca²⁺':symbol){
+  return append(svg('g',{class:'bond-atom','data-atom':symbol,'data-particle':label===symbol?'atom':'ion','aria-hidden':'true'}),
     svg('circle',{cx:x,cy:y,r}),...(showLabel?[svg('text',{x,y},label)]:[]));
 }
 
-function simpleDiagram(item){
-  const picture=svg('svg',{viewBox:'0 0 442 288',class:'bond-drawing',role:'img','aria-label':item.shape});
-  if(item.id==='co'){
-    for(const dy of [-7,0,7])picture.append(svg('line',{x1:145,y1:144+dy,x2:297,y2:144+dy,class:'bond-line'}));
-    picture.append(atomShape('C',126,144,36),atomShape('O',316,144,36));
-  }else{
-    const points=Array.from({length:3},(_,i)=>{
-      const theta=-Math.PI/2+i*2*Math.PI/3;
-      return [221+101*Math.cos(theta),144+101*Math.sin(theta)];
-    });
-    for(const [x,y] of points)picture.append(svg('line',{x1:221,y1:144,x2:x,y2:y,class:'bond-line'}));
-    picture.append(atomShape('C',221,144,31),...points.map(([x,y])=>atomShape('O',x,y,25)));
-  }
+function monoxideDiagram(){
+  const picture=svg('svg',{viewBox:'0 0 442 288',class:'bond-drawing',role:'img',
+    'aria-label':'Схема Льюиса CO. Тройная связь, по одной неподелённой паре у C и O.'});
+  for(const dy of [-7,0,7])picture.append(svg('line',{x1:149,y1:144+dy,x2:293,y2:144+dy,class:'bond-line'}));
+  picture.append(atomShape('C',126,144,31),atomShape('O',316,144,31));
+  for(const [x,y,text] of [[152,105,'−'],[342,105,'+']])picture.append(svg('text',{x,y,class:'formula-charge'},text));
+  for(const x of [83,359])for(const y of [140,148])picture.append(svg('circle',{cx:x,cy:y,r:2.8,class:'bond-pair'}));
+  return picture;
+}
+
+function methaneFormula(){
+  const picture=svg('svg',{viewBox:'0 0 442 288',class:'bond-drawing',role:'img',
+    'aria-label':'Плоская структурная формула метана. Четыре одинарные связи C–H.'});
+  const ends=[[120,144],[322,144],[221,55],[221,233]];
+  for(const [x,y] of ends)picture.append(svg('line',{x1:221,y1:144,x2:x,y2:y,class:'bond-line'}));
+  picture.append(atomShape('C',221,144,28),...ends.map(([x,y])=>atomShape('H',x,y,22)));
   return picture;
 }
 
@@ -217,12 +224,12 @@ function methaneTetrahedron(){
   return {atoms,edges:[[0,1],[0,2],[0,3],[0,4]]};
 }
 
-function rotatingDiagram(){
+function rotatingDiagram({initialYaw=.43,initialPitch=.31}={}){
   const picture=svg('svg',{viewBox:'0 0 442 288',class:'bond-drawing substance-rotating',role:'img',
     'aria-describedby':'substance-rotate-help',tabindex:'0'});
   const help=node('p','muted small substance-help','Вращай модель мышью, пальцем или клавишами со стрелками.');
   help.id='substance-rotate-help';
-  let yaw=.43,pitch=.31,drag=null,graph,baseScale,zoom=1;
+  let yaw=initialYaw,pitch=initialPitch,drag=null,graph,baseScale,zoom=1,faceSides=0;
   function project([x,y,z]){
     const a=Math.cos(yaw),b=Math.sin(yaw),c=Math.cos(pitch),d=Math.sin(pitch);
     const u=x*a+z*b,w=-x*b+z*a,v=y*c-w*d;
@@ -239,7 +246,13 @@ function rotatingDiagram(){
     }
     for(const [i,j] of graph.edges){
       const a=coords[i],b=coords[j];
-      primitives.push(rod(a,b,'bond-line',a[2]+b[2]<0 ? .63 : 1));
+      primitives.push(rod(a,b,'bond-line',a[2]+b[2]<0 ? .47 : 1));
+    }
+    if(faceSides&&graph.faces){
+      const depth=face=>face.reduce((sum,id)=>sum+coords[id][2],0)/face.length;
+      const front=graph.faces.filter(p=>p.length===faceSides).reduce((a,b)=>depth(a)>depth(b)?a:b);
+      const points=front.map(i=>coords[i].slice(0,2).join(',')).join(' ');
+      primitives.push([depth(front),svg('polygon',{points,'data-sides':faceSides,class:'cage-face'})]);
     }
     for(const [a,b] of graph.outline??[])primitives.push(rod(project(a),project(b),'substance-cell-edge'));
     primitives.sort((a,b)=>a[0]-b[0]);picture.replaceChildren(...primitives.map(([,element])=>element));
@@ -277,12 +290,13 @@ function rotatingDiagram(){
     picture.setAttribute('aria-label',label);
     picture.dataset.view=data.outline?'crystal':data.atoms.length===60?'cage':'tetrahedron';
     render();
-  },setZoom(value){zoom=value;render()},reset(){yaw=.43;pitch=.31;zoom=1;render()}};
+  },setZoom(value){zoom=value;render()},highlightFace(value){faceSides=value;render()},reset(){yaw=initialYaw;pitch=initialPitch;zoom=1;render()}};
 }
 
-function permanganateFormula(onSelect){
+function ionicFormula(item,onSelect){
+  const carbonate=item.id==='carbonate';
   const drawing=svg('svg',{viewBox:'0 0 442 288',class:'bond-drawing ionic-formula',
-    role:'group','aria-label':'Формула Льюиса перманганата калия. Катион K⁺ отдельно от аниона MnO₄⁻ в скобках.'});
+    role:'group','aria-label':`Формула Льюиса. Катион ${item.ion} отдельно от аниона ${item.group} в скобках.`});
   function target(label,action){
     const group=svg('g',{class:'formula-target',role:'button',tabindex:'0','aria-label':label});
     group.addEventListener('click',action);
@@ -291,27 +305,30 @@ function permanganateFormula(onSelect){
     });
     return group;
   }
-  const potassium=target('Катион K⁺',()=>onSelect('ionic'));
+  const potassium=target('Катион '+item.ion,()=>onSelect('ionic'));
   potassium.append(svg('rect',{x:37,y:100,width:87,height:87,rx:14,class:'potassium-box'}),
-    svg('text',{x:81,y:144,class:'formula-symbol formula-potassium'},'K⁺'));
-  const anion=target('Анион MnO₄⁻',()=>onSelect('covalent'));
+    svg('text',{x:81,y:144,class:'formula-symbol formula-potassium'},item.ion));
+  const anion=target('Анион '+item.group,()=>onSelect('covalent'));
   anion.append(svg('rect',{x:153,y:24,width:247,height:237,rx:12,class:'formula-anion-box'}),
     svg('path',{d:'M 179 40 H 164 V 246 H 179 M 371 40 H 386 V 246 H 371',class:'formula-brackets'}),
-    svg('text',{x:397,y:45,class:'formula-charge'},'−'),
-    svg('text',{x:274,y:144,class:'formula-symbol formula-manganese'},'Mn'));
-  for(const [x,y,lines] of [[274,67,2],[274,221,2],[201,144,2],[346,144,1]]){
-    const vertical=x===274;
+    svg('text',{x:397,y:45,class:'formula-charge'},carbonate?'2−':'−'),
+    svg('text',{x:274,y:144,class:'formula-symbol formula-manganese'},carbonate?'C':'Mn'));
+  const arms=carbonate?[[274,64,2],[205,184,1],[343,184,1]]:[[274,67,2],[274,221,2],[201,144,2],[346,144,1]];
+  for(const [x,y,lines] of arms){
+    const length=Math.hypot(x-274,y-144),ux=(x-274)/length,uy=(y-144)/length;
     for(const offset of lines===2?[-4,4]:[0]){
-      const dx=vertical?offset:0,dy=vertical?0:offset;
+      const dx=-uy*offset,dy=ux*offset;
       anion.append(svg('line',{
-        x1:274+dx+(vertical?0:Math.sign(x-274)*27),y1:144+dy+(vertical?Math.sign(y-144)*19:0),
-        x2:x+dx-(vertical?0:Math.sign(x-274)*16),y2:y+dy-(vertical?Math.sign(y-144)*17:0),class:'bond-line'
+        x1:274+dx+ux*(carbonate?19:27),y1:144+dy+uy*19,
+        x2:x+dx-ux*17,y2:y+dy-uy*17,class:'bond-line'
       }));
     }
     anion.append(svg('text',{x,y,class:'formula-symbol formula-oxygen'},'O'));
     if(lines===1)anion.append(svg('text',{x:x+14,y:y-13,class:'formula-charge'},'−'));
-    const pairs=vertical?[[-18,-4],[-18,4],[18,-4],[18,4]]:[[-4,-18],[4,-18],[-4,18],[4,18],...(lines===1?[[22,4],[22,11]]:[])];
-    for(const [dx,dy] of pairs)anion.append(svg('circle',{cx:x+dx,cy:y+dy,r:1.75,class:'bond-pair'}));
+    const pairs=[[-18,-4],[-18,4],[18,-4],[18,4],...(lines===1?[[4,20],[-4,20]]:[])];
+    for(const [tangent,radial] of pairs)anion.append(svg('circle',{
+      cx:x-uy*tangent+ux*radial,cy:y+ux*tangent+uy*radial,r:1.75,class:'bond-pair'
+    }));
   }
   drawing.append(potassium,anion);
   return {drawing,select(type){
@@ -320,39 +337,54 @@ function permanganateFormula(onSelect){
   }};
 }
 
-function permanganateViews(detailTitle,detail,description,note){
-  const viewer=rotatingDiagram(),crystal=permanganateCell();
+function zoomControls(viewer,kind,extras=[]){
+  let index=1;
+  const levels=[.75,1,1.25,1.5,2,2.5];
+  const value=node('span','crystal-zoom-value');value.setAttribute('role','status');
+  const smaller=button('−',()=>change(-1)),larger=button('+',()=>change(1));
+  smaller.setAttribute('aria-label','Уменьшить '+kind);
+  larger.setAttribute('aria-label','Увеличить '+kind);
+  const reset=button('Сброс',()=>{index=1;viewer.reset();update()});
+  const toolbar=append(node('div','bond-options crystal-zoom'),smaller,value,larger,reset,...extras);
+  toolbar.setAttribute('role','group');toolbar.setAttribute('aria-label',kind==='кристалл'?'Масштаб и вид кристалла':'Масштаб модели');
+  function update(){
+    value.textContent=`${levels[index]*100}%`;
+    smaller.disabled=index===0;larger.disabled=index===levels.length-1;
+  }
+  function change(delta){index+=delta;viewer.setZoom(levels[index]);update()}
+  update();
+  return toolbar;
+}
+
+function saltViews(item,detailTitle,detail,description,note){
+  const carbonate=item.id==='carbonate';
+  const viewer=rotatingDiagram(carbonate?{initialYaw:1.08,initialPitch:.5}:undefined);
+  const crystal=carbonate?calciteCell():permanganateCell();
   const positions={outline:crystal.outline,edges:[],
-    atoms:crystal.atoms.filter(atom=>atom.symbol!=='O').map(atom=>atom.symbol==='Mn'?{...atom,label:'MnO₄⁻',r:21}:atom)};
+    atoms:crystal.atoms.filter(atom=>atom.symbol!=='O').map(atom=>['Mn','C'].includes(atom.symbol)?{...atom,label:item.group,r:21}:atom)};
   const options=node('div','bond-options crystal-views');
-  options.setAttribute('role','group');options.setAttribute('aria-label','Модель перманганата калия');
-  const crystalButton=button('Кристалл',()=>choose(true));
+  options.setAttribute('role','group');options.setAttribute('aria-label',carbonate?'Модель карбоната кальция':'Модель перманганата калия');
+  const crystalButton=button(carbonate?'Кристалл кальцита':'Кристалл',()=>choose(true));
   const formulaButton=button('Структурная формула',()=>choose(false));
   options.append(crystalButton,formulaButton);
 
-  let showingPositions=false,zoomIndex=1;
-  const levels=[.75,1,1.25,1.5,2,2.5];
-  const value=node('span','crystal-zoom-value');value.setAttribute('role','status');
-  const smaller=button('−',()=>changeZoom(-1)),larger=button('+',()=>changeZoom(1));
-  smaller.setAttribute('aria-label','Уменьшить кристалл');larger.setAttribute('aria-label','Увеличить кристалл');
-  const reset=button('Сброс',()=>{zoomIndex=1;viewer.reset();updateZoom()});
+  let showingPositions=false;
   const positionsButton=button('Позиции ионов',()=>{showingPositions=!showingPositions;drawCrystal()});
-  const toolbar=append(node('div','bond-options crystal-zoom'),smaller,value,larger,reset,positionsButton);
-  toolbar.setAttribute('role','group');toolbar.setAttribute('aria-label','Масштаб и вид кристалла');
-  function updateZoom(){
-    value.textContent=`${levels[zoomIndex]*100}%`;
-    smaller.disabled=zoomIndex===0;larger.disabled=zoomIndex===levels.length-1;
-  }
-  function changeZoom(delta){zoomIndex+=delta;viewer.setZoom(levels[zoomIndex]);updateZoom()}
+  const toolbar=zoomControls(viewer,'кристалл',[positionsButton]);
   function drawCrystal(){
     positionsButton.setAttribute('aria-pressed',String(showingPositions));
-    viewer.set(showingPositions?'Позиции ионов в ячейке KMnO₄':'Элементарная ячейка кристалла KMnO₄',
+    const salt=prettyFormula(item.formula);
+    viewer.set(showingPositions?'Позиции ионов в ячейке '+salt:'Элементарная ячейка кристалла '+salt,
       showingPositions?positions:crystal,137);
-    description.textContent=showingPositions?
-      'Видны позиции четырёх K⁺ и центры четырёх MnO₄⁻. Фиолетовые метки стоят там же, где атомы Mn в подробной модели. Углы пунктирного контура не обозначают ионы.':
+    const positionsText=carbonate?
+      'Видны позиции шести Ca²⁺ и центры шести CO₃²⁻. Фиолетовые метки стоят там же, где атомы C в подробной модели.':
+      'Видны позиции четырёх K⁺ и центры четырёх MnO₄⁻. Фиолетовые метки стоят там же, где атомы Mn в подробной модели.';
+    const atomsText=carbonate?
+      'Золотые шары — Ca²⁺, а каждый C с тремя O образует плоский ион CO₃²⁻. Пунктир показывает границы повторяющейся ячейки кальцита.':
       'Золотые шары — K⁺. Каждый Mn с четырьмя O образует ион MnO₄⁻. Чтобы различить центры ионов, включи «Позиции ионов». Пунктир показывает границы повторяющейся ячейки.';
+    description.textContent=showingPositions?positionsText+' Углы пунктирного контура не обозначают ионы.':atomsText;
   }
-  const formula=permanganateFormula(selectBond);
+  const formula=ionicFormula(item,selectBond);
   const formulaActions=node('div','bond-options');
   formulaActions.setAttribute('role','group');formulaActions.setAttribute('aria-label','Связи на структурной формуле');
   const ionic=button('Между ионами',()=>selectBond('ionic')),covalent=button('Внутри аниона',()=>selectBond('covalent'));
@@ -362,23 +394,63 @@ function permanganateViews(detailTitle,detail,description,note){
     ionic.setAttribute('aria-pressed',String(between));covalent.setAttribute('aria-pressed',String(!between));
     formula.select(type);
     description.textContent=between?
-      'K⁺ и [MnO₄]⁻ записывают рядом, без черты между ними. Ионная связь — это электростатическое притяжение противоположных зарядов в кристалле, а не связь калия с одним выбранным атомом O.':
-      'Черты внутри скобок показывают ковалентные связи Mn–O. Здесь одна из резонансных форм Льюиса. В реальном анионе нельзя закрепить одинарную связь за одним атомом O.';
+      carbonate?'Ca²⁺ и [CO₃]²⁻ записывают рядом, без черты. В кристалле противоположно заряженные ионы притягиваются, но эта запись не обозначает отдельную молекулу CaCO₃.':
+        'K⁺ и [MnO₄]⁻ записывают рядом, без черты между ними. Ионная связь — это электростатическое притяжение противоположных зарядов в кристалле, а не связь калия с одним выбранным атомом O.':
+      carbonate?'Черты внутри скобок — ковалентные связи C–O. Показана одна резонансная форма Льюиса. В реальном CO₃²⁻ все три связи C–O равнозначны.':
+        'Черты внутри скобок показывают ковалентные связи Mn–O. Здесь одна из резонансных форм Льюиса. В реальном анионе нельзя закрепить одинарную связь за одним атомом O.';
   }
   const crystalPanel=append(node('div'),toolbar,viewer.element);
   const formulaPanel=append(node('div'),formula.drawing);
   function choose(crystalMode){
     crystalButton.setAttribute('aria-pressed',String(crystalMode));formulaButton.setAttribute('aria-pressed',String(!crystalMode));
     crystalPanel.hidden=!crystalMode;formulaPanel.hidden=crystalMode;formulaActions.hidden=crystalMode;
-    detailTitle.textContent=crystalMode?'Фрагмент кристалла':'Структурная формула соли';
+    detailTitle.textContent=crystalMode?(carbonate?'Кристалл кальцита':'Фрагмент кристалла'):'Структурная формула соли';
     note.textContent=crystalMode?
-      'Положения атомов взяты из рентгеновских данных при 120 K. Некоторые атомы O показаны за границей ячейки, чтобы сохранить целыми тетраэдры. Размеры шаров условны.':
-      'Показана одна из резонансных форм Льюиса, а не пространственная геометрия. Общий заряд аниона −1 указан за скобкой.';
+      carbonate?'Показана одна кристаллическая форма CaCO₃ — кальцит. Некоторые атомы O показаны за границей ячейки, чтобы сохранить целыми карбонат-ионы.':
+        'Положения атомов взяты из рентгеновских данных при 120 K. Некоторые атомы O показаны за границей ячейки, чтобы сохранить целыми тетраэдры. Размеры шаров условны.':
+      `Показана одна из резонансных форм Льюиса, а не пространственная геометрия. Общий заряд аниона ${carbonate?'−2':'−1'} указан за скобкой.`;
     if(crystalMode)drawCrystal();else selectBond('ionic');
   }
   detail.append(formulaActions);
-  choose(true);updateZoom();
-  return append(node('div','permanganate-views'),options,crystalPanel,formulaPanel);
+  choose(true);
+  return append(node('div','substance-views'),options,crystalPanel,formulaPanel);
+}
+
+function methaneViews(item,detailTitle,description,note){
+  const viewer=rotatingDiagram();
+  viewer.set(item.shape,methaneTetrahedron(),108);
+  const spatial=append(node('div'),zoomControls(viewer,'модель'),viewer.element);
+  const flat=append(node('div'),methaneFormula());
+  const modelButton=button('Модель',()=>choose(true));
+  const formulaButton=button('Структурная формула',()=>choose(false));
+  function choose(showModel){
+    spatial.hidden=!showModel;flat.hidden=showModel;
+    modelButton.setAttribute('aria-pressed',String(showModel));formulaButton.setAttribute('aria-pressed',String(!showModel));
+    detailTitle.textContent=showModel?item.shape:'Четыре одинарные связи';
+    description.textContent=showModel?item.detail:'Каждая черта C–H — одна общая электронная пара. У атома C все четыре валентных электрона участвуют в образовании связей.';
+    note.textContent=showModel?item.note:'На плоской формуле показано, кто с кем связан. Прямые углы на ней не означают, что в молекуле угол H–C–H равен 90°.';
+  }
+  choose(true);
+  return append(node('div','substance-views'),append(node('div','bond-options'),modelButton,formulaButton),spatial,flat);
+}
+
+function fullereneView(item,detail,description){
+  const viewer=rotatingDiagram();
+  viewer.set(item.shape,fullereneC60(),108);
+  const buttons=new Map();
+  function pick(sides){
+    for(const [id,b] of buttons)b.setAttribute('aria-pressed',String(id===sides));
+    viewer.highlightFace(sides);
+    description.textContent=sides?
+      `Выделено одно из ближайших к тебе колец. ${sides===5?'Пятиугольников в клетке 12.':'Шестиугольников в клетке 20.'} Поверни модель, чтобы рассмотреть другое кольцо.`:item.detail;
+  }
+  const controls=node('div','bond-options');
+  controls.setAttribute('role','group');controls.setAttribute('aria-label','Кольца фуллерена');
+  for(const [id,label] of [[0,'Вся клетка'],[5,'Пятиугольник'],[6,'Шестиугольник']]){
+    const b=button(label,()=>pick(id));b.setAttribute('aria-pressed',String(id===0));controls.append(b);buttons.set(id,b);
+  }
+  detail.append(controls);
+  return append(node('div','substance-views'),zoomControls(viewer,'модель'),viewer.element);
 }
 
 function standardDialog(item){
@@ -393,16 +465,18 @@ function standardDialog(item){
   const note=node('p','muted small',item.note);
   const footer=append(node('p','small bond-source'),source);
   let model;
-  if(item.id==='permanganate'){
-    model=permanganateViews(detailTitle,detail,description,note);
+  if(item.ion){
+    model=saltViews(item,detailTitle,detail,description,note);
     const diffraction=node('a','','Данные кристалла');
-    diffraction.href=permanganateSource;diffraction.target='_blank';diffraction.rel='noopener';
+    diffraction.href=item.id==='carbonate'?calciteSource:permanganateSource;
+    diffraction.target='_blank';diffraction.rel='noopener';
     footer.append(document.createTextNode(' · '),diffraction);
-  }else if(['methane','fullerene'].includes(item.id)){
-    const viewer=rotatingDiagram();
-    viewer.set(item.shape,item.id==='fullerene'?fullereneC60():methaneTetrahedron(),108);
-    model=viewer.element;
-  }else model=simpleDiagram(item);
+  }else if(item.id==='methane')model=methaneViews(item,detailTitle,description,note);
+  else if(item.id==='fullerene')model=fullereneView(item,detail,description);
+  else{
+    model=monoxideDiagram();
+    note.textContent='Каждая пара точек — неподелённая пара. Знаки − у C и + у O — формальные заряды в схеме Льюиса. Молекула в целом нейтральна и не состоит из ионов.';
+  }
   if(item.ion)detail.append(append(node('div','substance-ions'),node('span','',item.ion),node('span','',item.group)));
   detail.append(description);
   append(dialog,append(node('div','dialog-body'),close,node('p','eyebrow',item.kind),title,
