@@ -1,3 +1,5 @@
+import {distanceControls} from './substance-distance.js';
+import {atomicConfigurations} from './substance-electrons.js';
 import {append,button,node,pairFrame,svg} from './substance-ui.js';
 
 export const etheneSource='https://openstax.org/books/organic-chemistry/pages/1-8-sp2-hybrid-orbitals-and-the-structure-of-ethylene';
@@ -62,8 +64,11 @@ function electronDiagram(asPairs){
 
 export function etheneViews(detailTitle,detail,description,note,{rotatingDiagram,zoomControls}){
   const shape=rotatingDiagram({initialYaw:.3,initialPitch:.36});
-  shape.set('Плоская модель этена C₂H₄. Между атомами углерода двойная связь.',etheneGraph(),136);
-  const structure=append(node('div'),zoomControls(shape,'модель'),shape.element);
+  const graph=etheneGraph();
+  shape.set('Плоская модель этена C₂H₄. Между атомами углерода двойная связь.',graph,136);
+  const lengths=distanceControls(shape,[{label:'C=C',pm:133.9,edges:[graph.edges[0]]},
+    {label:'C–H',pm:108.6,edges:graph.edges.slice(1)}]);
+  const structure=append(node('div'),zoomControls(shape,'модель'),shape.element,lengths.group);
   const pairs=append(node('div'),electronDiagram(true));
   const lewis=append(node('div'),electronDiagram(false));
   const bonds=rotatingDiagram({initialYaw:.45,initialPitch:.34});
@@ -93,10 +98,17 @@ export function etheneViews(detailTitle,detail,description,note,{rotatingDiagram
   const pairLegend=append(node('div','co-legend co-pairs-info small muted'),
     node('span','bond-sigma-key','× — вклад C'),node('span','bond-hydrogen-key','● — вклад H'));
   detail.append(description,legend,pairLegend);
+  const atoms=atomicConfigurations(['C','H']);
+  const configuration=append(node('div'),atoms.panel,
+    append(node('div','hybrid-key electron-budget'),node('strong','','Орбитали в модели этена'),
+      node('p','muted small','На каждом C: 3 sp² → три σ-связи. Одна sp² перекрывается со sp² соседнего C, две — с 1s атомов H.'),
+      node('p','muted small','У каждого C остаётся одна p-орбиталь. Эти две p-орбитали перекрываются сбоку и дают π-связь.')));
+
   const views=[
-    ['structure','Строение',structure,'Плоская молекула','Все шесть атомов лежат в одной плоскости. Вокруг каждого C три направления связей под углами около 120°.','Вращение модели меняет ракурс, а не положение атомов друг относительно друга.'],
+    ['structure','Строение',structure,'Плоская молекула','Все шесть атомов лежат в одной плоскости. Вокруг каждого C три направления связей под углами около 120°.','Размеры взяты из экспериментальных данных NIST. Вращение модели меняет только ракурс.'],
     ['pairs','Электронные пары',pairs,'Шесть общих пар','Четыре пары связывают C с H, ещё две — два атома C. Неподелённых пар в этой записи нет.','Точки и крестики показывают вклад атомов, а не положение электронов в пространстве.'],
     ['lewis','Формула Льюиса',lewis,'Четыре одинарные связи и одна двойная','В записи H₂C=CH₂ две черты между C означают две общие пары. У каждого C — октет, у каждого H — два электрона.','Число черт показывает число общих пар, но само по себе не различает σ и π.'],
+    ['config','Электронные конфигурации',configuration,'От свободных атомов к модели sp²','У свободного C четыре валентных электрона, у H — один. В этене 2 × 4 + 4 × 1 = 12 валентных электронов.','Ячейки показывают свободные атомы. Поворот p-орбиталей можно посмотреть в отдельной вкладке.'],
     ['twist','σ, π и поворот',orbital,'Почему C=C мешает вращению','У каждого C три sp²-орбитали образуют σ-связи, а оставшаяся p-орбиталь участвует в π-связи. Передвинь ползунок: он поворачивает только правую группу CH₂. Перетаскивание рисунка меняет ракурс всей модели.','Это мысленный эксперимент, а не свободное вращение этена. Цветные области показывают перекрывание схематически, не в масштабе.']
   ].map(([id,label,...content])=>[id,button(label,()=>choose(id)),...content]);
   function choose(mode){

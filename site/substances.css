@@ -149,7 +149,6 @@
 .electron-dot-hydrogen{fill:#a8cdff}
 .electron-cross-carbon{fill:none;stroke:#9eead7;stroke-width:2.6;stroke-linecap:round}
 .bond-edge:is(:hover,[aria-pressed=true]) .substance-pair-frame{fill:#21463e;stroke:#83d9bb}
-.acid-shared-pair circle{fill:#8fdbff}
 .electron-form-center,.electron-form-oxygen{font-size:19px}
 .electron-form-center{fill:#debcff}
 .electron-form-oxygen,.electron-form-charge{fill:#ffb8c5}
@@ -244,3 +243,25 @@
 .co-bond-region[data-orbital=ethene-p-minus]{fill:#bc9eff4d;stroke:#cfbaff}
 .co-bond-region[data-orbital=ethene-overlap]{fill:#efc76a5f;stroke:#f7d688}
 .ethene-pi-key{color:#f7d688}
+
+.bond-distance-controls{margin:8px 0 0}
+.bond-distance-controls .tool-btn{font-size:.84rem}
+.bond-length-mark{pointer-events:none}
+.bond-length-value{fill:#c8fff0;stroke:#0d192a;stroke-width:3px;paint-order:stroke;text-anchor:middle;dominant-baseline:central;font:700 13px system-ui}
+.electron-origin{fill:#ffb1b8}
+.electron-origin[data-electron=H]{fill:#a8cdff}
+.electron-origin[data-electron=anion]{fill:#d6b3f6}
+.electron-origin-cross{fill:none;stroke:#9eead7;stroke-width:2.1;stroke-linecap:round}
+.electron-origin-cross[data-electron=S],.electron-origin-cross[data-electron=Mn]{stroke:#f5d485}
+.acid-shared-pair.is-highlighted .substance-pair-frame{fill:#21463e;stroke:#83d9bb}
+.atomic-configurations{display:grid;gap:6px}
+.atomic-config-row{padding:7px;border:1px solid transparent;border-radius:6px}
+.atomic-config-row.is-highlighted{border-color:#5b9a91;background:#173334}
+.atomic-config-title,.atomic-config-cells{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.atomic-config-title span{color:#bed3e9;font-size:.84rem}
+.atomic-config-cells{gap:4px;margin-top:3px}
+.atomic-config-cells .hybrid-orbital{min-width:2em}
+.electron-budget{display:grid;gap:5px;margin:6px 0;padding:9px 10px}
+.electron-budget p{margin:0}
+.bond-sulfur-key{color:#f5d485}
+.bond-oxygen-key{color:#ffb1b8}

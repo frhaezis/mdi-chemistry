@@ -52,21 +52,61 @@ export function methaneHybridKey(){
   return table;
 }
 
+export function electronMark(x,y,element){
+  const attributes={'data-electron':element,'aria-hidden':'true'};
+  if(element==='O'||element==='H'||element==='anion')return svg('circle',{...attributes,cx:x,cy:y,r:3.3,class:'electron-origin'});
+  const d=element==='S'||element==='Mn'?`M ${x-4} ${y} h 8 M ${x} ${y-4} v 8`:
+    `M ${x-3.5} ${y-3.5} l 7 7 m 0 -7 l -7 7`;
+  return svg('path',{...attributes,d,class:'electron-origin electron-origin-cross'});
+}
 export function acidPairs(){
   const view=picture('Схема электронных пар H₂SO₄. Восемь общих и восемь неподелённых пар.');
-  for(const [x,y,s] of [[28,144,'H'],[106,144,'O'],[221,144,'S'],[336,144,'O'],[414,144,'H'],[221,43,'O'],[221,245,'O']]){
+  for(const [x,y,s] of [[28,136,'H'],[106,136,'O'],[221,136,'S'],[336,136,'O'],[414,136,'H'],[221,40,'O'],[221,232,'O']]){
     view.append(label(x,y,s,'electron-symbol element-letter-'+s));
     if(s==='O'){
       const places=x===221?[[x-31,y,true],[x+31,y,true]]:[[x,y-32,false],[x,y+32,false]];
-      for(const [a,b,v] of places)view.append(...pair(a,b,v));
+      for(const [a,b,v] of places)for(const d of [-4.6,4.6])
+        view.append(electronMark(a+(v?0:d),b+(v?d:0),'O'));
     }
   }
-  for(const [x,y,v] of [[67,144,true],[163,144,true],[279,144,true],[375,144,true],
-    [213,92,true],[229,92,true],[213,197,true],[229,197,true]]){
-    const dots=pair(x,y,v);
-    view.append(append(svg('g',{class:'acid-shared-pair'}),pairFrame(x,y,14,24),...dots));
+  for(const [x,y,v,kind,ends] of [[67,136,false,'oh',['H','O']],[163,136,false,'so',['O','S']],
+    [279,136,false,'so',['S','O']],[375,136,false,'oh',['O','H']],
+    [211,88,true,'double',['O','S']],[231,88,true,'double',['O','S']],
+    [211,184,true,'double',['S','O']],[231,184,true,'double',['S','O']]]){
+    const marks=ends.map((atom,i)=>{
+      const d=(i?1:-1)*5.5;
+      return electronMark(x+(v?0:d),y+(v?d:0),atom);
+    });
+    view.append(append(svg('g',{class:'acid-shared-pair','data-kind':kind}),
+      pairFrame(x,y,v?17:37,v?35:23),...marks));
   }
+  view.append(label(221,270,'32 валентных электрона','co-dimension-label'));
   return view;
+}
+
+const valenceData={
+  H:['1s¹',[['1s','↑']]],
+  O:['[He] 2s² 2p⁴',[['2s','↑↓'],['2p','↑↓'],['2p','↑'],['2p','↑']]],
+  S:['[Ne] 3s² 3p⁴',[['3s','↑↓'],['3p','↑↓'],['3p','↑'],['3p','↑']]],
+  C:['[He] 2s² 2p²',[['2s','↑↓'],['2p','↑'],['2p','↑'],['2p','']]],
+  K:['[Ar] 4s¹',[['4s','↑']]],
+  'K⁺':['[Ar]',[['4s','']]],
+  Ca:['[Ar] 4s²',[['4s','↑↓']]],
+  'Ca²⁺':['[Ar]',[['4s','']]],
+  Mn:['[Ar] 3d⁵ 4s²',[['3d','↑'],['3d','↑'],['3d','↑'],['3d','↑'],['3d','↑'],['4s','↑↓']]]
+};
+export function atomicConfigurations(symbols){
+  const panel=node('div','hybrid-key atomic-configurations');
+  panel.setAttribute('role','group');panel.setAttribute('aria-label','Валентные орбитали свободных атомов и ионов');
+  const rows=symbols.map(symbol=>{
+    const [formula,orbitals]=valenceData[symbol];
+    const row=append(node('div','atomic-config-row'),
+      append(node('div','atomic-config-title'),node('strong','',symbol),node('span','',formula)),
+      append(node('div','atomic-config-cells'),...orbitals.map(([orbital,occupancy])=>
+        append(node('div','hybrid-orbital'),node('span','',orbital),node('b','',occupancy||' ')))));
+    row.dataset.configAtom=symbol;panel.append(row);return row;
+  });
+  return {panel,highlight(atoms){for(const row of rows)row.classList.toggle('is-highlighted',atoms.includes(row.dataset.configAtom))}};
 }
 
 export function resonanceViews(carbonate){
