@@ -227,6 +227,7 @@ function rotatingDiagram({initialYaw=.43,initialPitch=.31}={}){
   const help=node('p','muted small substance-help','Вращай модель мышью, пальцем или клавишами со стрелками.');
   help.id=helpId;
   let yaw=initialYaw,pitch=initialPitch,drag=null,graph,baseScale,zoom=1,faceSides=0,topology=null,tetra=false,edgeKinds=false;
+  const measurements={distance:false,angle:false};
   function project([x,y,z]){
     const a=Math.cos(yaw),b=Math.sin(yaw),c=Math.cos(pitch),d=Math.sin(pitch);
     const u=x*a+z*b,w=-x*b+z*a,v=y*c-w*d;
@@ -267,18 +268,26 @@ function rotatingDiagram({initialYaw=.43,initialPitch=.31}={}){
     }
     for(const [a,b] of graph.outline??[])primitives.push(rod(project(a),project(b),'substance-cell-edge'));
     primitives.sort((a,b)=>a[0]-b[0]);picture.replaceChildren(...primitives.map(([,element])=>element));
-    if(graph.measurements){
-      const a=graph.atoms[1].pos,b=graph.atoms[3].pos;
-      const arc=Array.from({length:21},(_,i)=>{
-        const mixed=a.map((v,k)=>(v*(20-i)+b[k]*i)/20);
-        const point=mixed.map(v=>.64*v/Math.hypot(...mixed));
-        return project(point).slice(0,2).join(' ');
-      });
+    if(graph.measurements&&(measurements.distance||measurements.angle)){
       const marks=svg('g',{class:'methane-measures','aria-hidden':'true'});
-      const arcVisible=Math.abs((coords[1][0]-221)*(coords[3][1]-144)-(coords[3][0]-221)*(coords[1][1]-144))>300;
-      if(arcVisible)marks.append(svg('polyline',{points:arc.join(' '),class:'methane-angle'}));
-      const [x,y]=coords[1],dx=x-221,dy=y-144,L=Math.hypot(dx,dy);
-      if(L>45){
+      const hydrogens=[1,2,3,4];
+      const area=(i,j)=>Math.abs((coords[i][0]-221)*(coords[j][1]-144)-(coords[j][0]-221)*(coords[i][1]-144));
+      if(measurements.angle){
+        // Use another equivalent H–C–H pair if the preferred plane is edge-on.
+        const [i,j]=area(1,3)>300?[1,3]:hydrogens.flatMap((id,k)=>hydrogens.slice(k+1).map(other=>[id,other]))
+          .reduce((best,pair)=>area(...pair)>area(...best)?pair:best);
+        const a=graph.atoms[i].pos,b=graph.atoms[j].pos;
+        const arc=Array.from({length:21},(_,k)=>{
+          const mixed=a.map((v,n)=>(v*(20-k)+b[n]*k)/20);
+          const point=mixed.map(v=>.64*v/Math.hypot(...mixed));
+          return project(point).slice(0,2).join(' ');
+        });
+        marks.append(svg('polyline',{points:arc.join(' '),class:'methane-angle'}));
+      }
+      if(measurements.distance){
+        const length=i=>Math.hypot(coords[i][0]-221,coords[i][1]-144);
+        const index=length(1)>45?1:hydrogens.reduce((best,i)=>length(i)>length(best)?i:best);
+        const [x,y]=coords[index],dx=x-221,dy=y-144,L=length(index);
         const u=dx/L,v=dy/L,offset=28*Math.sqrt(zoom),ox=-v*offset,oy=u*offset;
         const axis=(t,d)=>[221+dx*t-v*d,144+dy*t+u*d].join(' ');
         marks.append(svg('path',{class:'methane-distance',d:`M ${axis(0,13)} L ${axis(0,offset+5)} M ${axis(1,13)} L ${axis(1,offset+5)} M ${221+ox} ${144+oy} L ${x+ox} ${y+oy}`}));
@@ -323,6 +332,7 @@ function rotatingDiagram({initialYaw=.43,initialPitch=.31}={}){
   },setZoom(value){zoom=value;render()},
     highlightFace(value){faceSides=value;topology=null;render()},
     showTetra(value){tetra=value;render()},
+    showMeasurement(kind,value){measurements[kind]=value;render()},
     showEdgeKinds(value){edgeKinds=value;render()},
     highlightTopology(value){topology=value;faceSides=0;render()},
     reset(){yaw=initialYaw;pitch=initialPitch;zoom=1;render()}};
@@ -471,7 +481,17 @@ function methaneViews(item,detailTitle,detail,description,note){
   let frame=true;
   const toggle=button('Рёбра тетраэдра',()=>{frame=!frame;viewer.showTetra(frame);toggle.setAttribute('aria-pressed',String(frame))});
   toggle.setAttribute('aria-pressed','true');viewer.showTetra(true);
-  const dimensions=append(node('div','molecule-metrics'),node('span','','C–H ≈ 108,7 пм'),node('span','','H–C–H ≈ 109,5°'));
+  const dimensions=node('div','bond-options methane-measure-controls');
+  dimensions.setAttribute('role','group');dimensions.setAttribute('aria-label','Измерения на модели метана');
+  for(const [kind,label] of [['distance','C–H ≈ 108,7 пм'],['angle','H–C–H ≈ 109,5°']]){
+    const control=button(label,()=>{
+      const active=control.getAttribute('aria-pressed')!=='true';
+      control.setAttribute('aria-pressed',String(active));viewer.showMeasurement(kind,active);
+    });
+    control.dataset.measurement=kind;
+    control.setAttribute('aria-pressed','false');
+    dimensions.append(control);
+  }
   const spatial=append(node('div'),zoomControls(viewer,'модель',[toggle]),viewer.element,dimensions);
   const formula=methaneFormula(),flat=append(node('div'),formula);
   const pairs=append(node('div'),methanePairs(),append(node('div','molecule-metrics'),
@@ -483,7 +503,7 @@ function methaneViews(item,detailTitle,detail,description,note){
   const modes=[['spatial','Строение',spatial],['pairs','Электронные пары',pairs],['formula','Формула Льюиса',flat],
     ['hybrid','Гибридизация sp³',hybrid]].map(([id,label,panel])=>[id,button(label,()=>choose(id)),panel]);
   const content={
-    spatial:[item.shape,item.detail,'Дуга показывает, между какими связями измеряют угол, а размерная линия — расстояние между ядрами C и H. Пунктир между H обозначает рёбра тетраэдра, а не связи.'],
+    spatial:[item.shape,item.detail,'Нажми на длину C–H или угол H–C–H, чтобы показать отметку на модели. Повторное нажатие её скрывает. Пунктир между H обозначает рёбра тетраэдра, а не связи.'],
     pairs:['Четыре общие пары','В каждой паре точка обозначает вклад C, а крестик — вклад H. Все четыре пары показаны одновременно.','Точки и крестики — условные обозначения, а не положение электронов в пространстве.'],
     formula:['Четыре одинарные связи','Каждая черта C–H заменяет одну общую пару. У C и H в этой записи нет неподелённых пар.','Прямые углы на плоской формуле не показывают реальные углы в молекуле.'],
     hybrid:['Почему все четыре связи одинаковы','В модели гибридизации из одной 2s- и трёх 2p-орбиталей C получаются четыре равноценные sp³-орбитали. Видны их большие доли. Каждая направлена к одному H и перекрывается с его 1s-орбиталью, образуя σ-связь.','Клетки сопоставляют две модели. Они не показывают, как свободный атом последовательно меняется во времени.']

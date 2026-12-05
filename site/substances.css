@@ -181,3 +181,6 @@
 .methane-distance{stroke:#9fe4cf}
 
 .methane-views{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.methane-measure-controls{margin:7px 0 0}
+.methane-measure-controls button{font-size:.83rem}
+.methane-measure-controls button[data-measurement=angle][aria-pressed=true]{color:#ffe0b9;background:#463728;border-color:#d6a874}
