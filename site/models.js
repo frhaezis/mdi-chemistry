@@ -148,73 +148,88 @@ export function orbitalCloud(canvas,n,l,index,{preview=false}={}){
 // This is an illustration of occupied shapes, not a total density calculation.
 export const shellColors=['#f9da8d','#68f3c1','#56cfff','#aa9bff','#f39bd7','#ffab85','#dce9ff'];
 const lobeCache=new Map();
-function lobeDirections(l,i){
+const sphereDirections=Array.from({length:650},(_,i)=>{
+  const z=1-2*(i+.5)/650,r=Math.sqrt(1-z*z),phi=i*2.39996323;
+  return [r*Math.cos(phi),r*Math.sin(phi),z];
+});
+const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+function lobeShapes(l,i){
   const key=l+i;
   if(lobeCache.has(key))return lobeCache.get(key);
-  const amplitude=glyphs[l][i][1],dirs=[];
-  const samples=Array.from({length:1200},(_,j)=>{
-    const z=1-2*(j+.5)/1200,r=Math.sqrt(1-z*z),phi=j*2.39996323;
-    const x=r*Math.cos(phi),y=r*Math.sin(phi);
-    return [x,y,z,Math.abs(amplitude(x,y,z))];
-  }).sort((a,b)=>b[3]-a[3]);
+  const amplitude=glyphs[l][i][1];
+  const samples=sphereDirections.map(dir=>({dir,value:amplitude(...dir)}))
+    .sort((a,b)=>Math.abs(b.value)-Math.abs(a.value));
+  const peak=Math.abs(samples[0].value),lobes=[];
   const keep={p:2,d:i===4?2:4,f:[2,4,4,8,8,6,6][i]}[l];
   for(const sample of samples){
-    const [x,y,z,value]=sample;
-    if(value<samples[0][3]*.63||dirs.length===keep)break;
-    if(dirs.every(([a,b,c])=>a*x+b*y+c*z<.58))dirs.push(sample);
+    if(Math.abs(sample.value)<peak*.63||lobes.length===keep)break;
+    if(lobes.every(({dir})=>dot(dir,sample.dir)<.58))lobes.push({...sample,points:[[0,0,0]]});
   }
-  lobeCache.set(key,dirs);
-  return dirs;
+  for(const {dir,value} of samples){
+    const candidate=lobes.filter(lobe=>value*lobe.value>0)
+      .reduce((a,b)=>!a||dot(b.dir,dir)>dot(a.dir,dir)?b:a,null);
+    if(!candidate||dot(candidate.dir,dir)<.30)continue;
+    const r=(Math.abs(value)/peak)**.66;
+    candidate.points.push(dir.map(c=>c*r));
+  }
+  lobeCache.set(key,lobes);
+  return lobes;
+}
+function convexOutline(points){
+  const sorted=points.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
+  const turn=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
+  function half(list){
+    const hull=[];
+    for(const p of list){
+      while(hull.length>1&&turn(hull.at(-2),hull.at(-1),p)<=0)hull.pop();
+      hull.push(p);
+    }
+    hull.pop();return hull;
+  }
+  return half(sorted).concat(half(sorted.reverse()));
 }
 export function atomCloudModel(canvas,z,orbitals){
   const ctx=canvas.getContext('2d'),w=canvas.width,h=canvas.height,cx=w/2,cy=h/2;
   const maxN=Math.max(...orbitals.map(([n])=>n));
   const size=n=>Math.min(w,h)*.43*(.27+.73*(n-.4)/(maxN-.4));
-  const layers=orbitals.map(([n,l,k],j)=>{
-    const glyph=glyphs[l],count=Math.min(k,glyph.length);
-    const points=Array.from({length:count},(_,i)=>orbitalSamples(orbitalRadial(n,l),glyph[i][1],
-      Math.max(130,Math.round((l==='s'?1900:2400)/count/Math.sqrt(orbitals.length))),271+11*j+i).flat()).flat();
-    return {n,l,points,lobes:l==='s'?[]:Array.from({length:count},(_,i)=>lobeDirections(l,i)).flat()};
-  }).sort((a,b)=>b.n-a.n);
+  const layers=orbitals.map(([n,l,k])=>{
+    const count=Math.min(k,glyphs[l].length);
+    return {n,l,ring:l==='d'&&count===5,
+      lobes:l==='s'?[]:Array.from({length:count},(_,i)=>lobeShapes(l,i)).flat()};
+  }).sort((a,b)=>b.n-a.n||('spdf'.indexOf(b.l)-'spdf'.indexOf(a.l)));
   return (yaw=.62,pitch=.38,cut=false,level=0)=>{
     const c=Math.cos(yaw),s=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
+    const depth=([x,y,z])=>-(x*s+y*c)*cp+z*sp;
+    const projected=([x,y,z],r)=>[cx+r*(x*c-y*s),cy-r*(sp*(x*s+y*c)+cp*z)];
     ctx.clearRect(0,0,w,h);
-    ctx.fillStyle='#192d43';
-    for(let x=14;x<w;x+=15)for(let y=14;y<h;y+=15)ctx.fillRect(x,y,1,1);
-    ctx.lineWidth=1;ctx.setLineDash([2,5]);
-    for(let n=maxN;n>=1;n--){
-      if(level&&level!==n)continue;
-      ctx.strokeStyle=shellColors[n-1]+'55';
-      ctx.beginPath();ctx.arc(cx,cy,size(n),0,Math.PI*2);ctx.stroke();
-    }
-    ctx.setLineDash([]);
-    for(const {n,l,points,lobes} of layers){
+    for(const {n,l,ring,lobes} of layers){
       if(level&&n!==level)continue;
-      const scale=size(n)*(l==='s'?.87:1), color=shellColors[n-1];
+      const scale=size(n), color=shellColors[n-1];
+      ctx.strokeStyle=color+'8a';ctx.lineWidth=1;
       if(l==='s'){
-        const glow=ctx.createRadialGradient(cx-scale*.22,cy-scale*.23,0,cx,cy,scale*.76);
-        glow.addColorStop(0,color+'65');glow.addColorStop(.7,color+'35');glow.addColorStop(1,color+'0b');
-        ctx.fillStyle=glow;ctx.strokeStyle=color+'70';ctx.beginPath();
-        ctx.arc(cx,cy,scale*.76,0,Math.PI*2);ctx.fill();ctx.stroke();
+        const r=scale*.64,glow=ctx.createRadialGradient(cx-r*.27,cy-r*.28,0,cx,cy,r);
+        glow.addColorStop(0,color+(cut?'2c':'77'));glow.addColorStop(.72,color+(cut?'12':'37'));glow.addColorStop(1,color+'0c');
+        ctx.fillStyle=glow;ctx.beginPath();
+        ctx.arc(cx,cy,r,0,Math.PI*2);ctx.fill();ctx.stroke();
       }
-      // Soft lobe silhouettes are illustrative. Point samples supply the texture.
-      for(const [x,y,z] of lobes){
-        const d=x*s+y*c,depth=-d*cp+z*sp;
-        if(cut&&depth>0)continue;
-        const u=x*c-y*s,v=-(sp*d+cp*z),f=Math.hypot(u,v);
-        const px=cx+u*scale*.58,py=cy+v*scale*.58;
-        const wide=scale*(l==='p'?.23:.15),long=Math.hypot(wide*depth,scale*(l==='p'?.41:.32)*f);
-        const gloss=ctx.createRadialGradient(px,py,0,px,py,long);
-        gloss.addColorStop(0,color+'52');gloss.addColorStop(1,color+'11');
-        ctx.fillStyle=gloss;ctx.strokeStyle=color+'60';ctx.beginPath();
-        ctx.ellipse(px,py,long,wide,Math.atan2(v,u),0,Math.PI*2);ctx.fill();ctx.stroke();
+      if(ring){
+        // The d(z²) orbital also has an equatorial torus, not just two lobes.
+        ctx.strokeStyle=color+'64';ctx.lineWidth=scale*.075;ctx.lineCap='round';
+        ctx.beginPath();
+        const half=cut?(sp>=0?Math.PI:0):0;
+        ctx.ellipse(cx,cy,scale*.42,Math.max(scale*.025,Math.abs(sp)*scale*.42),0,half,half+(cut?Math.PI:2*Math.PI));
+        ctx.stroke();ctx.lineWidth=1;ctx.strokeStyle=color+'8a';
       }
-      for(const [x,y,z] of points){
-        const d=x*s+y*c, depth=-d*cp+z*sp;
-        if(cut&&depth>0)continue;
-        const u=cx+scale*(x*c-y*s), v=cy-scale*(sp*d+cp*z);
-        ctx.fillStyle=color+(depth>0?'9c':'62');
-        ctx.fillRect(u,v,1.9,1.9);
+      for(const {dir,points} of [...lobes].sort((a,b)=>depth(a.dir)-depth(b.dir))){
+        if(cut&&depth(dir)>0)continue;
+        const outline=convexOutline(points.map(p=>projected(p,scale)));
+        if(outline.length<3)continue;
+        const [px,py]=projected(dir,scale*.64);
+        const gloss=ctx.createRadialGradient(px,py,0,px,py,scale*.66);
+        gloss.addColorStop(0,color+'70');gloss.addColorStop(1,color+'18');
+        ctx.fillStyle=gloss;ctx.beginPath();ctx.moveTo(...outline[0]);
+        for(const pt of outline.slice(1))ctx.lineTo(...pt);
+        ctx.closePath();ctx.fill();ctx.stroke();
       }
     }
     const r=18,core=ctx.createRadialGradient(cx-5,cy-5,1,cx,cy,r);

@@ -281,9 +281,9 @@ function occupiedOrbitalView(e,shells,canvas,redraw,announce){
     levelButtons.append(chip);
   });
   append(info,el('h3','','Занятые орбитали'),
-    el('p','muted small','Здесь показаны вместе орбитали атома, на которых есть электроны.'),
+    el('p','muted small','Здесь совмещены условные формы всех орбиталей, на которых есть электроны. s-орбитали шарообразны, p-орбитали имеют по две доли, а у d- и f-орбиталей формы сложнее.'),
     levelButtons,cutButton,
-    el('p','muted small','Цвет показывает уровень. Нажмите на номер уровня, чтобы оставить только его. Размеры условны, точки не являются отдельными электронами.'));
+    el('p','muted small','Цвет показывает уровень. Нажмите на его номер, чтобы рассмотреть формы отдельно. Размеры и контуры условны: это схема, а не расчёт общей электронной плотности.'));
   return {info,label,draw(yaw,pitch){(paint??=atomCloudModel(canvas,e.z,e.orbitals))(yaw,pitch,cut,level)}};
 }
 
@@ -391,9 +391,9 @@ function orbitalPanel(parent,e,shells,start){
   const announce=label=>canvas.setAttribute('aria-label',label);
   const occupied=occupiedOrbitalView(e,shells,canvas,redraw,announce);
   const modes=[
-    ['orbital','Орбиталь в 3D'],
-    ['occupied','Занятые орбитали'],
-    ['slice','Срез орбитали']
+    ['orbital','Точечное облако'],
+    ['slice','Карта плотности'],
+    ['occupied','Занятые орбитали']
   ].map(([id,label])=>[id,btn(label,()=>pickView(id),'tool-btn')]);
   function pickView(value){
     mode=value;
@@ -404,7 +404,7 @@ function orbitalPanel(parent,e,shells,start){
     cloudInfo.hidden=mode==='occupied';
     occupied.info.hidden=mode!=='occupied';
     announce(mode==='occupied'?occupied.label():singleLabel);
-    hint.textContent=slice?'Яркость показывает плотность вероятности.':'Где больше точек, там выше вероятность обнаружить электрон.';
+    hint.textContent=slice?'Карта показывает плотность вероятности в плоскости через ядро. Поворачивая её, вы меняете плоскость. Чем ярче, тем выше плотность.':'Каждая точка — возможное положение электрона, а не отдельный электрон. Где больше точек, там выше плотность вероятности.';
     nodeHint.hidden=!slice||!hasNodes;
     redraw();
   }
@@ -506,7 +506,7 @@ function hydrogenGallery(choose){
   }
   for(let n=1;n<=4;n++)controls.append(btn(`n = ${n}`,()=>show(n),'tool-btn'));
   append(details,el('summary','','Атлас орбиталей водорода'),
-    el('p','muted small','Сравните срезы разных орбиталей. Яркость показывает плотность вероятности, цвет — знак фазы. Нажмите на карточку, чтобы увеличить и повернуть срез.'),
+    el('p','muted small','Наверху показана одна выбранная орбиталь. Здесь можно сравнить карты разных орбиталей водорода, в том числе незанятых. Нажмите на карточку, чтобы открыть её крупно.'),
     controls,grid);
   details.addEventListener('toggle',()=>{if(details.open&&!cache.size)show(2)});
   return details;
