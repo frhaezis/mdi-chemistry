@@ -1,3 +1,4 @@
+import {bondConfigurations,bondConfigHelp} from './substance-electrons.js';
 import {node,append,button,svg,pairFrame} from './substance-ui.js';
 
 const geometrySource='https://cccbdb.nist.gov/expgeom2x.asp?casno=630080';
@@ -17,8 +18,7 @@ const modes=[
   ['lewis','Формула Льюиса','Тройная связь и формальные заряды',
     'Три общие пары и по одной неподелённой паре у каждого атома.',
     'Знаки − у C и + у O — формальные заряды. Молекула в целом нейтральна и не состоит из ионов.'],
-  ['orbitals','Электронные конфигурации','Как сопоставлены орбитали C и O',
-    'Сверху — орбитали свободного C, снизу — O. Линии сопоставляют орбитали с одним электроном, стрелка идёт от заполненной орбитали O к пустой орбитали C.',
+  ['orbitals','Электронные конфигурации',...bondConfigHelp,
     'Это схема сопоставления атомных орбиталей, а не диаграмма молекулярных орбиталей CO или последовательность образования связи. Ячейки 1s² не показаны.']
 ];
 
@@ -147,11 +147,13 @@ export function carbonMonoxideViews(title,detail,description,note,footer,bondMod
     donorArrow=!donorArrow;showArrow();
   });
   const arrowTools=append(node('div','bond-options co-arrow-controls'),arrowButton);
-  const orbitPanel=append(node('div','co-orbitals-panel'),orbitals,bondModel);
+  const orbitModels=append(node('div','co-orbitals-panel'),orbitals,bondModel);
   const orbitLegend=append(node('div','co-legend small muted'),
     node('span','bond-sigma-key','σ · вдоль оси'),node('span','bond-pi1-key','π₁ · сбоку'),node('span','bond-pi2-key','π₂ · поперёк π₁'));
   const orbitalNote=append(node('div','co-pairs-info'),orbitLegend,
     node('p','small muted','Две π-связи перпендикулярны друг другу. Поверхности условны, это не карта электронной плотности.'));
+  const config=bondConfigurations('co',{extra:append(node('div'),orbitModels,orbitalNote),onPair:selectPair});
+  const orbitPanel=config.panel;
   function showArrow(){
     lines.classList.toggle('has-donor-arrow',donorArrow);
     arrowButton.setAttribute('aria-pressed',String(donorArrow));
@@ -159,6 +161,7 @@ export function carbonMonoxideViews(title,detail,description,note,footer,bondMod
   const notes=append(node('div','co-pairs-info'),legend,arrowTools,preview);
 
   function selectPair(id){
+    config.setPair(id);
     for(const diagram of [dots,lines,orbitals]){
       for(const row of diagram.querySelectorAll('[data-pair]'))row.setAttribute('aria-pressed',String(Number(row.dataset.pair)===id));
     }
@@ -178,9 +181,9 @@ export function carbonMonoxideViews(title,detail,description,note,footer,bondMod
     const geometry=mode==='structure';
     for(const [id,control] of viewButtons)control.setAttribute('aria-pressed',String(id===mode));
     for(const [id,drawing] of Object.entries(drawings))if(id!=='orbitals')drawing.toggleAttribute('hidden',id!==mode);
-    orbitPanel.hidden=mode!=='orbitals'; orbitalNote.hidden=mode!=='orbitals';
+    orbitPanel.hidden=mode!=='orbitals';
     legend.hidden=mode!=='dots';arrowTools.hidden=mode!=='lewis';
-    notes.hidden=geometry;properties.hidden=!geometry;
+    notes.hidden=geometry||mode==='orbitals';properties.hidden=!geometry;
     const [, ,heading,text,caption]=modes.find(([id])=>id===mode);
     title.textContent=heading;description.textContent=text;note.textContent=caption;
     selectPair(Number(dots.querySelector('[aria-pressed=true]')?.dataset.pair??0));
@@ -190,7 +193,7 @@ export function carbonMonoxideViews(title,detail,description,note,footer,bondMod
     const source=node('a','',label);source.href=url;source.target='_blank';source.rel='noopener';
     footer.append(document.createTextNode(' · '),source);
   }
-  detail.append(properties,notes,orbitalNote);
+  detail.append(properties,notes);
   selectPair(0);choose('structure');
   return append(node('div','substance-views co-model'),views,structure,dots,lines,orbitPanel);
 }

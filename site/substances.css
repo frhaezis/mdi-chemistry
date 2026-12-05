@@ -265,3 +265,30 @@
 .electron-budget p{margin:0}
 .bond-sulfur-key{color:#f5d485}
 .bond-oxygen-key{color:#ffb1b8}
+
+.bond-configurations{display:grid;gap:8px;min-width:0}
+.config-case-controls{margin:0}
+.bond-config-visual{display:grid;row-gap:0;min-width:0;padding:10px;border:1px solid #385773;border-radius:10px;background:radial-gradient(ellipse,#163048,#0a1424 75%)}
+.configuration-participant{padding:8px 10px;border:1px solid #385773;border-radius:7px;background:#102338}
+.configuration-participant .atomic-config-title strong{color:#9eead7}
+.configuration-participant[data-side=bottom] .atomic-config-title strong{color:#ffb1b8}
+.config-pair-region{display:grid;justify-items:center;gap:6px;padding:10px 6px;margin:0 12px;border-inline:1px dashed #476880;text-align:center}
+.config-pair-region strong{font-size:.8rem;color:#c1d6ed}
+.config-pair-controls{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
+.config-pair-control{display:flex;align-items:center;justify-content:center;gap:8px;min-width:56px;min-height:34px;padding:4px 9px;border:1px solid #45617a;border-radius:7px;background:#142c41;color:#def2ff;cursor:pointer}
+.config-pair-control:is(:hover,[aria-pressed=true]){background:#21463e;border-color:#83d9bb}
+.config-mark-top{color:#9eead7;font-weight:800}
+.config-mark-bottom{color:#ffb1b8;font-weight:800}
+.config-summary{min-height:2.4em}
+.config-method{font-size:.78rem}
+.config-more{padding:7px 9px;border:1px solid #385773;border-radius:7px;background:#112437}
+.config-more summary{cursor:pointer;color:#d9eaff;font-weight:650;font-size:.86rem}
+.config-more[open] summary{margin-bottom:8px}
+
+.configuration-participant.contributes{border-color:#82cdbc;background:#163734}
+.config-no-pair{font-size:.84rem;color:#aeccdf}
+.config-pair-region[data-from-top=true]::before,.config-pair-region[data-from-bottom=true]::after{
+  content:'';justify-self:center;width:2px;height:7px;background:#9eead7;opacity:.85
+}
+.config-pair-region[data-from-bottom=true]::after{background:#ffb1b8}
+.config-pair-number{font-size:.68rem;color:#c3d6e9;border-right:1px solid #496883;padding-right:6px}
