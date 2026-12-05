@@ -1,7 +1,7 @@
 import {atomFigure,atomCloudModel,orbitalExtent,nucleusModel,shapes,orbitalCloud} from './models.js';
 import {api,loginCard,teacherReports,studentAccounts,submissionCard,accountActions} from './reports-ui.js';
 import {bindGames} from './lab-games.js';
-import {createBondLab} from './bond-lab.js';
+import {findSubstances,openSubstance,prettyFormula,substancesFor} from './substances.js';
 import {atlasLook,atlasModes} from './table-modes.js';
 
 const $=(s,root=document)=>root.querySelector(s);
@@ -106,7 +106,8 @@ function makeTable(task=false,picks=[]){
   minus.setAttribute('aria-label','Уменьшить таблицу');plus.setAttribute('aria-label','Увеличить таблицу');
   const label=el('output','zoom-label','100%');label.setAttribute('aria-label','Масштаб от подгонки по ширине');
   append(group,minus,label,plus,btn('По ширине',()=>{ratio=1;update();scroll.scrollLeft=0},'tool-btn'));
-  const name=el('label','search','Найти элемент');const input=el('input');input.type='search';input.placeholder='Например, Cl или хлор';append(name,input);
+  const name=el('label','search',task?'Найти элемент':'Поиск');const input=el('input');input.type='search';input.placeholder=task?'Например, Cl или хлор':'Например, Cl или KMnO₄';
+  if(!task)input.setAttribute('aria-label','Найти элемент или вещество');append(name,input);
   const switches=el('div','atlas-switch');switches.setAttribute('role','group');switches.setAttribute('aria-label','Режим просмотра таблицы');
   if(!task){
     for(const [key,cfg] of Object.entries(atlasModes)){
@@ -117,20 +118,10 @@ function makeTable(task=false,picks=[]){
     }
     bar.append(switches);
   }
-  const bondLab=task?null:createBondLab({
-    onToggle(active){
-      outer.classList.toggle('is-bond-building',active);
-      name.hidden=active;switches.hidden=active;legend.hidden=active;
-      filter();
-    },
-    locate(symbol){
-      const tile=tiles.find(([,e])=>e.s===symbol)?.[0];
-      if(!tile)return;
-      tile.scrollIntoView({block:'nearest',inline:'center'});
-      tile.focus({preventScroll:true});
-    }
-  });
-  append(bar,name,...(bondLab?[bondLab.toggle]:[]),group);
+  const substanceResult=task?null:el('div','substance-result');
+  let chosenSubstance=null,activeSubstance=null,substanceButton;
+  if(substanceResult)substanceResult.hidden=true;
+  append(bar,name,group);
   const position=(node,col,row)=>{node.style.gridColumn=col;node.style.gridRow=row;return node};
   for(let n=1;n<=18;n++)grid.append(position(el('div','axis',n),n+1,1));
   for(let n=1;n<=7;n++)grid.append(position(el('div','axis period-label',n),1,n+1));
@@ -141,7 +132,7 @@ function makeTable(task=false,picks=[]){
   const sampler=el('div','atlas-specimen');
   if(!task)grid.append(sampler);
   for(const e of elements){
-    const tile=btn('',()=>{if(bondLab?.active)bondLab.add(e);else showElement(e)},'element');
+    const tile=btn('',()=>showElement(e),'element');
     tile.dataset.cat=e.cat;tile.dataset.symbol=e.s;
     tile.setAttribute('aria-label',`${e.name}, ${e.s}, Z ${e.z}, заряд ядра +${e.z}, масса ${e.mass}`);
     const tag=el('span','element-tag',`+${e.z}`);
@@ -209,17 +200,46 @@ function makeTable(task=false,picks=[]){
     }
     updateLegend();renderPreview();filter();
   }
+  function updateSubstanceSearch(matches){
+    activeSubstance=matches.find(item=>item.id===chosenSubstance)??matches[0]??null;
+    outer.classList.toggle('has-substance-result',Boolean(activeSubstance));
+    if(!substanceResult)return;
+    substanceResult.hidden=!activeSubstance;
+    substanceResult.replaceChildren();
+    if(!activeSubstance)return;
+    const item=activeSubstance;
+    const header=append(el('div','substance-match'),el('strong','',item.name+' · '+prettyFormula(item.formula)),
+      el('span','muted small','В таблице выделены '+item.symbols.join(', ')));
+    substanceButton=btn('Открыть вещество',()=>openSubstance(item,substanceButton),'button primary');
+    substanceResult.append(header,substanceButton);
+    if(matches.length>1){
+      const options=el('div','substance-matches');
+      options.setAttribute('role','group');options.setAttribute('aria-label','Найденные вещества');
+      for(const match of matches){
+        const option=btn(match.name+' · '+prettyFormula(match.formula),()=>{
+          chosenSubstance=match.id;filter();substanceButton.focus({preventScroll:true});
+        },'tool-btn');
+        option.setAttribute('aria-pressed',String(match===item));options.append(option);
+      }
+      substanceResult.append(options);
+    }
+  }
   function filter(){
-    if(bondLab?.active){
+    const raw=input.value.trim(),q=raw.toLowerCase().replaceAll('ё','е');
+    const exactElementSymbol=Boolean(q)&&elements.some(e=>e.s===raw||e.name.toLowerCase().replaceAll('ё','е')===q);
+    updateSubstanceSearch(task?[]:findSubstances(raw,{exactElementSymbol}));
+    if(activeSubstance){
       for(const [tile,e] of tiles){
-        tile.classList.toggle('hit',bondLab.isIngredient(e.s));
-        tile.classList.toggle('dim',!bondLab.isIngredient(e.s));
+        const included=activeSubstance.symbols.includes(e.s);
+        tile.classList.toggle('hit',included);
+        tile.classList.toggle('dim',!included);
       }
       for(const gap of gaps)gap.hidden=true;
+      selection.hidden=true;
       status.classList.add('empty-status');
+      status.textContent='';
       return [];
     }
-    const q=input.value.trim().toLowerCase().replaceAll('ё','е');
     const active=Boolean(q)||selected!==null;
     const hits=tiles.filter(([node,a])=>active&&
       (selected===null||node.dataset.viewKey===String(selected))&&
@@ -245,9 +265,15 @@ function makeTable(task=false,picks=[]){
       selected!==null?`Выделено элементов: ${hits.length}.`:'';
     return hits;
   }
-  input.addEventListener('input',()=>{userSearch=true;filter()});
-  input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();filter()[0]?.[0].click()}});
-  append(scroll,grid);append(outer,bar,...(bondLab?[bondLab.panel]:[]),scroll,legend,status);
+  input.addEventListener('input',()=>{userSearch=true;chosenSubstance=null;filter()});
+  input.addEventListener('keydown',event=>{
+    if(event.key!=='Enter')return;
+    event.preventDefault();
+    const [first]=filter();
+    if(activeSubstance)openSubstance(activeSubstance,input);
+    else first?.[0].click();
+  });
+  append(scroll,grid);append(outer,bar,...(substanceResult?[substanceResult]:[]),scroll,legend,status);
   new ResizeObserver(()=>{if(scroll.clientWidth)update()}).observe(scroll);
   if(task)filter();else updateMode();
   update();return outer;
@@ -336,6 +362,15 @@ function showElement(e,which='atom',startOrbit){
     el('p','muted small',e.mass.startsWith('[')?`${e.mass} — массовое число одного из изотопов`:`Относительная атомная масса ${e.mass}`),
     el('h3','','Сокращённая конфигурация'),el('p','config',config(e.short)),
     el('p','muted small',`Электронов по уровням от ядра наружу: ${shells.join(' · ')}.`));
+  const related=substancesFor(e.s);
+  if(related.length){
+    const choices=el('div','related-substances');
+    for(const item of related){
+      const option=btn(item.name+' · '+prettyFormula(item.formula),()=>openSubstance(item,option),'tool-btn');
+      choices.append(option);
+    }
+    atomText.append(append(el('section','atom-substances'),el('h3','','Вещества с этим элементом'),choices));
+  }
   if(e.z>=104)atomText.append(el('p','muted small','Для сверхтяжёлого элемента конфигурация может быть расчётной.'));
   const figure=append(el('div','atom-figure'),atomFigure(e.z,shells),el('p','muted small','Уровни энергии'));
   append(modelArea,append(atomLayout,figure,atomText));

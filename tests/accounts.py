@@ -7,7 +7,7 @@ import sys
 from playwright.sync_api import sync_playwright, expect
 from game_checks import check_games
 from atlas_checks import check_atlas
-from bond_checks import check_bonds
+from bond_checks import check_bonds, check_mobile_substance_search
 ROOT=Path(__file__).resolve().parents[1]
 assignment=json.loads((ROOT/'site/data/homework.json').read_text())['assignments'][0]
 server=subprocess.Popen(['node',str(ROOT/'reports/test-server.mjs'), *sys.argv[1:]],stdout=subprocess.PIPE,text=True)
@@ -28,6 +28,10 @@ try:
         check_bonds(game_page)
         check_games(game_page)
         game_page.close()
+        mobile_search = browser.new_page(viewport={'width':390,'height':844},has_touch=True,is_mobile=True)
+        mobile_search.goto(url)
+        check_mobile_substance_search(mobile_search)
+        mobile_search.close()
         about = browser.new_page(viewport={'width':390,'height':844})
         about.route('https://vkvideo.ru/video_ext.php?*',lambda route: route.fulfill(
             status=200,content_type='text/html',body='<p>VK Video test frame</p>'))
