@@ -217,6 +217,21 @@
 .co-bond-region[data-orbital=sigma]{fill:#8debc459;stroke:#99f5d0}
 .co-bond-region[data-orbital=pi1]{fill:#76baff49;stroke:#92caff}
 .co-bond-region[data-orbital=pi2]{fill:#bc9eff4d;stroke:#cfbaff}
+.co-bond-region.is-cloud-selected{stroke-width:2.5}
+.bond-drawing.sulfuric-config{aspect-ratio:442 / 338}
+.sulfuric-config .sulfuric-atom-heading{text-anchor:middle;font-size:16px}
+.sulfuric-config .element-letter-S{fill:#ffdc8a}
+.sulfuric-config .element-letter-O{fill:#ffb1b8}
+.sulfuric-config .element-letter-H{fill:#b5d6ff}
+.sulfuric-config .co-config-label{font-size:13px}
+.sulfuric-config .co-spin{font-size:17px}
+.sulfuric-config .contributes rect{stroke:#aaf3d9;stroke-width:1.75}
+.sulfuric-config-readout h4{margin:4px 0}
+.sulfuric-link-track{fill:none;stroke:#122338;stroke-width:16;stroke-linecap:round;pointer-events:stroke}
+.sulfuric-link .co-orbital-link{pointer-events:none}
+.sulfuric-link:is(:hover,[aria-pressed=true]) .sulfuric-link-track{stroke:#203d39}
+.sulfuric-link:focus-visible .sulfuric-link-track{stroke:#436877}
+.sulfuric-link .sulfuric-side-link{stroke:#92caff}
 .has-bond-regions .bond-line{stroke-width:1.2;stroke-dasharray:3 3;opacity:.65}
 .bond-sigma-key{color:#a7f2d5}
 .bond-pi1-key,.bond-hydrogen-key{color:#a8cdff}

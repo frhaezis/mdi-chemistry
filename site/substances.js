@@ -5,6 +5,7 @@ import {fullereneC60,permanganateCell,permanganateSource,calciteCell,calciteSour
 import {node,append,button,svg,pairFrame} from './substance-ui.js';
 import {carbonMonoxideViews} from './carbon-monoxide.js';
 import {etheneViews,etheneSource} from './ethene.js';
+import {sulfuricBondClouds,sulfuricOrbitalScheme} from './sulfuric-orbitals.js';
 
 const substances=[
   {id:'acid',name:'Серная кислота',formula:'H2SO4',symbols:['H','S','O'],aliases:['кислота серная'],cid:1118},
@@ -125,7 +126,6 @@ function acidCard(onClose){
   function select(kind){
     for(const [id,control] of bondButtons)control.setAttribute('aria-pressed',String(kind===id));
     for(const pair of pairs.querySelectorAll('.acid-shared-pair'))pair.classList.toggle('is-highlighted',kind===pair.dataset.kind);
-    configurations.select(kind);
     for(const edge of edges)edge.setAttribute('aria-pressed',String(edge.dataset.kind===kind));
     drawing.classList.toggle('show-lone-pairs',kind==='pairs');
     const {title,detail}=kind==='pairs'?{title:'Неподелённые пары на кислороде',
@@ -190,12 +190,18 @@ function acidCard(onClose){
   const pairLegend=append(node('div','co-legend small muted'),
     node('span','bond-sulfur-key','+ — вклад S'),node('span','bond-oxygen-key','● розовая — вклад O'),
     node('span','bond-hydrogen-key','● голубая — вклад H'));
-  const configurations=bondConfigurations('acid',{
-    onCase:select,
-    extra:append(node('div','hybrid-key electron-budget'),node('strong','','32 валентных электрона'),
-      node('p','muted small','6 от S + 4 × 6 от O + 2 × 1 от H. Двойные черты S=O не означают, что у свободной серы заняты 3d-орбитали.'))
+  const cloudViewer=rotatingDiagram({initialYaw:.16,initialPitch:-.15});
+  cloudViewer.set('Вращаемая пространственная схема H₂SO₄ с электронными облаками всех шести связей.',sulfuricBondClouds(graph),110);
+  const orbitals=sulfuricOrbitalScheme(graph,(key,kind)=>{
+    cloudViewer.highlightRegion(key);
+    if(kind)select(kind);
   });
-  const configPanel=configurations.panel;
+  const configPanel=append(node('div','co-orbitals-panel'),orbitals.drawing,
+    append(node('div','co-bond-model'),node('h4','','Пространственная схема связей'),cloudViewer.element));
+  const cloudLegend=append(node('div','co-pairs-info'),
+    append(node('div','co-legend small'),node('span','bond-sigma-key','σ · вдоль оси связи'),
+      node('span','bond-pi1-key','Боковые облака · p-вклад концевых O')),
+    node('p','muted small','Поверхности условны, это не расчётная карта электронной плотности.'));
   const modes=[['structure','Строение',spatial],['pairs','Электронные пары',pairs],['formula','Формула Льюиса',formulaPanel],
     ['config','Электронные конфигурации',configPanel]].map(([id,label,panel])=>[id,button(label,()=>choose(id)),panel]);
   const content={
@@ -203,21 +209,21 @@ function acidCard(onClose){
       'Расстояния между ядрами взяты из газофазной структуры NIST. Нажми на размер, чтобы показать его на модели.'],
     pairs:['32 валентных электрона','В рамках — 8 общих пар с обозначениями вклада атомов. Ещё 8 неподелённых пар находятся у O, по две у каждого.',
       'Метки показывают условный вклад свободных атомов в записи Льюиса, а не принадлежность электронов в молекуле.'],
-    config:[...bondConfigHelp,
-      'Ячейки не изображают молекулярные орбитали. Двойные черты S=O не означают, что у свободной серы заняты 3d-орбитали.'],
+    config:['Как связаны S, O и H','В ячейках — валентные орбитали свободных атомов. Линии показывают пары в молекуле, а не соединяют отдельные ячейки свободных атомов.',
+      '32 валентных электрона: 6 от S + 4 × 6 от O + 2 от H. Восемь общих пар показаны линиями, ещё восемь неподелённых остаются у O.'],
     formula:['','','Это плоская схема Льюиса. Точки у O — неподелённые пары. Всего 32 валентных электрона.']
   };
   function choose(mode){
     for(const [id,b,panel] of modes){b.setAttribute('aria-pressed',String(id===mode));panel.hidden=id!==mode}
     formulaInfo.hidden=mode!=='formula';caption.hidden=!formulaInfo.hidden;pairLegend.hidden=mode!=='pairs';
-    configurations.readout.hidden=mode!=='config';
+    orbitals.status.hidden=cloudLegend.hidden=mode!=='config';
     [caption.firstChild.textContent,caption.lastChild.textContent,note.textContent]=content[mode];
   }
   choose('formula');
   append(card,append(node('div','dialog-body'),close,node('p','eyebrow','Молекула'),title,
     append(node('div','bond-result-layout'),append(node('div','substance-views'),
       append(node('div','bond-options substance-mode-tabs'),...modes.map(([,b])=>b)),...modes.map(([, ,p])=>p)),
-    append(node('div','bond-explanation'),formulaInfo,caption,pairLegend,configurations.readout)),
+    append(node('div','bond-explanation'),formulaInfo,caption,pairLegend,orbitals.status,cloudLegend)),
     note,append(node('p','small bond-source'),source,document.createTextNode(' · '),geometry)));
   select('double');
   return {card,title,close};
@@ -244,7 +250,7 @@ function rotatingDiagram({initialYaw=.43,initialPitch=.31}={}){
   help.id=helpId;
   let yaw=initialYaw,pitch=initialPitch,drag=null,graph,baseScale,zoom=1,faceSides=0,topology=null,tetra=false,edgeKinds=false;
   const measurements={distance:false,angle:false};
-  let lengthHighlight=null;
+  let lengthHighlight=null,regionHighlight=null;
   function project([x,y,z]){
     const a=Math.cos(yaw),b=Math.sin(yaw),c=Math.cos(pitch),d=Math.sin(pitch);
     const u=x*a+z*b,w=-x*b+z*a,v=y*c-w*d;
@@ -294,10 +300,15 @@ function rotatingDiagram({initialYaw=.43,initialPitch=.31}={}){
       const a=coords[i],b=coords[j];
       primitives.push(rod(a,b,'tetra-guide'));
     }
-    for(const {pos,radii,kind,rotationX=0,opacity=1} of graph.regions??[]){
+    for(const {pos,radii,kind,rotationX=0,opacity=1,axes,key} of graph.regions??[]){
       const [x,y,z]=project(pos);
       // The covariance of a projected ellipsoid gives its 2D silhouette.
       const basis=radii.map((r,i)=>{
+        if(axes){
+          const offset=pos.map((value,k)=>value+r*axes[i][k]);
+          const projected=project(offset);
+          return [projected[0]-x,projected[1]-y];
+        }
         const u=i===0?r:0,v=i===1?r:0,w=i===2?r:0;
         const c=Math.cos(rotationX),s=Math.sin(rotationX);
         const projected=project([pos[0]+u,pos[1]+v*c-w*s,pos[2]+v*s+w*c]);
@@ -306,8 +317,12 @@ function rotatingDiagram({initialYaw=.43,initialPitch=.31}={}){
       const xx=basis.reduce((sum,[u])=>sum+u*u,0),yy=basis.reduce((sum,[,v])=>sum+v*v,0);
       const xy=basis.reduce((sum,[u,v])=>sum+u*v,0),d=Math.hypot(xx-yy,2*xy);
       const angle=Math.atan2(2*xy,xx-yy)*90/Math.PI;
-      primitives.push([z,svg('ellipse',{cx:x,cy:y,rx:Math.sqrt((xx+yy+d)/2),ry:Math.sqrt(Math.max(0,xx+yy-d)/2),
-        transform:`rotate(${angle} ${x} ${y})`,opacity,class:'co-bond-region','data-orbital':kind,'aria-hidden':'true'})]);
+      const active=key!==undefined&&key===regionHighlight;
+      const region=svg('ellipse',{cx:x,cy:y,rx:Math.sqrt((xx+yy+d)/2),ry:Math.sqrt(Math.max(0,xx+yy-d)/2),
+        transform:`rotate(${angle} ${x} ${y})`,opacity:regionHighlight&&!active?opacity*.29:opacity,
+        class:'co-bond-region'+(active?' is-cloud-selected':''),'data-orbital':kind,'aria-hidden':'true'});
+      if(key!==undefined)region.setAttribute('data-cloud',key);
+      primitives.push([z,region]);
     }
     for(const [a,b] of graph.outline??[])primitives.push(rod(project(a),project(b),'substance-cell-edge'));
     primitives.sort((a,b)=>a[0]-b[0]);picture.replaceChildren(...primitives.map(([,element])=>element));
@@ -381,6 +396,7 @@ function rotatingDiagram({initialYaw=.43,initialPitch=.31}={}){
     showLength(spec){lengthHighlight=spec;render()},
     showEdgeKinds(value){edgeKinds=value;render()},
     highlightTopology(value){topology=value;faceSides=0;render()},
+    highlightRegion(value){regionHighlight=value;render()},
     reset(){yaw=initialYaw;pitch=initialPitch;zoom=1;render()}};
 
 }
