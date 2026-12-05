@@ -317,6 +317,60 @@ def check_bonds(page, screenshots=None):
     expect(table.locator('.element.hit')).to_have_count(0)
 
 
+    page.get_by_role('button',name='Карточки веществ',exact=True).click()
+    matrix = page.get_by_role('table',name='Карточки веществ',exact=True)
+    expect(page.get_by_role('heading',name='Карточки веществ',exact=True)).to_be_focused()
+    expect(matrix.get_by_role('columnheader')).to_have_count(10)
+    expect(matrix.get_by_role('row')).to_have_count(7)
+    for name,live in [('Серная кислота H₂SO₄',[0,1,2]),('Перманганат калия KMnO₄',[2,5,6,7]),
+                      ('Метан CH₄',[0,1,2,4]),('Угарный газ CO',[0,1,2,3]),
+                      ('Фуллерен C₆₀',[0,8]),('Карбонат кальция CaCO₃',[2,5,6,7])]:
+        row = matrix.get_by_role('row').filter(has=page.get_by_role('button',name=name,exact=True))
+        expect(row.get_by_role('cell')).to_have_text(['✓Есть' if i in live else '—Нет' for i in range(9)])
+    entry = matrix.get_by_role('button',name='Метан CH₄',exact=True)
+    entry.click()
+    methane.get_by_role('button',name='Гибридизация sp³',exact=True).click()
+    methane.get_by_role('button',name='Сравнить',exact=True).click()
+    picker = methane.get_by_role('region',name='С чем сравнить «Метан CH₄»?',exact=True)
+    expect(picker.get_by_role('button',name='Метан CH₄',exact=True)).to_have_count(0)
+    page.keyboard.press('Escape')
+    expect(picker).not_to_be_visible()
+    expect(methane.get_by_role('button',name='Сравнить',exact=True)).to_be_focused()
+    methane.get_by_role('button',name='Сравнить',exact=True).click()
+    picker.get_by_role('button',name='Фуллерен C₆₀',exact=True).click()
+    comparison = page.get_by_role('dialog',name='Сравнение веществ',exact=True)
+    left = comparison.get_by_role('region',name='Метан CH₄',exact=True)
+    right = comparison.get_by_role('region',name='Фуллерен C₆₀',exact=True)
+    expect(left.locator('.hybrid-lobe').first).to_be_visible()
+    expect(right.locator('.bond-atom[data-atom=C]')).to_have_count(60)
+    assert left.bounding_box()['x'] + left.bounding_box()['width'] < right.bounding_box()['x']
+    right.get_by_role('button',name='Связи в клетке',exact=True).click()
+    expect(right.locator('.cage-short')).to_have_count(30)
+    expect(left.locator('.hybrid-lobe').first).to_be_visible()
+    left.get_by_role('button',name='Строение',exact=True).click()
+    left.get_by_role('button',name='Увеличить модель',exact=True).click()
+    expect(left.get_by_role('status')).to_have_text('125%')
+    expect(right.get_by_role('status')).to_have_text('100%')
+    if screenshots:
+        comparison.screenshot(path=screenshots/'substance-comparison.png')
+    left.get_by_role('button',name='Сравнить с другим веществом',exact=True).click()
+    comparison.get_by_role('button',name='Угарный газ CO',exact=True).click()
+    expect(comparison.get_by_role('region',name='Угарный газ CO',exact=True)).to_be_visible()
+    expect(left.get_by_role('status')).to_have_text('125%')
+    left.get_by_role('button',name='Закрыть: Метан CH₄',exact=True).click()
+    remaining = page.get_by_role('dialog',name='Угарный газ CO',exact=True)
+    expect(remaining).to_be_visible()
+    remaining.get_by_role('button',name='Закрыть вещество',exact=True).click()
+    expect(entry).to_be_focused()
+
+    row_compare = matrix.get_by_role('button',name='Сравнить: Серная кислота H₂SO₄',exact=True)
+    row_compare.click()
+    acid.get_by_role('region',name='С чем сравнить «Серная кислота H₂SO₄»?',exact=True).get_by_role(
+        'button',name='Карбонат кальция CaCO₃',exact=True).click()
+    comparison.get_by_role('button',name='Закрыть сравнение',exact=True).click()
+    expect(row_compare).to_be_focused()
+
+
 def check_mobile_substance_search(page):
     search = page.get_by_role('searchbox', name='Найти элемент или вещество')
     search.tap()
@@ -375,4 +429,17 @@ def check_mobile_substance_search(page):
     methane.get_by_role('button',name='Гибридизация sp³',exact=True).tap()
     expect(methane.locator('.hybrid-lobe')).to_have_count(4)
     assert methane.locator('.hybrid-key').evaluate('n=>n.scrollWidth <= n.clientWidth')
+    methane.get_by_role('button',name='Сравнить',exact=True).tap()
+    methane.get_by_role('region',name='С чем сравнить «Метан CH₄»?',exact=True).get_by_role(
+        'button',name='Угарный газ CO',exact=True).tap()
+    comparison = page.get_by_role('dialog',name='Сравнение веществ',exact=True)
+    left = comparison.get_by_role('region',name='Метан CH₄',exact=True)
+    right = comparison.get_by_role('region',name='Угарный газ CO',exact=True)
+    assert left.bounding_box()['y'] < right.bounding_box()['y']
+    right.get_by_role('button',name='Электронные пары',exact=True).tap()
+    expect(left.get_by_role('button',name='Гибридизация sp³',exact=True)).to_have_attribute('aria-pressed','true')
+    right.get_by_role('button',name='Закрыть: Угарный газ CO',exact=True).tap()
+    expect(methane).to_be_visible()
+    methane.get_by_role('button',name='Закрыть вещество',exact=True).tap()
+    expect(combo).to_be_focused()
     assert page.locator('body').evaluate('n=>n.scrollWidth') == 390

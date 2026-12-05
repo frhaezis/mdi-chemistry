@@ -1,7 +1,7 @@
 import {atomFigure,atomCloudModel,orbitalExtent,nucleusModel,shapes,orbitalCloud} from './models.js';
 import {api,loginCard,teacherReports,studentAccounts,submissionCard,accountActions} from './reports-ui.js';
 import {bindGames} from './lab-games.js';
-import {findSubstances,openSubstance,prettyFormula,relatedSubstanceSearch} from './substances.js';
+import {findSubstances,openSubstance,prettyFormula,relatedSubstanceSearch,substanceCatalog} from './substances.js';
 import {atlasLook,atlasModes} from './table-modes.js';
 
 const $=(s,root=document)=>root.querySelector(s);
@@ -791,7 +791,12 @@ async function route(){
   for(const name of ['table','biology','physics','homework','archive','teacher','login','account'])$('#view-'+name).hidden=name!==active;
   document.querySelectorAll('[data-nav]').forEach(n=>{if(n.dataset.nav===active||(n.dataset.nav==='table'&&['homework','archive'].includes(active)))n.setAttribute('aria-current','page');else n.removeAttribute('aria-current')});
   if(active==='table'){
-    if(!tableMounted){$('#table-target').append(makeTable());tableMounted=true}
+    if(!tableMounted){
+      $('#table-target').append(makeTable());
+      $('#substance-catalog-target').append(substanceCatalog());
+      $('#substance-catalog-open').addEventListener('click',()=>$('#substance-catalog-title').focus());
+      tableMounted=true;
+    }
   }else if(['biology','physics'].includes(active))return;
   else if(active==='homework'){
     if(hosted()){

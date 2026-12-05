@@ -184,3 +184,49 @@
 .methane-measure-controls{margin:7px 0 0}
 .methane-measure-controls button{font-size:.83rem}
 .methane-measure-controls button[data-measurement=angle][aria-pressed=true]{color:#ffe0b9;background:#463728;border-color:#d6a874}
+
+.chemistry-actions{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:8px}
+.substance-catalog{margin-top:22px;border:1px solid #385773;border-radius:12px;background:#111e30;padding:16px}
+.substance-catalog h2{scroll-margin:20px}
+.substance-catalog-scroll{position:relative;margin-top:12px;max-width:100%;overflow:auto;border:1px solid #354d68;border-radius:8px}
+.substance-matrix{border-collapse:separate;border-spacing:0;width:100%;font-size:.84rem;text-align:center}
+.substance-matrix th,.substance-matrix td{padding:9px 8px;border-block-end:1px solid #32465d}
+.substance-matrix thead th{background:#1b2d42;color:#deedff}
+.substance-matrix thead th:not(:first-child){min-width:86px}
+.substance-matrix th:first-child{position:sticky;left:0;z-index:1;text-align:left;min-width:165px;border-inline-end:1px solid #415a75}
+.substance-matrix tbody th:first-child{background:#142438}
+.substance-matrix tbody tr:last-child>*{border-block-end:0}
+.substance-matrix tbody tr:nth-child(even) td{background:#152337}
+.substance-catalog-name{display:block;color:#dbedff;text-align:left;background:none;border:0;padding:2px 0;font-weight:700}
+.substance-catalog-name:hover{text-decoration:underline}
+.substance-catalog-compare{margin-top:4px;min-height:30px;font-size:.79rem}
+.matrix-yes{font-weight:800;font-size:1.04rem;color:#97f2cc}
+.matrix-no{color:#90a4bf}
+.substance-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+.substance-card-actions{display:flex;justify-content:flex-end;margin-top:12px}
+.substance-card-actions button{background:#1d3738;border-color:#567c75;color:#d9fff0}
+.substance-card-actions button:hover,.substance-card-actions button[aria-expanded=true]{background:#29524b}
+.substance-compare-header,.substance-picker-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.substance-compare-header{padding:10px 14px;border-bottom:1px solid #344d68}
+.bond-dialog .substance-compare-header h2{margin:0;font-size:1.2rem}
+.substance-compare-picker{margin:12px;padding:12px;border:1px solid #557c78;border-radius:10px;background:#152b39}
+.substance-compare-choices{display:flex;flex-wrap:wrap;gap:7px;margin-top:8px}
+.bond-dialog.is-comparing{width:min(1680px,calc(100% - 24px))}
+.is-comparing .substance-compare-panels{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:10px;padding:10px}
+.is-comparing .substance-card{max-height:calc(100dvh - 133px);overflow:auto;border:1px solid #405b78;border-radius:10px;background:#111e30}
+.is-comparing .substance-card .dialog-body{padding:14px}
+.is-comparing .substance-card h2{font-size:clamp(1.2rem,2.1vw,1.8rem)}
+@media(max-width:1120px){
+  .is-comparing .bond-result-layout{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:640px){
+  .chemistry-actions{justify-content:flex-start}
+  .substance-catalog{padding:10px}
+  .is-comparing .substance-compare-panels{grid-template-columns:minmax(0,1fr)}
+  .is-comparing .substance-card{max-height:65dvh}
+}
+@media(max-width:690px){
+  .chemistry-actions{justify-content:flex-start;margin-top:12px}
+  .chemistry-actions .lab-launch{margin-top:0}
+}

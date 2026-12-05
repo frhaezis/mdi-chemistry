@@ -112,11 +112,10 @@ const bonds=[
     detail:'Кислород и водород разделяют одну электронную пару, но кислород притягивает её сильнее. Связь полярная. Водород в H₂SO₄ связан с кислородом напрямую, а с серой — через кислород.'}
 ];
 
-function structureDialog(){
-  const dialog=node('dialog','bond-dialog');
-  dialog.setAttribute('aria-labelledby','bond-dialog-title');
-  const title=node('h2','','Серная кислота H₂SO₄');title.id='bond-dialog-title';
-  const close=button('×',()=>dialog.close(),'icon close');close.setAttribute('aria-label','Закрыть схему связей');
+function acidCard(onClose){
+  const card=node('article','substance-card');
+  const title=node('h2','','Серная кислота H₂SO₄');
+  const close=button('×',onClose,'icon close');close.setAttribute('aria-label','Закрыть схему связей');
   const drawing=svg('svg',{viewBox:'0 0 442 288',class:'bond-drawing',role:'group','aria-label':'Схема Льюиса. Сера в центре, четыре атома кислорода вокруг. Два водорода соединены с кислородом.'});
   const readout=node('div','bond-readout');readout.setAttribute('aria-live','polite');
   const bondButtons=new Map(), edges=[];
@@ -189,13 +188,13 @@ function structureDialog(){
       'Четыре атома O расположены вокруг S примерно по вершинам тетраэдра. Оба H связаны с O. Модель передаёт расположение атомов, а не точные углы, размеры или порядок связей.';
   }
   choose('formula');
-  append(dialog,append(node('div','dialog-body'),close,node('p','eyebrow','Молекула'),title,
+  append(card,append(node('div','dialog-body'),close,node('p','eyebrow','Молекула'),title,
     append(node('div','bond-result-layout'),append(node('div','substance-views'),
       append(node('div','bond-options'),...modes.map(([,b])=>b)),...modes.map(([, ,p])=>p)),
     append(node('div','bond-explanation'),formulaInfo,caption)),
     note,append(node('p','small bond-source'),source)));
   select('double');
-  return {dialog,close};
+  return {card,title,close};
 }
 
 
@@ -552,11 +551,10 @@ function fullereneView(item,detailTitle,detail,description,note){
     zoomControls(viewer,'модель'),viewer.element,legend);
 }
 
-function standardDialog(item){
-  const dialog=node('dialog','bond-dialog compound-dialog');
-  dialog.setAttribute('aria-labelledby','bond-dialog-title');
-  const formula=prettyFormula(item.formula),title=node('h2','',item.name+' '+formula);title.id='bond-dialog-title';
-  const close=button('×',()=>dialog.close(),'icon close');close.setAttribute('aria-label','Закрыть вещество');
+function standardCard(item,onClose){
+  const card=node('article','substance-card compound-dialog');
+  const formula=prettyFormula(item.formula),title=node('h2','',item.name+' '+formula);
+  const close=button('×',onClose,'icon close');close.setAttribute('aria-label','Закрыть вещество');
   const source=node('a','','Карточка вещества в PubChem');
   source.href='https://pubchem.ncbi.nlm.nih.gov/compound/'+item.cid;source.target='_blank';source.rel='noopener';
   const detailTitle=node('h3','',item.shape), description=node('p','muted small',item.detail);
@@ -582,14 +580,151 @@ function standardDialog(item){
   }
   if(item.ion)detail.append(append(node('div','substance-ions'),node('span','',item.ion),node('span','',item.group)));
   if(!description.parentElement)detail.append(description);
-  append(dialog,append(node('div','dialog-body'),close,node('p','eyebrow',item.kind),title,
+  append(card,append(node('div','dialog-body'),close,node('p','eyebrow',item.kind),title,
     append(node('div','bond-result-layout'),model,detail),note,footer));
-  return {dialog,close};
+  return {card,title,close};
 }
 
-export function openSubstance(item,opener=document.activeElement,{restoreFocus}={}){
-  const {dialog,close}=item.id==='acid'?structureDialog():standardDialog(item);
+const substanceName=item=>item.name+' '+prettyFormula(item.formula);
+let substanceDialogCount=0;
+
+export function openSubstance(item,opener=document.activeElement,{restoreFocus,compare=false}={}){
+  const dialog=node('dialog','bond-dialog');
+  const dialogId='substances-'+ ++substanceDialogCount;
+  const comparisonTitle=node('h2','','Сравнение веществ');
+  comparisonTitle.id=dialogId+'-compare';
+  const exit=button('Закрыть сравнение',()=>dialog.close(),'tool-btn');
+  const header=append(node('header','substance-compare-header'),comparisonTitle,exit);
+  const picker=node('section','substance-compare-picker');
+  const pickerTitle=node('h3');
+  pickerTitle.id=dialogId+'-picker';
+  picker.setAttribute('aria-labelledby',pickerTitle.id);
+  const choices=node('div','substance-compare-choices');
+  const cancel=button('Отмена',()=>dismissPicker(),'tool-btn');
+  append(picker,append(node('div','substance-picker-heading'),pickerTitle,cancel),choices);
+  const panels=node('div','substance-compare-panels');
+  append(dialog,header,picker,panels);
+  let entries=[],nextCard=0,pickedFrom=null;
+
+  function addCard(selected){
+    const built=selected.id==='acid'?acidCard(()=>removeCard(entry)):standardCard(selected,()=>removeCard(entry));
+    const entry={...built,item:selected};
+    const compareButton=button('Сравнить',()=>showPicker(entry),'tool-btn');
+    compareButton.setAttribute('aria-expanded','false');
+    compareButton.setAttribute('aria-controls',dialogId+'-picker-panel');
+    entry.compare=compareButton;
+    entry.title.id=dialogId+'-card-'+ ++nextCard;
+    entry.card.setAttribute('aria-labelledby',entry.title.id);
+    entry.card.setAttribute('role','region');
+    entry.card.firstElementChild.append(append(node('div','substance-card-actions'),compareButton));
+    return entry;
+  }
+  picker.id=dialogId+'-picker-panel';
+
+  function update(){
+    const comparing=entries.length===2;
+    dialog.classList.toggle('is-comparing',comparing);
+    header.hidden=!comparing;
+    dialog.setAttribute('aria-labelledby',comparing?comparisonTitle.id:entries[0].title.id);
+    for(const entry of entries){
+      entry.compare.textContent=comparing?'Сравнить с другим веществом':'Сравнить';
+      const original=entry.item.id==='acid'?'Закрыть схему связей':'Закрыть вещество';
+      entry.close.setAttribute('aria-label',comparing?'Закрыть: '+substanceName(entry.item):original);
+    }
+  }
+  function showPicker(entry){
+    if(pickedFrom===entry){dismissPicker();return}
+    dismissPicker(false);
+    pickedFrom=entry;
+    pickerTitle.textContent='С чем сравнить «'+substanceName(entry.item)+'»?';
+    entry.compare.setAttribute('aria-expanded','true');
+    const other=entries.find(candidate=>candidate!==entry);
+    choices.replaceChildren(...substances.filter(candidate=>candidate!==entry.item&&candidate!==other?.item)
+      .map(candidate=>button(substanceName(candidate),()=>choosePeer(entry,candidate))));
+    picker.hidden=false;
+    choices.firstElementChild.focus({preventScroll:true});
+    picker.scrollIntoView({block:'nearest'});
+  }
+  function dismissPicker(focus=true){
+    picker.hidden=true;
+    if(!pickedFrom)return;
+    const previous=pickedFrom;
+    previous.compare.setAttribute('aria-expanded','false');pickedFrom=null;
+    if(focus)previous.compare.focus({preventScroll:true});
+  }
+  function choosePeer(entry,selected){
+    dismissPicker(false);
+    const peer=addCard(selected),index=entries.indexOf(entry);
+    if(entries.length===1){entries.push(peer);panels.append(peer.card)}
+    else{
+      entries[1-index].card.replaceWith(peer.card);
+      entries[1-index]=peer;
+    }
+    update();dialog.scrollTop=0;peer.close.focus({preventScroll:true});
+  }
+  function removeCard(entry){
+    if(entries.length===1){dialog.close();return}
+    dismissPicker(false);
+    entry.card.remove();entries=entries.filter(other=>other!==entry);
+    update();entries[0].close.focus({preventScroll:true});
+  }
+
+  const initial=addCard(item);
+  entries.push(initial);panels.append(initial.card);
+  dismissPicker(false);update();
   dialog.addEventListener('click',event=>{if(event.target===dialog)dialog.close()});
+  dialog.addEventListener('cancel',event=>{
+    if(pickedFrom){event.preventDefault();dismissPicker()}
+  });
   dialog.addEventListener('close',()=>{dialog.remove();if(opener?.isConnected){if(restoreFocus)restoreFocus();else opener.focus({preventScroll:true})}},{once:true});
-  document.body.append(dialog);dialog.showModal();close.focus();
+  document.body.append(dialog);dialog.showModal();
+  if(compare)showPicker(initial);else initial.close.focus();
+}
+
+const catalogViews=[
+  ['structure','Строение'],['pairs','Электронные пары'],['formula','Структурная формула / Льюис'],
+  ['orbitals','Электронные конфигурации'],['hybrid','Гибридизация sp³'],['crystal','Кристалл'],
+  ['ion-sites','Позиции ионов'],['resonance','Резонанс аниона'],['cage-bonds','Связи в клетке']
+];
+const availableViews={
+  acid:['structure','pairs','formula'],
+  permanganate:['crystal','ion-sites','formula','resonance'],
+  methane:['structure','pairs','formula','hybrid'],
+  co:['structure','pairs','formula','orbitals'],
+  fullerene:['structure','cage-bonds'],
+  carbonate:['crystal','ion-sites','formula','resonance']
+};
+
+export function substanceCatalog(){
+  const title=node('h2','','Карточки веществ');
+  title.id='substance-catalog-title';title.tabIndex=-1;
+  const section=append(node('section','substance-catalog'),title,
+    node('p','muted small','Галочка означает, что визуализация есть в карточке. Нажми на название, чтобы открыть карточку, или выбери «Сравнить».'));
+  section.setAttribute('aria-labelledby',title.id);
+  function heading(label,scope){const cell=node('th','',label);cell.scope=scope;return cell}
+  const matrix=append(node('table','substance-matrix'),
+    append(node('thead'),append(node('tr'),heading('Вещество','col'),
+      ...catalogViews.map(([,label])=>heading(label,'col')))));
+  matrix.setAttribute('aria-labelledby',title.id);
+  const rows=node('tbody');
+  for(const item of substances){
+    const name=button(substanceName(item),()=>openSubstance(item,name),'substance-catalog-name');
+    const compare=button('Сравнить',()=>openSubstance(item,compare,{compare:true}),'tool-btn substance-catalog-compare');
+    compare.setAttribute('aria-label','Сравнить: '+substanceName(item));
+    const label=heading('','row');label.append(name,compare);
+    const row=append(node('tr'),label);
+    for(const [key] of catalogViews){
+      const available=availableViews[item.id].includes(key);
+      const mark=node('span',available?'matrix-yes':'matrix-no',available?'✓':'—');
+      mark.setAttribute('aria-hidden','true');
+      row.append(append(node('td'),mark,node('span','substance-sr',available?'Есть':'Нет')));
+    }
+    rows.append(row);
+  }
+  matrix.append(rows);
+  const scrolling=append(node('div','substance-catalog-scroll'),matrix);
+  scrolling.tabIndex=0;
+  scrolling.setAttribute('role','region');scrolling.setAttribute('aria-label','Таблица визуализаций');
+  section.append(scrolling);
+  return section;
 }
