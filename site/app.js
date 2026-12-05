@@ -256,12 +256,11 @@ function rotatable(canvas,render,{initialYaw=.62,initialPitch=.38}={}){
   return {draw,reset(){yaw=initialYaw;pitch=initialPitch;draw()}};
 }
 
-function atomIllustration(e,shells){
-  const figure=el('div','atom-figure');
-  const model=el('div','atom-cloud'),rings=el('div','atom-rings');
+function allOrbitalClouds(e,shells){
+  const section=el('details','orbital-overview');
+  const model=el('div','atom-cloud');
   const canvas=el('canvas');canvas.width=490;canvas.height=425;
   canvas.setAttribute('role','img');canvas.setAttribute('aria-label',`Облака занятых орбиталей: ${e.name}`);
-  const clouds=btn('Все облака',()=>switchView(false),'tool-btn'), levels=btn('Уровни энергии',()=>switchView(true),'tool-btn');
   const levelButtons=el('div','atom-shells');
   levelButtons.setAttribute('role','group');levelButtons.setAttribute('aria-label','Показать отдельный уровень');
   let cut=false,level=0,paint;
@@ -286,15 +285,8 @@ function atomIllustration(e,shells){
   append(model,canvas,append(el('div','cloud-tools atom-cloud-tools'),cutButton,
     btn('Сбросить поворот',()=>controller.reset(),'tool-btn')),levelButtons,help,
     el('p','muted small','Цвет показывает уровень. Нажмите на номер уровня, чтобы оставить только его. Размеры условны, точки не являются отдельными электронами.'));
-  append(rings,atomFigure(e.z,shells),el('p','muted small','Уровни энергии, а не траектории.'));
-  append(figure,append(el('div','cloud-tools atom-view-tools'),clouds,levels),model,rings);
-  function switchView(showRings){
-    rings.hidden=!showRings;model.hidden=showRings;
-    clouds.setAttribute('aria-pressed',String(!showRings));levels.setAttribute('aria-pressed',String(showRings));
-    if(!showRings)controller.draw();
-  }
-  switchView(false);
-  return figure;
+  section.addEventListener('toggle',()=>{if(section.open&&!paint)controller.draw()});
+  return append(section,el('summary','','Все облака'),model);
 }
 
 function showElement(e,which='atom',startOrbit){
@@ -322,7 +314,7 @@ function showElement(e,which='atom',startOrbit){
     el('h3','','Сокращённая конфигурация'),el('p','config',config(e.short)),
     el('p','muted small',`Электронов по уровням от ядра наружу: ${shells.join(' · ')}.`));
   if(e.z>=104)atomText.append(el('p','muted small','Для сверхтяжёлого элемента конфигурация может быть расчётной.'));
-  const figure=atomIllustration(e,shells);
+  const figure=append(el('div','atom-figure'),atomFigure(e.z,shells),el('p','muted small','Уровни энергии'));
   append(modelArea,append(atomLayout,figure,atomText));
   append(body,close,heading,tabs,modelArea,orbArea,nucleusArea);
   dialog.replaceChildren(body);
@@ -331,7 +323,7 @@ function showElement(e,which='atom',startOrbit){
     atomTab.setAttribute('aria-pressed',String(tab==='atom'));orbitTab.setAttribute('aria-pressed',String(tab==='orbit'));
     nucleusTab.setAttribute('aria-pressed',String(tab==='nucleus'));
     if(tab==='nucleus'&&!nucleusRendered){nucleusRendered=true;showNucleus(nucleusArea,e)}
-    if(tab==='orbit'&&!rendered){rendered=true;orbitalPanel(orbArea,e,startOrbit)}
+    if(tab==='orbit'&&!rendered){rendered=true;orbitalPanel(orbArea,e,shells,startOrbit)}
   }
   switchTo(which);
   if(!dialog.open){dialog.showModal();close.focus();dialog.addEventListener('close',()=>{if(opening?.isConnected)opening.focus()},{once:true})}
@@ -382,7 +374,7 @@ function showNucleus(parent,e){
   append(parent,append(el('div','nucleus-layout'),model,details));
   refresh();
 }
-function orbitalPanel(parent,e,start){
+function orbitalPanel(parent,e,shells,start){
   const pane=el('div','orbit-layout'),diagram=el('div','orbit-card'), cloud=el('div','cloud-panel');
   const title=el('h3'), orbitalChoices=el('div','chips'), rows=new Map(), occupation=el('p','cloud-occupation');
   const description=el('p','muted small');
@@ -447,7 +439,7 @@ function orbitalPanel(parent,e,start){
     draw=orbitalCloud(canvas,n,l,index);
     pickView(true);canvas.focus();
   });
-  append(parent,append(pane,diagram,cloud,gallery));
+  append(parent,append(pane,diagram,allOrbitalClouds(e,shells),cloud,gallery));
   function select(id){
     activePreview?.setAttribute('aria-pressed','false');activePreview=null;
     const {n,l,k}=rows.get(id),size=shapes[l].length;
