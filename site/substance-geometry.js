@@ -95,7 +95,7 @@ export function fullereneC60(){
   for(const a of [-1,1])for(const b of [-1,1])vertices.push([0,a,b*phi],[a,b*phi,0],[b*phi,0,a]);
   const neighbors=vertices.map((p,i)=>vertices.map((q,j)=>[j,length(minus(p,q))])
     .filter(([j,d])=>j!==i&&Math.abs(d-2)<1e-8).map(([j])=>j));
-  const atoms=[],edges=[],index=new Map();
+  const atoms=[],edges=[],edgeKinds=[],index=new Map();
   const key=(a,b)=>a*12+b;
   // Truncate each edge of the icosahedron at its one-third points.
   vertices.forEach((p,i)=>neighbors[i].forEach(j=>{
@@ -105,11 +105,11 @@ export function fullereneC60(){
   for(const [i,adjacent] of neighbors.entries()){
     for(const [k,j] of adjacent.entries()){
       const a=index.get(key(i,j));
-      if(i<j)edges.push([a,index.get(key(j,i))]);
+      if(i<j){edges.push([a,index.get(key(j,i))]);edgeKinds.push('short')}
       for(const p of adjacent.slice(k+1)){
-        if(neighbors[j].includes(p))edges.push([a,index.get(key(i,p))]);
+        if(neighbors[j].includes(p)){edges.push([a,index.get(key(i,p))]);edgeKinds.push('long')}
       }
     }
   }
-  return {atoms,edges,faces:cageFaces(atoms.length,edges)};
+  return {atoms,edges,edgeKinds,faces:cageFaces(atoms.length,edges)};
 }

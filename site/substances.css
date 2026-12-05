@@ -140,25 +140,44 @@
 .co-config-pair[aria-pressed=true] .co-config-cell rect,.co-config-pair[aria-pressed=true] .co-orbital-link{stroke:#aaf3d9;stroke-width:2.4}
 .co-config-pair:focus-visible .co-config-channel{stroke:#cde7ff;stroke-width:1.7}
 
-.valence-drawing{min-height:180px;padding:12px}
-.valence-key{margin-bottom:10px;color:#c1fae8;font-size:1.04rem;font-weight:750}
-.valence-atoms{display:grid;gap:8px}
-.valence-atom{display:grid;gap:5px;padding:7px 8px;background:#102338;border:1px solid #3c5974;border-radius:8px}
-.valence-atom-title,.valence-groups,.valence-boxes{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.valence-atom-title strong{color:#cff9ec;font-size:1rem}
-.valence-atom-title span{color:#deeafa;font-size:.88rem}
-.valence-boxes{gap:2px;flex-wrap:nowrap}
-.valence-group{display:grid;gap:2px}
-.valence-shell{color:#bfcedf;font-size:.76rem}
-.valence-box{display:grid;place-items:center;min-width:24px;min-height:26px;padding:0 2px;color:#e3efff;font-size:.87rem;border:1px solid #5b7c9a;border-radius:4px;background:#142b45}
-.valence-group.is-active .valence-box{border-color:#84e4c4}
-.valence-overlap{display:grid;gap:5px}
-.valence-overlap-row{display:flex;align-items:center;gap:8px;border:1px solid #3c5873;border-radius:7px;padding:4px 8px}
-.valence-overlap-row.is-active{background:#1b3d39;border-color:#84e4c4}
-.valence-overlap-mark{color:#b4d2e8}
-.valence-readout h3{margin:0 0 6px}
-.valence-note{border-top:1px solid #3c5873;margin-top:8px;padding-top:8px}
+/* Electron diagrams use the same visual marks as the related structure. */
+.electron-symbol,.electron-form-center,.electron-form-oxygen,.electron-form-charge,.resonance-arrow{
+  fill:#e7f2ff;text-anchor:middle;dominant-baseline:central;font:700 29px system-ui
+}
+.electron-pair-zone{fill:#244558;stroke:#476f7e}
+.electron-dot-carbon{fill:#93f3cc}
+.electron-cross-hydrogen{fill:none;stroke:#a8cdff;stroke-width:2.4;stroke-linecap:round}
+.acid-shared-pair circle{fill:#8fdbff}
+.electron-form-center,.electron-form-oxygen{font-size:19px}
+.electron-form-center{fill:#debcff}
+.electron-form-oxygen,.electron-form-charge{fill:#ffb8c5}
+.electron-form-charge{font-size:13px}
+.resonance-arrow{font-size:19px;fill:#9eeace}
+.resonance-feature{stroke:#99efd1}
+.electron-tally{padding:7px 10px;color:#c6f4e3;background:#152b3b;border:1px solid #395c70;border-radius:7px;margin-top:6px}
+.molecule-metrics{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px}
+.molecule-metrics span{padding:4px 8px;border:1px solid #466a81;border-radius:7px;background:#152b3b;font-size:.83rem;color:#deefff}
+.molecule-metrics .electron-key-c,.molecule-metrics .cage-key-short{color:#9df2d1}
+.molecule-metrics .electron-key-h{color:#b0d2ff}
+.molecule-metrics .cage-key-long{color:#f4cfa4}
+.tetra-guide{stroke:#85acda;stroke-width:1.55;stroke-dasharray:4 4;opacity:.65}
+.hybrid-key{margin-bottom:7px;padding:8px;background:#12273a;border:1px solid #3a586e;border-radius:8px}
+.hybrid-row{display:grid;grid-template-columns:minmax(5em,1.3fr) repeat(4,minmax(1.7em,1fr));align-items:center;gap:4px}
+.hybrid-row strong,.hybrid-orbital span,.hybrid-transition{font-size:.77rem;color:#bed3e9}
+.hybrid-orbital{display:grid;text-align:center;gap:1px}
+.hybrid-orbital b{padding:2px;color:#e3efff;border:1px solid #5b7c9a;border-radius:4px;font-size:.88rem}
+.hybrid-transition{margin:5px 0;color:#9ef0cd}
+.hybrid-lobe{fill:#67f1bf48;stroke:#8cecc8;stroke-width:1.4}
+.substance-rotating.is-hybrid .bond-atom[data-atom=H]{--element-fill:#84b9ff36;--element-stroke:#a8cdff}
+.substance-rotating[data-view=cage] .cage-short{stroke:#9cf4d0;stroke-width:2.5}
+.substance-rotating[data-view=cage] .cage-long{stroke:#f6cb9d;stroke-dasharray:3 2}
+
 .bond-line.is-emphasized{stroke:#9bffcf;stroke-width:4}
 .substance-rotating[data-view=cage] .bond-line.is-emphasized{stroke:#9bffcf;stroke-width:3}
-.substance-rotating[data-view=cage] .bond-line.is-cage-system{stroke:#bba2ff;stroke-width:2}
 .substance-rotating[data-view=cage] .bond-atom.is-cage-focus circle{fill:#9bffcf;stroke:#e2fff0}
+.methane-measures{pointer-events:none}
+.methane-angle,.methane-distance{fill:none;stroke-width:1.55;stroke-linecap:round;stroke-linejoin:round}
+.methane-angle{stroke:#f4c593}
+.methane-distance{stroke:#9fe4cf}
+
+.methane-views{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
