@@ -3,6 +3,8 @@ import {api,loginCard,teacherReports,studentAccounts,submissionCard,accountActio
 import {bindGames} from './lab-games.js';
 import {findSubstances,openSubstance,prettyFormula,relatedSubstanceSearch} from './substances.js';
 import {atlasLook,atlasModes} from './table-modes.js';
+import {mountBiology} from './biology-explorer.js';
+import {mountPhysics} from './physics-explorer.js';
 
 const $=(s,root=document)=>root.querySelector(s);
 const el=(tag,cls,content)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(content!==undefined)n.textContent=content;return n};
@@ -15,7 +17,7 @@ const config=(str)=>str.replace(/([spdf])(\d+)/g,(_,l,k)=>l+[...k].map(d=>sup[d]
 const cats={alkali:'Щелочные металлы',earth:'Щёлочноземельные',transition:'Переходные металлы',post:'Другие металлы',metalloid:'Металлоиды',nonmetal:'Неметаллы',noble:'Благородные газы',lanth:'Лантаноиды',act:'Актиноиды',unknown:'Класс не установлен'};
 const bySymbol=new Map();
 let elements,isotopes,current,assignments,tableMounted=false;
-let homeworkPreview=null;
+let homeworkPreview=null,biologyExplorer=null,physicsExplorer=null;
 let service={mode:'local'},session={signedIn:false,teacher:false},routing=0;
 const hosted=()=>service.mode==='hosted';
 const integrated=()=>service.mode!=='local';
@@ -816,6 +818,7 @@ async function route(){
   homeworkButton.hidden=!['table','homework','archive'].includes(active);
   const subject=active==='biology'||active==='physics'?active:'chemistry';
   document.body.dataset.subject=subject;
+  if(subject!=='biology')biologyExplorer?.pause();
   const logo=$('#subject-logo'), logoPath='art/brand/'+subject+'.webp';
   if(logo.getAttribute('src')!==logoPath)logo.setAttribute('src',logoPath);
   $('.role-switch').hidden=integrated();
@@ -831,7 +834,13 @@ async function route(){
       $('#table-target').append(makeTable());
       tableMounted=true;
     }
-  }else if(['biology','physics'].includes(active))return;
+  }else if(active==='biology'){
+    biologyExplorer??=mountBiology($('#biology-explorer'));
+    return;
+  }else if(active==='physics'){
+    physicsExplorer??=mountPhysics($('#physics-explorer'));
+    return;
+  }
   else if(active==='homework'){
     if(hosted()){
       const a=assignments.find(x=>x.id===id)||current,target=$('#view-homework');

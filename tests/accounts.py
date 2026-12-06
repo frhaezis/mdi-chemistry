@@ -6,6 +6,7 @@ import subprocess
 import sys
 from playwright.sync_api import sync_playwright, expect
 from game_checks import check_games
+from explorer_checks import check_explorers, check_mobile_explorers
 from atlas_checks import check_atlas
 from bond_checks import check_bonds, check_mobile_substance_search
 ROOT=Path(__file__).resolve().parents[1]
@@ -26,11 +27,14 @@ try:
         game_page.goto(url)
         check_atlas(game_page)
         check_bonds(game_page)
+        check_explorers(game_page)
         check_games(game_page)
         game_page.close()
         mobile_search = browser.new_page(viewport={'width':390,'height':844},has_touch=True,is_mobile=True)
         mobile_search.goto(url)
         check_mobile_substance_search(mobile_search)
+        mobile_search.goto(url)
+        check_mobile_explorers(mobile_search)
         mobile_search.close()
         about = browser.new_page(viewport={'width':390,'height':844})
         about.route('https://vkvideo.ru/video_ext.php?*',lambda route: route.fulfill(

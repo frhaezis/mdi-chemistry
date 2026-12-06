@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="laboratory.css">
   <link rel="stylesheet" href="periodic-atlas.css">
   <link rel="stylesheet" href="substances.css">
+  <link rel="stylesheet" href="explorers.css">
   <script type="module" src="app.js"></script>
 </head>
 <body>
@@ -48,10 +49,12 @@
       <div id="table-target"></div>
     </section>
     <section id="view-biology" hidden>
+      <h1 class="subject-heading-hidden">Биология</h1>
+      <div id="biology-explorer" class="subject-explorer"></div>
+      <div class="subject-workshop-secondary">
       <header class="lab-hero">
         <div class="lab-copy">
           <p class="lab-kicker">Лаборатория <span></span> Живые системы</p>
-          <h1 class="subject-heading-hidden">Биология</h1>
           <p class="lab-intro">Начни с клетки. Узнай, где в ней хранятся хромосомы, собираются белки и образуются сахара из углекислого газа и воды.</p>
         </div>
         <figure class="lab-plate"><img src="art/cell.svg" alt="" width="620" height="420"><figcaption>Растительная клетка · учебная схема</figcaption></figure>
@@ -60,12 +63,15 @@
         <div><p class="lab-kicker">Мини-игра <span></span> 6 раундов</p><h2 id="biology-practice">Кто работает в клетке?</h2><p>Выбери структуру по её задаче и найди её на схеме.</p></div>
         <button class="lab-action" type="button" data-game="biology">Начать игру</button>
       </section>
+      </div>
     </section>
     <section id="view-physics" hidden>
+      <h1 class="subject-heading-hidden">Физика</h1>
+      <div id="physics-explorer" class="subject-explorer"></div>
+      <div class="subject-workshop-secondary">
       <header class="lab-hero">
         <div class="lab-copy">
           <p class="lab-kicker">Лаборатория <span></span> Силы и движение</p>
-          <h1 class="subject-heading-hidden">Физика</h1>
           <p class="lab-intro">Что перевесит: тяжёлый груз рядом с опорой или лёгкий на дальнем конце? Проверь, как работает рычаг.</p>
         </div>
         <figure class="lab-plate"><img src="art/lever.svg" alt="" width="620" height="420"><figcaption>Рычаг · масса и расстояние до опоры</figcaption></figure>
@@ -74,6 +80,7 @@
         <div><p class="lab-kicker">Мини-игра <span></span> 6 раундов</p><h2 id="physics-practice">Что перевесит?</h2><p>Сделай прогноз. Рычаг покажет результат, а под схемой появится расчёт.</p></div>
         <button class="lab-action" type="button" data-game="physics">Начать игру</button>
       </section>
+      </div>
     </section>
     <section id="view-homework" hidden></section>
     <section id="view-archive" hidden></section>
@@ -102,7 +109,14 @@
     <p>Английские названия сверены с <a href="https://iupac.org/what-we-do/periodic-table-of-elements/" target="_blank" rel="noopener">таблицей IUPAC</a>. В латинской строке используются традиционные или современные формы из <a href="https://en.wiktionary.org/wiki/Appendix:Chemical_elements_in_Latin" target="_blank" rel="noopener">справочника латинских названий</a> и <a href="https://www.chem.msu.ru/rus/school/zhukov1/02.html" target="_blank" rel="noopener">учебника химии</a>. Написание в двух языках может совпадать.</p>
     <p>Нумерация групп и вынос лантаноидов и актиноидов сверены с <a href="https://iupac.org/what-we-do/periodic-table-of-elements/" target="_blank" rel="noopener">таблицей IUPAC</a>. В режиме блоков показан вариант с Lu и Lr в d-блоке (группа 3), один из вариантов, разобранных в <a href="https://iupac.org/wp-content/uploads/2021/04/ChemInt_Jan2021_PP.pdf" target="_blank" rel="noopener">отчёте проекта IUPAC</a>. Гелий находится в группе 18, но относится к s-блоку (1s²).</p>
     <p>Запись масс в квадратных скобках означает массовое число одного из изотопов, а не стандартный атомный вес. Справочник по обозначениям — <a href="https://iupac.org/what-we-do/periodic-table-of-elements/" target="_blank" rel="noopener">IUPAC</a>. Для самых тяжёлых элементов конфигурации могут быть расчётными.</p>
-    <p>Кольца модели показывают распределение по уровням, а не траектории. Облака и срезы показывают формы орбиталей в модели водорода. В общей схеме формы занятых орбиталей совмещены и условно масштабированы, чтобы внутренние уровни были различимы. Это не расчёт для выбранного многоэлектронного атома. Основы описаны в <a href="https://openstax.org/books/chemistry-2e/pages/6-3-development-of-quantum-theory" target="_blank" rel="noopener">OpenStax Chemistry 2e</a>.</p></div>
+    <p>Кольца модели показывают распределение по уровням, а не траектории. Облака и срезы показывают формы орбиталей в модели водорода. В общей схеме формы занятых орбиталей совмещены и условно масштабированы, чтобы внутренние уровни были различимы. Это не расчёт для выбранного многоэлектронного атома. Основы описаны в <a href="https://openstax.org/books/chemistry-2e/pages/6-3-development-of-quantum-theory" target="_blank" rel="noopener">OpenStax Chemistry 2e</a>.</p>
+    <div class="explorer-sources">
+      <h3>Биология</h3>
+      <p>Клеточные модели, эволюция, генетика и деление — по <a href="https://openstax.org/details/books/biology-2e" target="_blank" rel="noopener">OpenStax Biology 2e</a>. Этапы, формы и расстояния на схемах условны.</p>
+      <h3>Физика</h3>
+      <p>Космологические эпохи и первые звёзды — по <a href="https://science.nasa.gov/universe/overview/" target="_blank" rel="noopener">NASA</a>. Частицы и взаимодействия — по <a href="https://home.cern/science/physics/standard-model" target="_blank" rel="noopener">CERN</a>. Временная шкала нелинейна, размеры объектов условны. Гипотезы отмечены отдельно.</p>
+    </div>
+    </div>
   </dialog>
   <noscript>Для таблицы и практикума требуется JavaScript.</noscript>
 </body>

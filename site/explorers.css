@@ -1,0 +1,107 @@
+.subject-explorer{display:grid;gap:12px;min-width:0}
+.subject-explorer :is(h2,h3,h4,p){margin-block:0}
+.ex-heading{display:grid;gap:5px;margin-bottom:1px}
+.ex-heading h2{font-size:clamp(1.42rem,3vw,2.4rem);line-height:1.13}
+.ex-kicker,.cosmo-band-kicker{font-size:.72rem;font-weight:770;letter-spacing:.105em;color:var(--accent)}
+.ex-tab-panel{display:grid;gap:10px;min-width:0}
+.ex-tools,.ex-steps,.ex-legend{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.ex-tools .ex-action,.ex-steps .ex-action{min-height:40px}
+.ex-action{overflow-wrap:anywhere;line-height:1.24;background:var(--panel2);border-color:var(--lab-border);color:var(--text);cursor:pointer}
+.ex-action:is(:hover,[aria-pressed=true]),.ex-action:focus-visible{background:color-mix(in srgb,var(--accent) 18%,var(--lab-dark));border-color:var(--accent);color:var(--text)}
+.ex-action[aria-pressed=true]{box-shadow:inset 0 -2px 0 color-mix(in srgb,var(--accent) 64%,transparent)}
+.ex-action:disabled{opacity:.42;cursor:not-allowed}
+.ex-action:focus-visible,.ex-field select:focus-visible,.ex-slider input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.ex-tab-panel[hidden],.ex-tools[hidden],.ex-steps[hidden]{display:none}
+.ex-stage-row{display:grid;grid-template-columns:minmax(0,2.45fr) minmax(222px,1fr);gap:10px;align-items:start;min-width:0}
+.ex-visual,.ex-side-stack,.ex-readout,.ex-panel{min-width:0;display:grid;gap:9px}
+.ex-readout,.ex-panel{background:color-mix(in srgb,var(--panel) 90%,var(--lab-dark));padding:12px 14px;border:1px solid var(--lab-border);border-radius:11px}
+.ex-readout h3{font-size:1.08rem;line-height:1.22}.ex-readout h4{margin:0}
+.ex-readout p,.ex-panel p,.ex-heading p,.ex-figure-note,.ex-visual>p{color:var(--muted);max-width:90ch}
+.ex-visual>p,.ex-figure-note{padding:0 2px}
+.ex-source{width:fit-content;color:var(--accent);text-underline-offset:.2em;font-size:.86rem}
+.ex-canvas{display:block;width:100%;height:auto;color:var(--text);border-radius:12px;border:1px solid var(--lab-border);
+  background:radial-gradient(ellipse at 42% 42%,var(--lab-glow),var(--lab-dark) 86%);overflow:hidden}
+.ex-pan{width:100%;overflow-x:auto;border:1px solid var(--lab-border);border-radius:13px;
+  background:var(--lab-dark);overscroll-behavior-x:contain;scrollbar-color:var(--lab-border) var(--lab-dark)}
+.ex-pan .ex-canvas{border:0;border-radius:0}
+.ex-scale{padding:4px 7px;text-align:center;min-width:64px;color:var(--muted);font-size:.85rem;font-variant-numeric:tabular-nums}
+.ex-hot{cursor:pointer;outline:none}
+.ex-hot:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.ex-hot:hover,.ex-hot.is-chosen{filter:drop-shadow(0 0 5px color-mix(in srgb,var(--accent) 58%,transparent))}
+.ex-hot>.ex-svg-label{pointer-events:none}
+.ex-svg-label{fill:var(--text);font:650 13px system-ui}
+.ex-dual{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.ex-dialog{width:min(720px,calc(100% - 24px));max-height:calc(100% - 36px);padding:0;border:1px solid var(--lab-border);border-radius:14px;background:var(--lab-dark);color:var(--text)}
+.ex-dialog::backdrop{background:#070c12c9}
+.ex-dialog-body{position:relative;display:grid;gap:11px;padding:20px}
+.ex-dialog-body>h3{margin:0;padding-right:42px;font-size:clamp(1.25rem,3.8vw,1.9rem);line-height:1.2}
+.ex-dialog-body>p{margin:0}
+.ex-dialog-close{position:absolute;top:10px;right:10px;font-size:1.25rem}
+.ex-dialog-body>.ex-action:not(.ex-dialog-close){justify-self:start}
+.ex-slider,.ex-field{display:flex;align-items:center;flex-wrap:wrap;gap:8px;color:var(--muted);font-size:.9rem}
+.ex-field select{color:var(--text);background:var(--panel2);border:1px solid var(--lab-border);border-radius:7px;min-height:39px;padding:4px 8px}
+.ex-slider input{accent-color:var(--accent);flex:1;min-width:100px}
+.bio-tree-art{min-width:910px;max-height:585px;background:
+  linear-gradient(90deg,transparent 19.9%,#a7e8ad16 20%,transparent 20.1%,transparent 44.9%,#a7e8ad12 45%,transparent 45.1%),
+  radial-gradient(ellipse at 76% 57%,#274730,#11251d 74%)}
+.bio-line{stroke:#82cda5;stroke-width:1.9}
+.bio-line.is-endo{stroke:#f3d683;stroke-dasharray:6 4;stroke-width:3}
+.bio-line.is-hypothesis{stroke:#d8bceb;stroke-dasharray:2 5}
+.bio-tree-node.is-dim,.bio-line.is-dim,.cosmo-epoch.is-dim{opacity:.32}
+.bio-tree-node.is-dim:focus-visible,.bio-tree-node.is-dim:hover,.cosmo-epoch.is-dim:focus-within,.cosmo-epoch.is-dim:hover{opacity:.83}
+.ex-action.is-dim{opacity:.68}
+.bio-node-face{fill:#16382b;stroke:#77b693;stroke-width:1.2}
+.bio-tree-node.is-chosen .bio-node-face,.bio-tree-node:hover .bio-node-face{fill:#2b5741;stroke:#cfef9f;stroke-width:2}
+.bio-node-title{fill:#edf7ed;font:650 12px system-ui}
+.bio-key{display:flex;gap:6px;align-items:center;color:var(--muted);font-size:.83rem}
+.bio-key::before{content:'';display:block;width:25px;border-top:2px solid #82cda5}
+.bio-key.is-endo::before{border-top:2px dashed #f3d683}
+.bio-key.is-hypothesis::before{border-top:2px dotted #d8bceb}
+.bio-tree-icon{overflow:visible}
+.bio-full-cell{min-height:285px;background:
+  repeating-linear-gradient(90deg,transparent 0 33px,#acdfb20c 33px 34px),
+  repeating-linear-gradient(0deg,transparent 0 33px,#acdfb20c 33px 34px),
+  radial-gradient(ellipse at center,#254c37,#10241b 78%)}
+.bio-cell-fill{cursor:pointer}.bio-cell-edge{pointer-events:stroke}
+.bio-organelle{touch-action:none;user-select:none;-webkit-user-select:none}
+.bio-full-cell .bio-organelle.is-chosen{filter:drop-shadow(0 0 8px #f7f0a3)}
+.bio-thumbnail{max-height:235px}
+.ex-mini-num{text-anchor:middle;fill:#d4fac0;font:750 16px system-ui}
+.bio-org-detail{max-height:200px}
+.ex-flow{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.ex-flow .ex-action{display:grid;gap:6px;text-align:left;min-height:64px}
+.ex-flow .ex-action strong{font-size:.95rem}
+.bio-molecule-canvas,.bio-cycle-canvas{background:radial-gradient(ellipse,#234b3b,#11281e 73%)}
+.bio-molecule-canvas .ex-hot.is-chosen{filter:drop-shadow(0 0 7px #f9d98b)}
+.bio-punnett{border-collapse:separate;border-spacing:4px;text-align:center;min-width:0;width:100%;font-size:.88rem}
+.bio-punnett th{color:var(--muted);font-weight:650}
+.bio-punnett .ex-action{width:100%;min-width:0;min-height:44px;padding-inline:4px}
+.bio-stat{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 8px;font-size:.86rem}
+.bio-stat progress{grid-column:1/-1;width:100%;height:8px;accent-color:var(--accent)}
+.cosmo-board{display:grid;gap:10px}
+.cosmos-timeline{min-width:960px;border:none;background:radial-gradient(ellipse at 10% 47%,#562e48,#25213d 48%,#15172b 100%)}
+.cosmos-zoom{background:radial-gradient(ellipse at 32% 40%,#4c314e,#17172c 82%)}
+.cosmo-band-kicker{fill:#ebd6b7;font:700 10px system-ui;letter-spacing:.11em}
+.cosmo-band-hit rect{transition:fill-opacity .16s}
+.cosmo-band-hit:hover rect{fill-opacity:.16}
+.cosmo-epoch-label{fill:#fff0dd;font:730 15px system-ui}
+.cosmo-epoch-time{fill:#ded0e5;font:590 12px system-ui}
+.cosmos-object-label{fill:#fbf0ff;font:650 12px system-ui;pointer-events:none}
+.cosmos-object.is-chosen .cosmo-object-ring,.cosmos-object:is(:hover,:focus-visible) .cosmo-object-ring{stroke:var(--accent);stroke-opacity:1;stroke-width:2}
+.cosmos-illustration{pointer-events:none}
+.ex-action[data-epoch][aria-pressed=true]{border-color:var(--epoch-tone);box-shadow:inset 0 -2px 0 var(--epoch-tone)}
+.cosmos-card-art{background:radial-gradient(ellipse at 42% 50%,#493255,#1b1a34 72%)}
+.cosmo-particle-symbol{fill:#15172a;font:750 16px system-ui}
+.subject-workshop-secondary{margin-top:22px;border-top:1px solid var(--line);padding-top:12px}
+.subject-workshop-secondary .lab-hero{min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(150px,350px)}
+.subject-workshop-secondary .lab-copy{padding:16px 21px}
+.subject-workshop-secondary .lab-plate img{max-height:160px;object-fit:contain}
+.subject-workshop-secondary .lab-practice{margin-top:8px}
+@media(max-width:850px){.ex-stage-row{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:590px){
+  .ex-flow{grid-template-columns:repeat(2,minmax(0,1fr))}.ex-dual{grid-template-columns:minmax(0,1fr)}
+  .subject-workshop-secondary .lab-hero{grid-template-columns:minmax(0,1fr)}
+  .ex-dialog-body{padding:14px}.ex-action{min-height:40px}.ex-readout,.ex-panel{padding:10px}
+  .bio-full-cell{min-height:205px}.cosmos-timeline,.bio-tree-art{min-width:800px}
+}
+@media(prefers-reduced-motion:reduce){.cosmo-band-hit rect{transition:none}}
