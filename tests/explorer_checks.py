@@ -28,7 +28,11 @@ def check_explorers(page, shots=None):
         cell.get_by_role('button', name=name, exact=True).click()
         expect(cell.locator('svg [data-structure='+present+']').first).to_be_visible()
         expect(cell.locator('svg [data-structure='+absent+']')).to_have_count(0)
-    org = cell.locator('svg [data-structure=chloroplast]').first
+    cell.get_by_role('button', name='Животная', exact=True).click()
+    expect(cell.locator('.bio-mammal-plate image')).to_have_attribute('href','art/animal-cell-cutaway.webp')
+    overlay = cell.get_by_role('complementary',name='Выбранная структура')
+    expect(overlay).not_to_be_visible()
+    org = cell.locator('svg [data-structure=mitochondrion]').first
     initial = org.get_attribute('transform')
     box = org.bounding_box()
     x,y=box['x']+box['width']/2,box['y']+box['height']/2
@@ -36,11 +40,23 @@ def check_explorers(page, shots=None):
     page.mouse.down()
     page.mouse.move(x+18,y-12,steps=6)
     page.mouse.up()
-    assert org.get_attribute('transform') != initial
-    cell.get_by_role('button', name='Сброс положения', exact=True).click()
+    assert org.get_attribute('transform') == initial
+    cell.get_by_role('button', name='+ Приблизить', exact=True).click()
+    expect(org).to_have_attribute('transform',initial)
+    cell.get_by_role('button', name='Сброс масштаба', exact=True).click()
     expect(org).to_have_attribute('transform',initial)
     if shots: page.screenshot(path=shots/'biology-cell-atlas.png')
+    if overlay.is_visible():
+        overlay.get_by_role('button',name='Закрыть подсказку о структуре').click()
+    expect(overlay).not_to_be_visible()
+    frame = cell.locator('.bio-cell-stage').bounding_box()
+    cell.get_by_text('Указатель структур',exact=True).click()
     cell.get_by_role('group', name='Структуры клетки').get_by_role('button',name='Ядро',exact=True).click()
+    expect(overlay).to_be_visible()
+    assert cell.locator('.bio-cell-stage').bounding_box()['width'] == frame['width']
+    expect(cell.locator('svg [data-structure=nucleus]')).to_have_attribute('aria-pressed','true')
+    expect(page.get_by_role('dialog', name='Ядро', exact=True)).not_to_be_visible()
+    cell.get_by_role('button',name='Открыть карточку →',exact=True).click()
     page.get_by_role('dialog', name='Ядро', exact=True).locator('[data-nuclear-structure=chromatin]').press('Enter')
     chromatin = page.get_by_role('dialog', name='Хроматин', exact=True)
     chromatin.get_by_role('button',name='ДНК',exact=True).click()
@@ -138,7 +154,9 @@ def check_mobile_explorers(page):
     bio.get_by_role('button',name='Клетка',exact=True).tap()
     panel=bio.locator('[data-bio-panel=cell]')
     panel.get_by_role('button',name='Животная',exact=True).tap()
+    panel.get_by_text('Указатель структур',exact=True).tap()
     panel.get_by_role('group',name='Структуры клетки').get_by_role('button',name='Лизосома',exact=True).tap()
+    panel.get_by_role('button',name='Открыть карточку →',exact=True).tap()
     expect(page.get_by_role('dialog',name='Лизосома')).to_be_visible()
     page.get_by_role('button',name='Закрыть карточку').tap()
     page.get_by_role('link',name='Физика',exact=True).tap()

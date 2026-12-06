@@ -260,6 +260,7 @@ export function mountBiology(root){
     if(key!=='molecule')molecule.stop();
     if(key!=='cycle')cycle.stop();
     active=key;
+    root.dataset.bioView=key;
     if(key==='cell'&&detail)cell.choose(detail);
     if(key==='molecule'&&detail)molecule.select(detail);
     for(const [id,panel] of panels){panel.hidden=id!==active;pressed(tabs.get(id),id===active)}

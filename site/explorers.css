@@ -105,3 +105,48 @@
   .bio-full-cell{min-height:205px}.cosmos-timeline,.bio-tree-art{min-width:800px}
 }
 @media(prefers-reduced-motion:reduce){.cosmo-band-hit rect{transition:none}}
+
+/* Section plates keep the drawing and its annotation in the same visual field. */
+.bio-full-cell{background:radial-gradient(ellipse at 49% 49%,#1d3429,#0d1817 80%);box-shadow:inset 0 0 95px #07151299}
+.bio-plate-caption{fill:#b8c6a9;font:650 8.5px system-ui;letter-spacing:.13em}
+.bio-cut-label{fill:#ffe9b7;font:640 12px system-ui;paint-order:stroke;stroke:#0b1c19;stroke-width:3px;stroke-linejoin:round}
+.bio-nuclear-plate{max-height:287px;background:radial-gradient(ellipse,#44334d,#152525 75%)}
+.bio-nuclear-plate .bio-cut-label{font-size:13px}
+.bio-full-cell .bio-organelle.is-chosen{filter:drop-shadow(0 0 4px #f7e3a9aa)}
+.bio-full-cell .bio-organelle{touch-action:auto}
+.bio-full-cell.bio-mammal-plate{background:#020513;max-height:min(67vh,680px)}
+.bio-mammal-plate .bio-plate-caption{fill:#c5d5e9;font-size:9.2px}
+.bio-mammal-plate .bio-cut-label{fill:#fff4d6;stroke:#040817;font-size:12px}
+.bio-plate-hit{fill:transparent;stroke:transparent;stroke-width:3}
+.bio-plate-target:is(:hover,:focus-visible) .bio-plate-hit{fill:#eddbff12;stroke:#dbe8ffae}
+.bio-plate-target.is-chosen .bio-plate-hit{fill:#ffedc410;stroke:#ffe2ae9a}
+@media(max-width:590px){.bio-full-cell.bio-mammal-plate{max-height:none;min-height:0}}
+
+/* The cutaway owns the canvas. Its card never takes up a layout column. */
+#biology-explorer[data-bio-view=cell]>.ex-heading{display:none}
+#biology-explorer[data-bio-view=cell]>.ex-tools{flex-wrap:nowrap;overflow-x:auto;padding:2px;scrollbar-width:thin}
+#biology-explorer[data-bio-view=cell]>.ex-tools>button{flex:none}
+.bio-cell-stage{position:relative;min-width:0;isolation:isolate}
+.bio-cell-stage>.bio-full-cell{max-height:min(74dvh,800px);background:#10211c}
+.bio-cell-stage>.bio-mammal-plate{background:#020513}
+.bio-cell-overlay{position:absolute;z-index:2;inset:12px 12px auto auto;width:min(320px,42%);padding:11px 13px;
+  background:color-mix(in srgb,var(--lab-dark) 94%,transparent);box-shadow:0 12px 32px #02070caa;max-height:calc(100% - 24px);overflow:auto}
+.bio-cell-overlay[hidden]{display:none}
+.bio-card-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.bio-card-heading .bio-card-close{min-width:34px;min-height:34px;padding:2px 6px;font-size:1.15rem;flex:none}
+.bio-cell-toolbar,.bio-cell-footnote{display:flex;align-items:center;justify-content:space-between;gap:8px 14px;min-width:0;flex-wrap:wrap}
+.bio-cell-toolbar .ex-tools{min-width:0}
+.bio-cell-footnote{align-items:flex-start;color:var(--muted)}
+.bio-cell-index{font-size:.87rem;max-width:100%}
+.bio-cell-index summary{color:var(--accent);cursor:pointer}
+.bio-cell-index .ex-tools{margin-top:8px}
+@media(max-width:590px){
+  .bio-cell-stage>.bio-full-cell{max-height:none;min-height:0}
+  .bio-nuclear-plate .bio-cut-label{font-size:15px}
+  .bio-cell-overlay{inset:auto 7px 7px 7px;width:auto;max-height:calc(100% - 14px);padding:7px 10px;gap:5px}
+  .bio-cell-overlay p{font-size:.77rem}
+  .bio-cell-overlay>.ex-action{min-height:36px}
+  .bio-cell-toolbar{display:grid;grid-template-columns:minmax(0,1fr)}
+  .bio-cell-toolbar .ex-tools{flex-wrap:nowrap;overflow-x:auto;padding:2px 2px 5px;scrollbar-width:thin}
+  .bio-cell-toolbar .ex-tools>*{flex:none}
+}
