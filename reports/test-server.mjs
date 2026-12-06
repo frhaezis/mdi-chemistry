@@ -1,5 +1,6 @@
 import http from 'node:http';
 import {Readable} from 'node:stream';
+import {readFile} from 'node:fs/promises';
 import {randomUUID} from 'node:crypto';
 const pages=process.argv.includes('--pages');
 const pagesR2=process.argv.includes('--pages-r2');
@@ -24,12 +25,21 @@ const bucket={
     return {objects:rows.slice(offset,offset+limit).map(x=>x.meta),truncated:offset+limit<rows.length,cursor:String(offset+limit)};
   }
 };
+const pagesAssets={async fetch(request){
+  const path=new URL(request.url).pathname;
+  if(!/^\/physics\/carousel\/[a-z0-9-]+\.webp$/.test(path))return new Response(null,{status:404});
+  const dir=pagesR2?'pages-r2':'pages';
+  try {
+    const file=await readFile(new URL('./dist/'+dir+path,import.meta.url));
+    return new Response(request.method==='HEAD'?null:file,{headers:{'Content-Type':'image/webp'}});
+  }catch{return new Response(null,{status:404})}
+}};
 const server=http.createServer(async(req,res)=>{
   try{
     const method=req.method;
     const body=['GET','HEAD'].includes(method)?undefined:Readable.toWeb(req);
     const request=new Request('http://'+req.headers.host+req.url,{method,headers:req.headers,body,duplex:'half'});
-    const response=await worker.fetch(request,{BUCKET:bucket,DB:db,AUTH_SECRET:'test-only-key',TEACHER_PASSWORD:'teacher-test-90'});
+    const response=await worker.fetch(request,{ASSETS:pagesAssets,BUCKET:bucket,DB:db,AUTH_SECRET:'test-only-key',TEACHER_PASSWORD:'teacher-test-90'});
     res.writeHead(response.status,Object.fromEntries(response.headers));
     res.end(Buffer.from(await response.arrayBuffer()));
   }catch(error){res.writeHead(500).end(String(error))}

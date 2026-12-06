@@ -7,12 +7,21 @@ const site=join(root,'../site');
 const dist=join(root,'dist');
 const types={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.json':'application/json; charset=utf-8','.svg':'image/svg+xml','.md':'text/plain; charset=utf-8'};
 const binaryTypes={'.webp':'image/webp'};
+const pagesR2=process.argv.includes('--pages-r2');
+const pagesDir=pagesR2?'pages-r2':process.argv.includes('--pages')?'pages':null;
 const assets={};
 async function walk(path,prefix=''){
   for(const x of await readdir(path,{withFileTypes:true})){
     if(x.isDirectory())await walk(join(path,x.name),prefix+'/'+x.name);
     else{
       const ext=extname(x.name),key=prefix+'/'+x.name;
+      // Serve the large carousel textures as Pages assets, outside the Worker bundle.
+      if(pagesDir && prefix==='/physics/carousel' && ext==='.webp'){
+        const target=join(dist,pagesDir,prefix);
+        await mkdir(target,{recursive:true});
+        await copyFile(join(path,x.name),join(target,x.name));
+        continue;
+      }
       if(types[ext])assets[key]={type:types[ext],body:await readFile(join(path,x.name),'utf8')};
       else if(binaryTypes[ext])assets[key]={type:binaryTypes[ext],base64:await readFile(join(path,x.name),'base64')};
     }
@@ -26,14 +35,13 @@ const auth=await readFile(join(root,'worker/auth.js'),'utf8');
 const worker=await readFile(join(root,'worker/api.js'),'utf8');
 const source=auth+'\n'+worker+'\nconst assets = '+JSON.stringify(assets)+';\n';
 const app='application(assets, JSON.parse(assets["/data/homework.json"].body))';
-const pagesR2=process.argv.includes('--pages-r2');
-if(process.argv.includes('--pages')||pagesR2){
-  const dir=join(dist,pagesR2?'pages-r2':'pages');
+if(pagesDir){
+  const dir=join(dist,pagesDir);
   const storage=pagesR2?'':await readFile(join(root,'cloudflare/d1.js'),'utf8');
   const bucket=pagesR2?'env.BUCKET':'env.DB?d1Bucket(env.DB):null';
   await mkdir(dir,{recursive:true});
   await writeFile(join(dir,'_worker.js'),source+storage+'\nconst deployed='+app+';\n'+
-    `export default {fetch(request,env){return deployed.fetch(request,{BUCKET:${bucket},AUTH_SECRET:env.AUTH_SECRET,TEACHER_PASSWORD:env.TEACHER_PASSWORD})}};\n`);
+    `export default {fetch(request,env){return deployed.fetch(request,{ASSETS:env.ASSETS,BUCKET:${bucket},AUTH_SECRET:env.AUTH_SECRET,TEACHER_PASSWORD:env.TEACHER_PASSWORD})}};\n`);
   await copyFile(join(root,'cloudflare/fallback.html'),join(dir,'index.html'));
 }else{
   await mkdir(join(dist,'server'),{recursive:true});

@@ -150,3 +150,13 @@
   .bio-cell-toolbar .ex-tools{flex-wrap:nowrap;overflow-x:auto;padding:2px 2px 5px;scrollbar-width:thin}
   .bio-cell-toolbar .ex-tools>*{flex:none}
 }
+
+.physics-carousel {
+  display: block;
+  width: 100%;
+  height: max(390px, calc(100svh - 6rem));
+  border: 0;
+  border-radius: 12px;
+  margin-bottom: 1.25rem;
+  background: #191420;
+}
