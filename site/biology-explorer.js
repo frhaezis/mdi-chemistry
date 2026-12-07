@@ -257,6 +257,7 @@ export function mountBiology(root){
   const state={group:'all',selected:null},tabs=new Map();
   let active='evolution';
   function jump(key,detail){
+    if(key!=='cell')cell.pause();
     if(key!=='molecule')molecule.stop();
     if(key!=='cycle')cycle.stop();
     active=key;
@@ -277,5 +278,5 @@ export function mountBiology(root){
   root.replaceChildren(append(node('div','ex-heading'),node('div','ex-kicker','ЖИВЫЕ СИСТЕМЫ / АТЛАС'),node('h2','','От первых клеток к наследственности'),
     p('Начни с древа жизни или выбери лабораторию. Связанные карточки сохраняют контекст.')),bar,...panels.values());
   jump('evolution');
-  return {pause(){molecule.stop();cycle.stop()}};
+  return {pause(){cell.pause();molecule.stop();cycle.stop()}};
 }

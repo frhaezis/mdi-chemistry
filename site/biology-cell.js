@@ -1,5 +1,6 @@
 import {append,node,svg,text,canvas,hot,action,pressed,p,link,readout,controls} from './explorer-ui.js';
 import {cellTypes,structures,biologySources} from './data/biology-atlas.js';
+import {cellDelivery} from './biology-delivery.js';
 import {platePaint,paintCellTissue,detailedOrganelle} from './biology-plates.js';
 
 const palette={wall:'#bbe698',membrane:'#83e1a8',cytoplasm:'#75c8a9',ribosome:'#e9ca83',nucleoid:'#c3aeff',plasmid:'#f0a3b6',flagellum:'#8fe3be',archaellum:'#e0d19a',nucleus:'#d6b7ff',envelope:'#d6b7ff',pore:'#f5d889',nucleolus:'#f2a6d8',chromatin:'#c1d9ff',chromosome:'#d6b7ff',dna:'#a8d7ff',mitochondrion:'#ffb38a',er:'#8fd6f3',golgi:'#ed9dbb',cytoskeleton:'#a3dfc5',vesicle:'#d8eb98',chloroplast:'#c1f180',vacuole:'#9fddc4',lysosome:'#f0ce84'};
@@ -124,6 +125,7 @@ export function cellThumbnail(type){
 }
 export function createCellLab(modelHost,dialog,jump){
   let type='animal',selected=null,zoom=1,selectedTool,scene,stageSVG;
+  const delivery=cellDelivery();
   let focusLayer=null, engaged=null, opener=null;
   const layout=()=>layouts[type];
   const nuclearParts=['envelope','pore','nucleolus','chromatin'];
@@ -241,7 +243,11 @@ export function createCellLab(modelHost,dialog,jump){
     stageSVG=svgModel;
     const transform=()=> 'translate(380 '+center+') scale('+zoom+') translate(-380 '+(-center)+')';
     scene=svg('g',{transform:transform()});
-    if(animal)scene.append(animalPlate(select));
+    if(animal){
+      const plate=animalPlate(select);
+      plate.append(delivery.layer);
+      scene.append(plate);
+    }
     else{
       const bound=boundaries[type],kit=platePaint(svgModel);
       const shape=svg('path',{d:bound,fill:'transparent',stroke:'none'});
@@ -284,13 +290,20 @@ export function createCellLab(modelHost,dialog,jump){
     const toolbar=append(node('div','bio-cell-toolbar'),controls('Тип клетки',...types),
       controls('Масштаб разреза',action('− Отдалить',()=>setZoom(-.2)),zoomStatus,action('+ Приблизить',()=>setZoom(.2)),
         action('Сброс масштаба',()=>setZoom(1-zoom))));
+    const routeToggle=action('Синтез и доставка фермента',()=>{
+      const opening=delivery.panel.hidden;
+      if(opening){closeReadout();delivery.open();}
+      else delivery.close();
+      pressed(routeToggle,opening);
+    });
+    if(animal)toolbar.append(controls('Процессы клетки',routeToggle));
     const index=append(node('details','bio-cell-index'),node('summary','','Указатель структур'),strip);
     const hint=p('Нажми на структуру, чтобы рассмотреть её. Размеры условны.');
-    modelHost.replaceChildren(stage,toolbar,append(node('div','bio-cell-footnote'),hint,index));
+    modelHost.replaceChildren(stage,toolbar,...(animal?[delivery.panel]:[]),append(node('div','bio-cell-footnote'),hint,index));
     select(selected,false);
   }
   function choose(id){
-    if(type!==id||!stageSVG){type=id;zoom=1;engaged=null;selected=null;opener=null;draw()}
+    if(type!==id||!stageSVG){delivery.close();type=id;zoom=1;engaged=null;selected=null;opener=null;draw()}
   }
-  return {choose,draw,openStructure};
+  return {choose,draw,openStructure,pause:delivery.pause};
 }
