@@ -17,11 +17,11 @@
   <a class="skip" href="#main">К содержанию</a>
   <header class="top">
     <div class="top-inner">
-      <a class="brand subject-brand" href="#table"><img id="subject-logo" src="art/brand/chemistry.webp" alt="science_sicktion" width="766" height="116"></a>
+      <a class="brand subject-brand" href="#table"><img id="subject-logo" src="icon.svg" alt="science_sicktion" width="766" height="116"></a>
       <nav aria-label="Учебные разделы">
-        <a href="#table" data-nav="table" style="--nav-tone:#94bdff">Химия</a>
-        <a href="#biology" data-nav="biology" style="--nav-tone:#a7e8ad">Биология</a>
-        <a href="#physics" data-nav="physics" style="--nav-tone:#fad18b">Физика</a>
+        <!--subject:chemistry--><a href="#table" data-nav="table" style="--nav-tone:#94bdff">Химия</a><!--/subject-->
+        <!--subject:biology--><a href="#biology" data-nav="biology" style="--nav-tone:#a7e8ad">Биология</a><!--/subject-->
+        <!--subject:physics--><a href="#physics" data-nav="physics" style="--nav-tone:#fad18b">Физика</a><!--/subject-->
       </nav>
       <a class="button primary account-nav" id="account-nav" href="#login" hidden>Войти</a>
       <div class="role-switch" role="group" aria-label="Режим работы">
@@ -35,6 +35,7 @@
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M14 5v14"/></svg>
       ДЗ
     </button>
+    <!--subject:chemistry-->
     <section id="view-table" hidden>
       <header class="chemistry-heading">
         <div>
@@ -48,6 +49,8 @@
       </header>
       <div id="table-target"></div>
     </section>
+    <!--/subject-->
+    <!--subject:biology-->
     <section id="view-biology" hidden>
       <h1 class="subject-heading-hidden">Биология</h1>
       <div id="biology-explorer" class="subject-explorer"></div>
@@ -65,6 +68,8 @@
       </section>
       </div>
     </section>
+    <!--/subject-->
+    <!--subject:physics-->
     <section id="view-physics" hidden>
       <h1 class="subject-heading-hidden">Физика</h1>
       <div id="physics-explorer" class="subject-explorer"></div>
@@ -82,6 +87,7 @@
       </section>
       </div>
     </section>
+    <!--/subject-->
     <section id="view-homework" hidden></section>
     <section id="view-archive" hidden></section>
     <section id="view-teacher" hidden></section>
@@ -91,7 +97,7 @@
   </main>
   <footer class="footer">
     <div><span class="footer-brand">science_sicktion</span><span>Учебная лаборатория естественных наук</span></div>
-    <div class="footer-links"><a class="footer-about" href="about/">О программе</a><button class="text-btn" id="sources-open">Источники и модели</button></div>
+    <div class="footer-links"><!--subject:chemistry--><a class="footer-about" href="about/">О программе</a><!--/subject--><button class="text-btn" id="sources-open">Источники и модели</button></div>
   </footer>
   <dialog id="homework-drawer" class="homework-drawer" aria-labelledby="homework-drawer-title">
     <div class="drawer-header">
@@ -105,16 +111,22 @@
   <dialog id="sources-dialog" class="sources-dialog" aria-labelledby="sources-title">
     <div class="dialog-body"><button class="icon close" aria-label="Закрыть">×</button>
     <p class="eyebrow">СПРАВКА</p><h2 id="sources-title">Источники и модели</h2>
+    <!--subject:chemistry-->
     <p>Положение элементов, массы и электронные конфигурации адаптированы из <a href="https://github.com/Bowserinator/Periodic-Table-JSON" target="_blank" rel="noopener">Periodic Table JSON</a> (переведены названия, отобраны и преобразованы поля). Адаптированный набор распространяется по <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA 3.0</a>. <a href="data/LICENSE-periodic.md">Копия условий</a>.</p>
     <p>Английские названия сверены с <a href="https://iupac.org/what-we-do/periodic-table-of-elements/" target="_blank" rel="noopener">таблицей IUPAC</a>. В латинской строке используются традиционные или современные формы из <a href="https://en.wiktionary.org/wiki/Appendix:Chemical_elements_in_Latin" target="_blank" rel="noopener">справочника латинских названий</a> и <a href="https://www.chem.msu.ru/rus/school/zhukov1/02.html" target="_blank" rel="noopener">учебника химии</a>. Написание в двух языках может совпадать.</p>
     <p>Нумерация групп и вынос лантаноидов и актиноидов сверены с <a href="https://iupac.org/what-we-do/periodic-table-of-elements/" target="_blank" rel="noopener">таблицей IUPAC</a>. В режиме блоков показан вариант с Lu и Lr в d-блоке (группа 3), один из вариантов, разобранных в <a href="https://iupac.org/wp-content/uploads/2021/04/ChemInt_Jan2021_PP.pdf" target="_blank" rel="noopener">отчёте проекта IUPAC</a>. Гелий находится в группе 18, но относится к s-блоку (1s²).</p>
     <p>Запись масс в квадратных скобках означает массовое число одного из изотопов, а не стандартный атомный вес. Справочник по обозначениям — <a href="https://iupac.org/what-we-do/periodic-table-of-elements/" target="_blank" rel="noopener">IUPAC</a>. Для самых тяжёлых элементов конфигурации могут быть расчётными.</p>
     <p>Кольца модели показывают распределение по уровням, а не траектории. Облака и срезы показывают формы орбиталей в модели водорода. В общей схеме формы занятых орбиталей совмещены и условно масштабированы, чтобы внутренние уровни были различимы. Это не расчёт для выбранного многоэлектронного атома. Основы описаны в <a href="https://openstax.org/books/chemistry-2e/pages/6-3-development-of-quantum-theory" target="_blank" rel="noopener">OpenStax Chemistry 2e</a>.</p>
+    <!--/subject-->
     <div class="explorer-sources">
+      <!--subject:biology-->
       <h3>Биология</h3>
       <p>Клеточные модели, эволюция, генетика и деление — по <a href="https://openstax.org/details/books/biology-2e" target="_blank" rel="noopener">OpenStax Biology 2e</a>. Этапы, формы и расстояния на схемах условны.</p>
+      <!--/subject-->
+      <!--subject:physics-->
       <h3>Физика</h3>
       <p>Космологические эпохи и первые звёзды — по <a href="https://science.nasa.gov/universe/overview/" target="_blank" rel="noopener">NASA</a>. Частицы и взаимодействия — по <a href="https://home.cern/science/physics/standard-model" target="_blank" rel="noopener">CERN</a>. Временная шкала нелинейна, размеры объектов условны. Гипотезы отмечены отдельно.</p>
+      <!--/subject-->
     </div>
     </div>
   </dialog>

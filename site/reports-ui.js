@@ -54,22 +54,42 @@ export async function signOut(){
 }
 export const accountActions=()=>add(el('div','service-actions'),button('Выйти из аккаунта',()=>signOut().catch(e=>{alert(e.message)})));
 
+const subjects=[['chemistry','Химия'],['biology','Биология'],['physics','Физика']];
+function subjectFields(label,selection){
+  const fieldset=add(el('fieldset','login-choices'),el('legend','',label));
+  const options=subjects.map(([id,title])=>{
+    const box=el('input');box.type='checkbox';box.value=id;box.defaultChecked=selection.includes(id);
+    fieldset.append(add(el('label'),box,el('span','',title)));return box;
+  });
+  return {fieldset,values:()=>options.filter(box=>box.checked).map(box=>box.value)};
+}
 export function studentAccounts(){
   const form=el('form','service-form'),host=el('section','archive-card account-card');
   const [firstLabel,first]=inputPair('Имя','text','off'),[lastLabel,last]=inputPair('Фамилия','text','off');
   const [passwordLabel,password]=inputPair('Пароль ученика','password','new-password');
   const save=submitButton('Создать аккаунт'),status=notice(), roster=el('ul','students-list');
+  const permissions=subjectFields('Предметы',['chemistry']);
   first.maxLength=60;last.maxLength=60;password.minLength=6;password.maxLength=64;
-  add(form,add(el('div','student-names'),firstLabel,lastLabel),passwordLabel,
+  add(form,add(el('div','student-names'),firstLabel,lastLabel),passwordLabel,permissions.fieldset,
     el('p','muted small','Задайте уникальный пароль от 6 символов и передайте его ученику. После сохранения пароль не показывается.'),save,status);
   add(host,el('h2','','Аккаунты учеников'),form,el('h3','','Созданные аккаунты'),roster);
   async function refresh(){
     const {students}=await api('teacher/students');
-    roster.replaceChildren(...(students.length?students.map(p=>el('li','',p.firstName+' '+p.lastName)):[el('li','muted','Пока нет учеников.')]));
+    roster.replaceChildren(...(students.length?students.map(p=>{
+      const name=p.firstName+' '+p.lastName;
+      const edit=subjectFields('Предметы · '+name,p.subjects);
+      const note=notice(),form=el('form','service-form'),save=submitButton('Сохранить доступ');
+      changing(form,save,note,async()=>{
+        await api('teacher/students/access',{id:p.id,subjects:edit.values()});
+        note.textContent='Доступ обновлён.';
+      });
+      return add(el('li'),add(el('details'),el('summary','',name),add(form,edit.fieldset,save,note)));
+    }):[el('li','muted','Пока нет учеников.')]));
+
   }
   refresh().catch(e=>{status.textContent=e.message});
   changing(form,save,status,async()=>{
-    const {profile}=await api('teacher/students',{firstName:first.value,lastName:last.value,password:password.value});
+    const {profile}=await api('teacher/students',{firstName:first.value,lastName:last.value,password:password.value,subjects:permissions.values()});
     form.reset();status.textContent=`Аккаунт создан: ${profile.firstName} ${profile.lastName}.`;
     await refresh();
   });

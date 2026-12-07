@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>Вход · science_sicktion</title>
+<style>
+:root{color-scheme:dark;font:16px/1.5 system-ui,sans-serif;background:#101826;color:#ecf0f9}
+body{margin:0;min-height:100svh;display:grid;place-items:center}
+main{width:min(410px,calc(100% - 34px));padding:clamp(20px,5vw,36px);box-sizing:border-box;border:1px solid #3c516f;border-radius:16px;background:#172337}
+h1{font-size:clamp(1.7rem,7vw,2.4rem);line-height:1.05;margin:0 0 16px}
+p{color:#c0cde0}fieldset{margin:18px 0;padding:9px 13px;border:1px solid #526686;border-radius:8px}fieldset label{display:inline-block;margin-right:10px}
+input[type=password],button{display:block;box-sizing:border-box;width:100%;min-height:46px;font:inherit;border:1px solid #6784af;border-radius:8px;margin-top:8px;padding:8px 12px}
+input[type=password]{background:#0d1728;color:inherit}button{background:#a3c4f4;color:#101827;font-weight:650;cursor:pointer;margin-top:15px}button:disabled{opacity:.6}
+[role=status]{min-height:1.5em;margin-bottom:0} :focus-visible{outline:2px solid #ffdcaa;outline-offset:3px}
+</style></head>
+<body><main><h1>science_sicktion</h1><p>Учебная лаборатория. Войди со своим паролем, чтобы открыть материалы.</p>
+<form method="post" autocomplete="on">
+<fieldset><legend>Войти как</legend>
+<label><input type="radio" name="role" value="student" checked> Я ученик</label>
+<label><input type="radio" name="role" value="teacher"> Я учитель</label></fieldset>
+<label>Индивидуальный пароль<input type="password" name="password" required minlength="6" maxlength="64" autocomplete="current-password"></label>
+<button type="submit">Войти</button><p role="status"></p></form>
+<noscript>Для входа нужен JavaScript.</noscript></main>
+<script>
+const form=document.querySelector('form'), status=form.querySelector('[role=status]'), button=form.querySelector('button');
+if(location.hash==='#teacher'||location.hash==='#login/teacher')form.elements.role.value='teacher';
+form.addEventListener('submit',async event=>{
+  event.preventDefault();button.disabled=true;status.textContent='';
+  try{
+    const role=form.elements.role.value;
+    const r=await fetch('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({role,password:form.elements.password.value})});
+    if(!r.ok){const body=await r.json().catch(()=>({}));throw new Error(body.error||'Вход сейчас недоступен.');}
+    form.elements.password.value='';
+    const hash=location.hash;
+    const route=role==='teacher'?'#teacher':/^#(?:table|biology|physics|homework|archive)(?:\/[^#]*)?$/.test(hash)?hash:'';
+    if(location.pathname==='/'||location.pathname==='/index.html'){
+      history.replaceState(null,'','/'+route);location.reload();
+    }else location.replace('/'+route);
+  }catch(error){status.textContent=error.message;button.disabled=false;}
+});
+</script></body></html>

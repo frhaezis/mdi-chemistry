@@ -1,11 +1,7 @@
-import {atomFigure,atomCloudModel,orbitalExtent,nucleusModel,shapes,orbitalCloud} from './models.js';
 import {api,loginCard,teacherReports,studentAccounts,submissionCard,accountActions} from './reports-ui.js';
 import {bindGames} from './lab-games.js';
-import {findSubstances,openSubstance,prettyFormula,relatedSubstanceSearch} from './substances.js';
-import {atlasLook,atlasModes} from './table-modes.js';
-import {mountBiology} from './biology-explorer.js';
-import {mountPhysics} from './physics-explorer.js';
 
+let atomFigure,atomCloudModel,orbitalExtent,nucleusModel,shapes,orbitalCloud,findSubstances,openSubstance,prettyFormula,relatedSubstanceSearch,atlasLook,atlasModes;
 const $=(s,root=document)=>root.querySelector(s);
 const el=(tag,cls,content)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(content!==undefined)n.textContent=content;return n};
 const append=(parent,...nodes)=>{parent.append(...nodes);return parent};
@@ -21,6 +17,9 @@ let homeworkPreview=null,biologyExplorer=null,physicsExplorer=null;
 let service={mode:'local'},session={signedIn:false,teacher:false},routing=0;
 const hosted=()=>service.mode==='hosted';
 const integrated=()=>service.mode!=='local';
+const subjectFor=route=>({table:'chemistry',homework:'chemistry',archive:'chemistry',biology:'biology',physics:'physics'})[route];
+const canStudy=subject=>!hosted()||session.subjects?.includes(subject);
+const firstSubject=()=>['table','biology','physics'].find(route=>canStudy(subjectFor(route)))??'account';
 const navigate=hash=>{if(location.hash!==hash)location.hash=hash;else route()};
 const storageKey='elementarium:homework:v1';
 const teacherKey='elementarium:teacher:v1';
@@ -792,7 +791,9 @@ async function route(){
   const version=++routing,pieces=location.hash.slice(1).split('/');
   const [raw,id,part]=pieces;
   let active=['biology','physics','archive','homework','teacher','login','account'].includes(raw)?raw:'table';
+  if(hosted()&&subjectFor(active)&&!canStudy(subjectFor(active))){navigate('#'+firstSubject());return;}
   if(drawer.open)drawer.close();
+  if(hosted()&&active==='teacher'&&!session.teacher){navigate('#account');return;}
   const teacher=active==='teacher';
   if(!teacher){
     studentRoute=raw==='main'?studentRoute:(location.hash||'#table');
@@ -817,17 +818,19 @@ async function route(){
   }
   homeworkButton.hidden=!['table','homework','archive'].includes(active);
   const subject=active==='biology'||active==='physics'?active:'chemistry';
-  document.body.dataset.subject=subject;
+  const brandSubject=canStudy(subject)?subject:subjectFor(firstSubject());
+  document.body.dataset.subject=brandSubject??'biology';
   if(subject!=='biology')biologyExplorer?.pause();
-  const logo=$('#subject-logo'), logoPath='art/brand/'+subject+'.webp';
+  const logo=$('#subject-logo'), logoPath=brandSubject?'art/brand/'+brandSubject+'.webp':'icon.svg';
   if(logo.getAttribute('src')!==logoPath)logo.setAttribute('src',logoPath);
+  logo.closest('a').href='#'+firstSubject();
   $('.role-switch').hidden=integrated();
   $('#account-nav').hidden=!integrated();
   $('#account-nav').href=session.signedIn?(session.teacher?'#teacher':'#account'):'#login';
   $('#account-nav').textContent=session.signedIn?(session.teacher?'Кабинет учителя':'Мой аккаунт'):'Войти';
   $('#mode-student').setAttribute('aria-pressed',String(!teacher));
   $('#mode-teacher').setAttribute('aria-pressed',String(teacher));
-  for(const name of ['table','biology','physics','homework','archive','teacher','login','account'])$('#view-'+name).hidden=name!==active;
+  for(const name of ['table','biology','physics','homework','archive','teacher','login','account'])$('#view-'+name)?.toggleAttribute('hidden',name!==active);
   document.querySelectorAll('[data-nav]').forEach(n=>{if(n.dataset.nav===active||(n.dataset.nav==='table'&&['homework','archive'].includes(active)))n.setAttribute('aria-current','page');else n.removeAttribute('aria-current')});
   if(active==='table'){
     if(!tableMounted){
@@ -835,10 +838,12 @@ async function route(){
       tableMounted=true;
     }
   }else if(active==='biology'){
-    biologyExplorer??=mountBiology($('#biology-explorer'));
+    const {mountBiology}=await import('./biology-explorer.js');
+    if(version===routing)biologyExplorer??=mountBiology($('#biology-explorer'));
     return;
   }else if(active==='physics'){
-    physicsExplorer??=mountPhysics($('#physics-explorer'));
+    const {mountPhysics}=await import('./physics-explorer.js');
+    if(version===routing)physicsExplorer??=mountPhysics($('#physics-explorer'));
     return;
   }
   else if(active==='homework'){
@@ -858,7 +863,7 @@ async function route(){
   }else if(active==='account'){
     const {firstName,lastName}=session.profile;
     $('#view-account').replaceChildren(el('p','eyebrow','РЕЖИМ УЧЕНИКА'),el('h1','section-title','Мой аккаунт'),
-      append(el('section','archive-card account-row'),el('h2','',firstName+' '+lastName),link('Открыть домашнюю работу','#homework','button primary')),
+      append(el('section','archive-card account-row'),el('h2','',firstName+' '+lastName),...(canStudy('chemistry')?[link('Открыть домашнюю работу','#homework','button primary')]:[])),
       accountActions());
   }else showArchive();
 }
@@ -866,22 +871,31 @@ async function load(path){
   const r=await fetch(path,{cache:'no-cache'});if(!r.ok)throw new Error(`${path}: ${r.status}`);return r.json();
 }
 try{
-  const [records,isotopeRecords,configuration,preview]=await Promise.all([load('data/elements.json'),load('data/isotopes.json'),load('data/service.json'),load('data/homework-summary.json').catch(()=>null)]);
-  homeworkPreview=preview;
-  isotopes=isotopeRecords;service=configuration;
-  elements=records;for(const e of elements)bySymbol.set(e.s,e);
-  if(elements.length!==118)throw new Error('Invalid element catalog');
-  bindGames(elements);
+  service=await load('data/service.json');
   if(hosted()){
     progress={};
-    try{session=await api('session')}catch{}
+    session=await api('session');
+    if(!session.signedIn){location.reload();throw new Error('Войди снова.');}
   }
-  if(!integrated()||(hosted()&&session.signedIn)){
+  if(canStudy('chemistry')){
+    ({atomFigure,atomCloudModel,orbitalExtent,nucleusModel,shapes,orbitalCloud}=await import('./models.js'));
+    ({findSubstances,openSubstance,prettyFormula,relatedSubstanceSearch}=await import('./substances.js'));
+    ({atlasLook,atlasModes}=await import('./table-modes.js'));
+    const [records,isotopeRecords,preview]=await Promise.all([
+      load('data/elements.json'),load('data/isotopes.json'),load('data/homework-summary.json').catch(()=>null)
+    ]);
+    homeworkPreview=preview;isotopes=isotopeRecords;elements=records;
+    for(const e of elements)bySymbol.set(e.s,e);
+    if(elements.length!==118)throw new Error('Invalid element catalog');
+  }
+  bindGames(elements);
+  if(!integrated()||(hosted()&&session.signedIn&&canStudy('chemistry'))){
     const catalog=await load('data/homework.json');
     assignments=catalog.assignments;current=assignments.find(a=>a.id===catalog.current);
     if(!current)throw new Error('Invalid homework catalog');
   }
   window.addEventListener('hashchange',()=>{route();window.scrollTo(0,0)});
+  if(hosted())window.addEventListener('pageshow',event=>{if(event.persisted)location.reload();});
   route();
 }catch(e){
   console.error(e);const error=$('#app-error');error.textContent='Не удалось загрузить данные. Обновите страницу. При локальном запуске откройте сайт через HTTP-сервер.';error.hidden=false;

@@ -22,8 +22,19 @@ try:
         new_device=browser.new_page()
         for p in (teacher,student,new_device):
             p.goto(url)
-            expect(p.locator('.element')).to_have_count(118)
+            expect(p.get_by_role('button',name='Войти',exact=True)).to_be_visible()
+            expect(p.locator('.element')).to_have_count(0)
+        for path in ['data/elements.json','data/biology-atlas.js','physics/carousel/v2/index.html',
+                     'physics/carousel/v2/cosmos/dawn.webp','about/','app.js']:
+            assert student.request.get(url+path).status==401, path
+        def signed_headers(page):
+            return {'Cookie':'; '.join(c['name']+'='+c['value'] for c in page.context.cookies())}
+        def unlock_teacher(page):
+            response=page.request.post(url+'api/auth/login',headers={'Origin':url.rstrip('/')},
+                                       data={'role':'teacher','password':'teacher-test-90'})
+            assert response.ok
         game_page=browser.new_page(viewport={'width':1366,'height':900})
+        unlock_teacher(game_page)
         game_page.goto(url)
         check_atlas(game_page)
         check_bonds(game_page)
@@ -31,6 +42,7 @@ try:
         check_games(game_page)
         game_page.close()
         mobile_search = browser.new_page(viewport={'width':390,'height':844},has_touch=True,is_mobile=True)
+        unlock_teacher(mobile_search)
         mobile_search.goto(url)
         check_mobile_substance_search(mobile_search)
         mobile_search.goto(url)
@@ -39,6 +51,7 @@ try:
         about = browser.new_page(viewport={'width':390,'height':844})
         about.route('https://vkvideo.ru/video_ext.php?*',lambda route: route.fulfill(
             status=200,content_type='text/html',body='<p>VK Video test frame</p>'))
+        unlock_teacher(about)
         about.goto(url)
         about.get_by_role('link', name='О программе', exact=True).click()
         expect(about).to_have_url(url+'about/')
@@ -71,8 +84,8 @@ try:
         about.set_viewport_size({'width':1280,'height':880})
         assert about.locator('.about-reading').bounding_box()['x']<videos.bounding_box()['x']
         assert about.locator('.about-reading').bounding_box()['y']==videos.bounding_box()['y']
-        short=about.request.get(url+'about',max_redirects=0)
-        assert short.status==308 and short.headers['location']==url+'about/'
+        short=about.request.get(url+'about',max_redirects=0,headers=signed_headers(about))
+        assert short.status==308 and short.headers['location'].endswith('/about/'), (short.status, short.headers)
         about.get_by_role('link', name='Открыть таблицу', exact=True).click()
         expect(about.locator('.element')).to_have_count(118)
         about.close()
@@ -83,7 +96,6 @@ try:
             page.get_by_role('radio',name=role,exact=True).check()
             page.get_by_label('Индивидуальный пароль').fill(pw)
             page.get_by_role('button',name='Войти',exact=True).click()
-        teacher.get_by_role('link',name='Войти',exact=True).click()
         enter(teacher,'Я учитель','wrong-pass')
         expect(teacher.get_by_text('Проверьте выбранную роль и пароль.')).to_be_visible()
         enter(teacher,'Я учитель','teacher-test-90')
@@ -98,16 +110,7 @@ try:
         expect(teacher.get_by_text('Аккаунт создан: Анна Образцова.')).to_be_visible()
         create('Ирина','test-student-65')
         expect(teacher.get_by_text('Этот пароль уже используется.',exact=False)).to_be_visible()
-        homework = student.get_by_role('button', name='Домашняя работа', exact=True)
-        homework.click()
-        drawer = student.get_by_role('dialog', name='Домашняя работа', exact=True)
-        expect(drawer.get_by_text(assignment['shortTitle'], exact=True)).to_be_visible()
-        expect(drawer.get_by_role('link', name='Открыть ДЗ', exact=True)).to_have_count(0)
-        expect(drawer.get_by_role('link', name='Войти', exact=True)).to_have_count(0)
-        drawer.get_by_role('button', name='Закрыть домашнюю работу').click()
-        expect(drawer).not_to_be_visible()
-        assert student.url==url
-        student.get_by_role('link',name='Войти',exact=True).click()
+        student.goto(url+'#homework')
         enter(student,'Я учитель','test-student-65')
         expect(student.get_by_text('Проверьте выбранную роль и пароль.')).to_be_visible()
         enter(student,'Я ученик','test-student-65')
@@ -122,7 +125,7 @@ try:
             expect(box.get_by_role('status')).to_contain_text('Верно.' if index==q['answer'] else 'Проверь ещё раз.')
         q=assignment['parts'][0]['questions'][0]
         answer(student,q,(q['answer']+1)%len(q['options']))
-        new_device.get_by_role('link',name='Войти',exact=True).click()
+        new_device.goto(url+'#homework')
         enter(new_device,'Я ученик','test-student-65')
         expect(new_device.locator('[data-question="a1"]').get_by_role('status')).to_contain_text('Проверь ещё раз.')
         for i,p in enumerate(assignment['parts']):
@@ -140,10 +143,40 @@ try:
         assert report['questions'][0]['afterFeedback']==1
         new_device.get_by_role('link',name='Мой аккаунт').click()
         new_device.get_by_role('button',name='Выйти из аккаунта').click()
-        expect(new_device.get_by_role('link',name='Войти',exact=True)).to_be_visible()
+        expect(new_device.get_by_role('button',name='Войти',exact=True)).to_be_visible()
         assert new_device.evaluate("a=>fetch('/api/student/draft?assignment='+a).then(r=>r.status)",assignment['id'])==401
+        create('Борис','bio-student-65')
+        expect(teacher.get_by_text('Аккаунт создан: Борис Образцова.')).to_be_visible()
+        roster=teacher.get_by_text('Борис Образцова',exact=True)
+        roster.click()
+        access=teacher.get_by_role('group',name='Предметы · Борис Образцова')
+        access.get_by_role('checkbox',name='Химия').uncheck()
+        access.get_by_role('checkbox',name='Биология').check()
+        access.locator('..').get_by_role('button',name='Сохранить доступ').click()
+        expect(teacher.get_by_text('Доступ обновлён.')).to_be_visible()
+        bio=browser.new_page()
+        bio.goto(url+'#physics')
+        enter(bio,'Я ученик','bio-student-65')
+        expect(bio.locator('#biology-explorer .ex-heading')).to_be_visible()
+        assert bio.url.endswith('#biology')
+        assert bio.locator('nav[data-nav], [data-nav="physics"], [data-nav="table"]').count()==0
+        assert bio.request.get(url+'data/physics-atlas.js',headers=signed_headers(bio)).status==403
+        assert bio.request.get(url+'physics/carousel/v2/cosmos/dawn.webp',headers=signed_headers(bio)).status==403
+        assert bio.request.get(url+'data/elements.json',headers=signed_headers(bio)).status==403
+        assert bio.request.get(url+'data/homework.json',headers=signed_headers(bio)).status==403
+        assert bio.request.get(url+'data/biology-atlas.js',headers=signed_headers(bio)).ok
+        assert bio.request.get(url+'art/animal-cell-cutaway.webp',headers=signed_headers(bio)).headers['cache-control']=='private, no-store'
+        bio.reload()
+        expect(bio.locator('#biology-explorer .ex-heading')).to_be_visible()
+        access.get_by_role('checkbox',name='Химия').check()
+        access.locator('..').get_by_role('button',name='Сохранить доступ').click()
+        expect(teacher.get_by_text('Доступ обновлён.')).to_be_visible()
+        bio.reload()
+        expect(bio.get_by_role('link',name='Химия',exact=True)).to_be_visible()
+        assert bio.request.get(url+'data/elements.json',headers=signed_headers(bio)).ok
+        assert bio.request.get(url+'data/physics-atlas.js',headers=signed_headers(bio)).status==403
         browser.close()
-    print('OK: public table, teacher-created account, role separation, cross-device draft, submission and teacher report')
+    print('OK: private site, subject permissions, persistent session, cross-device draft, submission and teacher report')
 finally:
     server.terminate()
     server.wait(timeout=10)

@@ -79,42 +79,91 @@ async function readReports(bucket,assignment){
   })).sort((a,b)=>b.submittedAt.localeCompare(a.submittedAt));
   return {learners,questions:summaryFor(assignment,reports)};
 }
+const subjects=['chemistry','biology','physics'];
+const subjectsOf=user=>user?.teacher?subjects:user?.subjects??['chemistry'];
+const subjectList=value=>Array.isArray(value)&&value.length>0&&value.every(id=>subjects.includes(id))
+  ?subjects.filter(id=>value.includes(id)):null;
+const requiredSubject=path=>{
+  if(/^\/(?:physics[/-]|data\/physics-|art\/(?:lever\.svg|brand\/physics\.webp))/.test(path))return 'physics';
+  if(/^\/(?:biology-|data\/biology-|art\/(?:animal-cell-cutaway\.webp|cell\.svg|brand\/biology\.webp))/.test(path))return 'biology';
+  if(/^\/(?:data\/(?:elements|isotopes|homework(?:-summary)?)\.json|data\/LICENSE-periodic\.md|(?:models|table-modes|substances|carbon-monoxide|ethene|sulfuric-orbitals|substance-(?:distance|electrons|geometry))\.js|art\/brand\/chemistry\.webp|about\/)/.test(path))return 'chemistry';
+  return null;
+};
+function assetResponse(asset,method){
+  const body=method==='HEAD'?null:asset.base64?Uint8Array.from(atob(asset.base64),c=>c.charCodeAt(0)):asset.body;
+  return new Response(body,{headers:{'Content-Type':asset.type,'Cache-Control':'private, no-store',
+    'X-Content-Type-Options':'nosniff','Cross-Origin-Resource-Policy':'same-origin','Referrer-Policy':'same-origin'}});
+}
 export function application(assets,catalog){
   const assignments=new Map(catalog.assignments.map(a=>[a.id,a]));
   return {async fetch(request,env){
     const url=new URL(request.url),path=url.pathname,method=request.method;
-    if(!path.startsWith('/api/')){
-      if(method!=='GET'&&method!=='HEAD')return new Response('Method not allowed',{status:405});
-      if(path==='/data/homework.json'&&!(await currentUser(request,env)))return fail('Войдите, чтобы открыть ДЗ.',401);
-      if(path==='/about')return Response.redirect(new URL('/about/',url),308);
-      const assetPath=path==='/'?'/index.html':path==='/about/'?'/about/index.html':path;
-      const asset=assets[assetPath];
-      if(!asset && env.ASSETS && /^\/physics\/carousel\/(?:v2\/(?:cosmos\/)?)?[a-z0-9-]+\.webp$/.test(path))return env.ASSETS.fetch(request);
-      if(!asset)return new Response('Не найдено',{status:404});
-      const body=method==='HEAD'?null:asset.base64?Uint8Array.from(atob(asset.base64),c=>c.charCodeAt(0)):asset.body;
-      return new Response(body,{headers:{'Content-Type':asset.type,
-        'Cache-Control':path==='/data/homework.json'?'no-store':assetPath.endsWith('.html')?'no-cache':'public, max-age=300',
-        'X-Content-Type-Options':'nosniff','Referrer-Policy':'same-origin'}});
-    }
     try{
+      if(!path.startsWith('/api/')){
+        if(method!=='GET'&&method!=='HEAD')return fail('Метод недоступен.',405);
+        const user=await currentUser(request,env);
+        const home=path==='/'||path==='/index.html';
+        if(!user)return home?assetResponse(assets['/gate.html'],method):fail('Сначала войдите.',401);
+        const allowed=subjectsOf(user);
+        if(path==='/about'&&allowed.includes('chemistry'))return Response.redirect(new URL('/about/',url),308);
+        const assetPath=home?'/index.html':path==='/about/'?'/about/index.html':path;
+        const subject=requiredSubject(path==='/about'?'/about/':assetPath);
+        if(subject&&!allowed.includes(subject))return fail('Доступ к предмету не открыт.',403);
+        if(home){
+          const asset=assets[assetPath];
+          const body=asset.body.replace(/<!--subject:(chemistry|biology|physics)-->([\s\S]*?)<!--\/subject-->/g,
+            (_,id,markup)=>allowed.includes(id)?markup:'');
+          return assetResponse({...asset,body},method);
+        }
+        const asset=assets[assetPath];
+        if(asset)return assetResponse(asset,method);
+        if(env.ASSETS && /^\/physics\/carousel\/(?:v2\/(?:cosmos\/)?)?[a-z0-9-]+\.webp$/.test(path)){
+          const response=await env.ASSETS.fetch(request);
+          const headers=new Headers(response.headers);
+          headers.set('Cache-Control','private, no-store');
+          headers.set('Cross-Origin-Resource-Policy','same-origin');
+          return new Response(response.body,{status:response.status,headers});
+        }
+        return fail('Не найдено.',404);
+      }
       if(method==='POST'&&request.headers.get('origin')!==url.origin)return fail('Запрос с другого сайта отклонён.',403);
       if(method==='POST'&&path.startsWith('/api/auth/')){
         let input;try{input=await tinyJSON(request)}catch{return fail('Неверные данные.',400)}
         return await passwordAuth(request,env,path,input,json,fail);
       }
       const user=await currentUser(request,env),teacher=user?.teacher??false;
-      if(path==='/api/session'&&method==='GET')return json({signedIn:!!user,teacher,profile:user&&!teacher?{firstName:user.firstName,lastName:user.lastName}:null});
+      if(path==='/api/session'&&method==='GET')return json({signedIn:!!user,teacher,profile:user&&!teacher?{firstName:user.firstName,lastName:user.lastName}:null,subjects:user?subjectsOf(user):[]});
       if(!user)return fail('Сначала войдите с индивидуальным паролем.',401);
       if(path.startsWith('/api/teacher/')&&!teacher)return fail('Этот раздел доступен только учителю.',403);
       const bucket=env.BUCKET;
       if(!bucket)return fail('Хранилище ещё не подключено.',503);
       const id=await keyFor(user.id);
-      if(path.startsWith('/api/student/')&&teacher)return fail('Войдите как ученик.',403);
+      if(path.startsWith('/api/student/')){
+        if(teacher)return fail('Войдите как ученик.',403);
+        if(!subjectsOf(user).includes('chemistry'))return fail('Доступ к химии не открыт.',403);
+      }
+      if(path==='/api/teacher/students/access'&&method==='POST'){
+        let input;try{input=await tinyJSON(request)}catch{return fail('Неверные данные.',400)}
+        const allowed=subjectList(input.subjects);
+        if(!allowed||!hexText.test(input.id??''))return fail('Выберите хотя бы один предмет.',400);
+        const key=studentPath(input.id);
+        for(let retry=0;retry<5;retry++){
+          const existing=await readObject(bucket,key);
+          if(!existing)return fail('Ученик не найден.',404);
+          const profile={...existing.value,subjects:allowed};
+          if(await bucket.put(key,JSON.stringify(profile),{onlyIf:headersFor(existing),customMetadata:{profile:JSON.stringify(profile)}})){
+            return json({profile});
+          }
+        }
+        return fail('Не удалось сохранить доступ. Попробуйте ещё раз.',503);
+      }
       if(path==='/api/teacher/students'){
         if(method==='POST'){
           let input;try{input=await tinyJSON(request)}catch{return fail('Неверные данные.',400)}
           const profile=validName(input);
           if(!profile)return fail('Введите имя и фамилию, до 60 букв в каждом поле.',400);
+          profile.subjects=subjectList(input.subjects);
+          if(!profile.subjects)return fail('Выберите хотя бы один предмет.',400);
           if(!passwordOK(input.password))return fail('Придумайте пароль от 6 до 64 символов без пробелов по краям.',400);
           if(!env.AUTH_SECRET||!env.TEACHER_PASSWORD)return fail('Вход ещё не настроен.',503);
           if(equal(input.password,env.TEACHER_PASSWORD))return fail('Задайте ученику другой пароль.',409);
@@ -128,7 +177,10 @@ export function application(assets,catalog){
           const students=[];let cursor;
           do{
             const page=await bucket.list({prefix:'student-account/v1/',limit:250,cursor,include:['customMetadata']});
-            for(const item of page.objects)if(item.customMetadata?.profile)students.push(JSON.parse(item.customMetadata.profile));
+            for(const item of page.objects)if(item.customMetadata?.profile){
+              const profile=JSON.parse(item.customMetadata.profile);
+              students.push({...profile,id:item.key.slice('student-account/v1/'.length),subjects:subjectsOf(profile)});
+            }
             cursor=page.truncated?page.cursor:undefined;
           }while(cursor);
           students.sort((a,b)=>(a.lastName+' '+a.firstName).localeCompare(b.lastName+' '+b.firstName,'ru'));

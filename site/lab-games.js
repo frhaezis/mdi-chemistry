@@ -1,17 +1,5 @@
 const rounds = 6;
 const chemistryPool = new Set(['H','He','C','N','O','F','Ne','Na','Mg','Al','Si','P','S','Cl','Ar','K','Ca','Fe','Cu','Zn','Br','Ag','I','Au','Hg','Pb']);
-const cellParts = [
-  ['Ядро','Где хранится большая часть ДНК растительной клетки?','В ядре находятся хромосомы с большей частью клеточной ДНК.',219,208],
-  ['Хлоропласт','Какая структура улавливает свет для фотосинтеза?','В хлоропластах энергия света используется для синтеза сахаров.',252,126],
-  ['Митохондрия','Где при клеточном дыхании образуется большая часть АТФ?','Митохондрии вырабатывают большую часть АТФ при аэробном дыхании.',283,292],
-  ['Рибосома','На какой структуре из аминокислот собирается белок?','Рибосома читает матричную РНК и соединяет аминокислоты в цепочку.',269,171],
-  ['Центральная вакуоль','Что запасает воду и помогает растительной клетке сохранять упругость?','Заполненная клеточным соком вакуоль поддерживает внутреннее давление клетки.',376,205],
-  ['Клеточная стенка','Что образует жёсткий наружный каркас растительной клетки?','Стенка с целлюлозой поддерживает форму клетки и защищает её от разрыва.',469,283],
-];
-const leverSetups = [
-  [3,2,2,2], [2,3,3,2], [1,3,2,2], [4,1,1,3], [3,1,2,2], [4,1,2,2],
-  [2,2,1,3], [2,1,1,2], [2,3,4,2],
-];
 const names = {chemistry:'Угадай элемент',biology:'Кто работает в клетке?',physics:'Что перевесит?'};
 const subjects = {chemistry:'Химия',biology:'Биология',physics:'Физика'};
 const leverChoices = ['Слева','Равновесие','Справа'];
@@ -25,7 +13,7 @@ function shuffled(values) {
   return copy;
 }
 
-function makeRounds(subject,elements) {
+async function makeRounds(subject,elements) {
   if(subject==='chemistry'){
     const pool=elements.filter(e=>chemistryPool.has(e.s));
     return shuffled(pool).slice(0,rounds).map(e=>({
@@ -34,10 +22,12 @@ function makeRounds(subject,elements) {
     }));
   }
   if(subject==='biology'){
+    const {cellParts}=await import('./data/biology-game.js');
     return shuffled(cellParts).map(([answer,question,note,x,y])=>({
       answer,question,note,point:[x,y],options:shuffled([answer,...shuffled(cellParts.map(p=>p[0]).filter(n=>n!==answer)).slice(0,3)]),
     }));
   }
+  const {leverSetups}=await import('./data/physics-game.js');
   const bank=leverSetups.map(([lm,ld,rm,rd])=>{
     const left=lm*ld,right=rm*rd;
     const tilt=Math.sign(right-left);
@@ -149,8 +139,10 @@ export function bindGames(elements){
     dialog.replaceChildren(header,content);
     if(moveFocus)question.focus();
   }
-  function start(kind,trigger,restart=false){
-    subject=kind;opener=trigger;deck=makeRounds(kind,elements);index=0;score=0;
+  async function start(kind,trigger,restart=false){
+    try{deck=await makeRounds(kind,elements);}
+    catch{if(location.hash==='#'+(kind==='chemistry'?'table':kind))location.reload();return;}
+    subject=kind;opener=trigger;index=0;score=0;
     paint(restart);
     if(!dialog.open){dialog.showModal();dialog.querySelector('.game-question').focus();}
   }

@@ -42,6 +42,7 @@ if(pagesDir){
   await mkdir(dir,{recursive:true});
   await writeFile(join(dir,'_worker.js'),source+storage+'\nconst deployed='+app+';\n'+
     `export default {fetch(request,env){return deployed.fetch(request,{ASSETS:env.ASSETS,BUCKET:${bucket},AUTH_SECRET:env.AUTH_SECRET,TEACHER_PASSWORD:env.TEACHER_PASSWORD})}};\n`);
+  await writeFile(join(dir,'_routes.json'),JSON.stringify({version:1,include:['/*'],exclude:[]}));
   await copyFile(join(root,'cloudflare/fallback.html'),join(dir,'index.html'));
 }else{
   await mkdir(join(dist,'server'),{recursive:true});
