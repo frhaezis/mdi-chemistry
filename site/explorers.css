@@ -160,3 +160,5 @@
   margin-bottom: 1.25rem;
   background: #191420;
 }
+
+.physics-carousel[hidden] { display: none; }

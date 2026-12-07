@@ -89,7 +89,7 @@ export function application(assets,catalog){
       if(path==='/about')return Response.redirect(new URL('/about/',url),308);
       const assetPath=path==='/'?'/index.html':path==='/about/'?'/about/index.html':path;
       const asset=assets[assetPath];
-      if(!asset && env.ASSETS && /^\/physics\/carousel\/[a-z0-9-]+\.webp$/.test(path))return env.ASSETS.fetch(request);
+      if(!asset && env.ASSETS && /^\/physics\/carousel\/(?:v2\/(?:cosmos\/)?)?[a-z0-9-]+\.webp$/.test(path))return env.ASSETS.fetch(request);
       if(!asset)return new Response('Не найдено',{status:404});
       const body=method==='HEAD'?null:asset.base64?Uint8Array.from(atob(asset.base64),c=>c.charCodeAt(0)):asset.body;
       return new Response(body,{headers:{'Content-Type':asset.type,

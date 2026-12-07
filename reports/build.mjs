@@ -16,7 +16,7 @@ async function walk(path,prefix=''){
     else{
       const ext=extname(x.name),key=prefix+'/'+x.name;
       // Serve the large carousel textures as Pages assets, outside the Worker bundle.
-      if(pagesDir && prefix==='/physics/carousel' && ext==='.webp'){
+      if(pagesDir && (prefix==='/physics/carousel' || prefix.startsWith('/physics/carousel/')) && ext==='.webp'){
         const target=join(dist,pagesDir,prefix);
         await mkdir(target,{recursive:true});
         await copyFile(join(path,x.name),join(target,x.name));

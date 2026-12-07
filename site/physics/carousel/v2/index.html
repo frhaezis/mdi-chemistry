@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#181322"><title>От песчинки до начала Вселенной · science_sicktion</title>
+<link rel="stylesheet" href="scene.css"></head>
+<body><main>
+<header><h1>От песчинки до начала Вселенной</h1><button id="info" aria-haspopup="dialog">Об эпохе</button></header>
+<section id="stage" tabindex="0" aria-label="Обратная хронология. Колесо, свайп или стрелки меняют положение внутри сцены.">
+<canvas aria-label="Путешествие от берега реки через историю вещества к горячей ранней Вселенной и обратно к блику."></canvas>
+<div class="caption"><div id="epoch">Сегодня</div><h2 id="chapterTitle">Берег реки</h2></div></section>
+<nav aria-label="Управление временем"><button id="prev" aria-label="Предыдущая глава">←</button>
+<div class="timeline"><select id="chapters" aria-label="Перейти к главе"></select><input id="phase" type="range" min="0" max="2000" value="0" aria-label="Положение в истории"><span class="hint">Прокрути или смахни</span></div>
+<button id="next" aria-label="Следующая глава">→</button></nav>
+<dialog aria-labelledby="sheetTitle"><form method="dialog"><button class="close" aria-label="Закрыть">×</button></form>
+<p class="when" id="sheetTime"></p><h2 id="sheetTitle"></h2><p id="sheetText"></p><div id="detail" hidden><label for="micro">Первые мгновения по шагам</label><canvas id="microView" width="640" height="260" aria-label="Деталь ранней Вселенной"></canvas><input id="micro" type="range" min="0" max="100" value="0"><strong id="microTitle"></strong><p id="microText"></p></div>
+<a id="reference" target="_blank" rel="noopener"></a>
+<label class="quiet"><input type="checkbox" id="quiet"> Уменьшить движение и яркость</label></dialog>
+</main><script src="chapters.js"></script><script src="scene.js"></script></body></html>

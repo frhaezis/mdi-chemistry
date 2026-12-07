@@ -27,7 +27,7 @@ const bucket={
 };
 const pagesAssets={async fetch(request){
   const path=new URL(request.url).pathname;
-  if(!/^\/physics\/carousel\/[a-z0-9-]+\.webp$/.test(path))return new Response(null,{status:404});
+  if(!/^\/physics\/carousel\/(?:v2\/(?:cosmos\/)?)?[a-z0-9-]+\.webp$/.test(path))return new Response(null,{status:404});
   const dir=pagesR2?'pages-r2':'pages';
   try {
     const file=await readFile(new URL('./dist/'+dir+path,import.meta.url));

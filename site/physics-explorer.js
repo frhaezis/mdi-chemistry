@@ -10,11 +10,32 @@ function caption(view,x,y,title,size='ex-svg-label'){
   const n=text(x,y,title,size);n.setAttribute('text-anchor','middle');view.append(n);
 }
 export function mountPhysics(root){
-  const carousel = document.createElement('iframe');
-  carousel.className = 'physics-carousel';
-  carousel.title = 'От песчинки до начала Вселенной';
-  carousel.src = './physics/carousel/index.html';
-  root.before(carousel);
+  const versions=controls('Версия карусели');
+  const scenes=node('div','physics-carousel-scenes');
+  const variants=[
+    {label:'Версия 2',path:'./physics/carousel/v2/index.html'},
+    {label:'Версия 1',path:'./physics/carousel/index.html'}
+  ];
+  function showVersion(active){
+    for(const version of variants){
+      const on=version===active;
+      if(on && !version.frame){
+        version.frame=document.createElement('iframe');
+        version.frame.className='physics-carousel';
+        version.frame.title='От песчинки до начала Вселенной · '+version.label;
+        version.frame.src=version.path;
+        scenes.append(version.frame);
+      }
+      if(version.frame)version.frame.hidden=!on;
+      pressed(version.button,on);
+    }
+  }
+  for(const version of variants){
+    version.button=action(version.label,()=>showVersion(version));
+    versions.append(version.button);
+  }
+  root.before(versions,scenes);
+  showVersion(variants[0]);
   const dialog=explorerDialog('physics-explorer-dialog');
   let selected=null,depth=0,object=null,recombinationPick=null;
   const filters=controls('Эпохи Вселенной'),tools=controls('Масштаб хронологии'),viz=node('div','ex-pan cosmos-pan');
