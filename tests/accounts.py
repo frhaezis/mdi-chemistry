@@ -55,7 +55,7 @@ try:
         about.goto(url)
         about.get_by_role('link', name='О программе', exact=True).click()
         expect(about).to_have_url(url+'about/')
-        expect(about.get_by_role('heading', name='Занятия по химии с «Элементариумом»')).to_be_visible()
+        expect(about.get_by_role('heading', name='Занятия по химии в science_sicktion')).to_be_visible()
         expect(about.get_by_role('heading', name='Как ребёнок работает на сайте')).to_be_visible()
         expect(about.get_by_role('heading', name='Фируз Абдуллаев', exact=True)).to_be_visible()
         videos=about.get_by_role('region',name='Лекции и интервью')
@@ -101,6 +101,7 @@ try:
         enter(teacher,'Я учитель','teacher-test-90')
         expect(teacher.get_by_role('heading',name='Кабинет учителя',exact=True)).to_be_visible()
         expect(teacher.get_by_text('Сдали: 0.')).to_be_visible()
+        teacher.get_by_text('Добавить ученика',exact=True).click()
         def create(name,password):
             teacher.get_by_label('Имя',exact=True).fill(name)
             teacher.get_by_label('Фамилия',exact=True).fill('Образцова')
@@ -147,6 +148,8 @@ try:
         assert new_device.evaluate("a=>fetch('/api/student/draft?assignment='+a).then(r=>r.status)",assignment['id'])==401
         create('Борис','bio-student-65')
         expect(teacher.get_by_text('Аккаунт создан: Борис Образцова.')).to_be_visible()
+        expect(teacher.get_by_role('heading',name='Ученики',exact=True)).to_be_visible()
+        expect(teacher.locator('.student-row').filter(has_text='Борис Образцова')).to_contain_text('Химия')
         roster=teacher.get_by_text('Борис Образцова',exact=True)
         roster.click()
         access=teacher.get_by_role('group',name='Предметы · Борис Образцова')
@@ -154,6 +157,7 @@ try:
         access.get_by_role('checkbox',name='Биология').check()
         access.locator('..').get_by_role('button',name='Сохранить доступ').click()
         expect(teacher.get_by_text('Доступ обновлён.')).to_be_visible()
+        expect(teacher.locator('.student-row').filter(has_text='Борис Образцова')).to_contain_text('Биология')
         bio=browser.new_page()
         bio.goto(url+'#physics')
         enter(bio,'Я ученик','bio-student-65')

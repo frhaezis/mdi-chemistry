@@ -38,7 +38,7 @@ export function loginCard(initialRole='student',studentTarget='#homework'){
   password.minLength=6;password.maxLength=64;
   const submit=submitButton('Войти');
   add(form,choice,label,submit,status);
-  add(host,el('h2','','Вход в Элементариум'),el('p','muted','Ученик получает свой пароль у учителя. Почта и отдельная регистрация не нужны.'),form);
+  add(host,el('h2','','Вход в science_sicktion'),el('p','muted','Ученик получает свой пароль у учителя. Почта и отдельная регистрация не нужны.'),form);
   changing(form,submit,status,async()=>{
     const role=radios.find(r=>r.checked).value;
     await api('auth/login',{role,password:password.value});
@@ -72,22 +72,33 @@ export function studentAccounts(){
   first.maxLength=60;last.maxLength=60;password.minLength=6;password.maxLength=64;
   add(form,add(el('div','student-names'),firstLabel,lastLabel),passwordLabel,permissions.fieldset,
     el('p','muted small','Задайте уникальный пароль от 6 символов и передайте его ученику. После сохранения пароль не показывается.'),save,status);
-  add(host,el('h2','','Аккаунты учеников'),form,el('h3','','Созданные аккаунты'),roster);
+  const listStatus=notice('Загружаем список…');
+  const create=add(el('details','student-create'),el('summary','','Добавить ученика'),form);
+  add(host,el('h2','','Ученики'),listStatus,roster,create);
   async function refresh(){
-    const {students}=await api('teacher/students');
-    roster.replaceChildren(...(students.length?students.map(p=>{
-      const name=p.firstName+' '+p.lastName;
-      const edit=subjectFields('Предметы · '+name,p.subjects);
-      const note=notice(),form=el('form','service-form'),save=submitButton('Сохранить доступ');
-      changing(form,save,note,async()=>{
-        await api('teacher/students/access',{id:p.id,subjects:edit.values()});
-        note.textContent='Доступ обновлён.';
-      });
-      return add(el('li'),add(el('details'),el('summary','',name),add(form,edit.fieldset,save,note)));
-    }):[el('li','muted','Пока нет учеников.')]));
-
+    try{
+      const {students}=await api('teacher/students');
+      listStatus.textContent=students.length?'':'Пока нет учеников.';
+      roster.replaceChildren(...students.map(profile=>{
+        const name=profile.firstName+' '+profile.lastName;
+        const edit=subjectFields('Предметы · '+name,profile.subjects);
+        const summary=el('span','student-subjects');
+        const showSubjects=ids=>{
+          summary.textContent=subjects.filter(([key])=>ids.includes(key)).map(([,label])=>label).join(' · ');
+        };
+        showSubjects(profile.subjects);
+        const note=notice(),form=el('form','service-form'),save=submitButton('Сохранить доступ');
+        changing(form,save,note,async()=>{
+          const {profile:updated}=await api('teacher/students/access',{id:profile.id,subjects:edit.values()});
+          showSubjects(updated.subjects);
+          note.textContent='Доступ обновлён.';
+        });
+        const heading=add(el('summary','student-row'),el('strong','',name),summary);
+        return add(el('li'),add(el('details'),heading,add(form,edit.fieldset,save,note)));
+      }));
+    }catch(error){listStatus.textContent='Не удалось загрузить список. '+error.message;}
   }
-  refresh().catch(e=>{status.textContent=e.message});
+  refresh();
   changing(form,save,status,async()=>{
     const {profile}=await api('teacher/students',{firstName:first.value,lastName:last.value,password:password.value,subjects:permissions.values()});
     form.reset();status.textContent=`Аккаунт создан: ${profile.firstName} ${profile.lastName}.`;

@@ -153,3 +153,13 @@ dialog{color:var(--text);background:var(--panel);border:1px solid #466185;border
   .element-heading .element-name-line h2{font-size:clamp(1.3rem,5.5vw,2rem)}
   .element-alternate-names{font-size:.87rem}
 }
+
+.students-list {list-style:none;padding:0;margin:0}
+.students-list li {border-top:1px solid var(--line)}
+.students-list li:last-child {border-bottom:1px solid var(--line)}
+.student-row {padding:.72rem .18rem;cursor:pointer}
+.student-row strong {margin-inline:.3rem .65rem}
+.student-subjects {color:var(--muted);font-size:.875rem;overflow-wrap:anywhere}
+.students-list form {padding:0 .55rem .65rem}
+.student-create {margin-top:1rem}
+.student-create>summary {padding:.45rem 0;cursor:pointer;font-weight:650}

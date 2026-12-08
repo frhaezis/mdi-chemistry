@@ -657,7 +657,7 @@ function makeQuestion(a,q,i,sideUpdate){
 function exportReport(a){
   const all=questionsOf(a), answers=work(a).answers;
   const lines=[
-    'Элементариум — отчёт для преподавателя',a.title,
+    'science_sicktion — отчёт для преподавателя',a.title,
     `Зачтено заданий: ${solved(a)} из ${all.length}.`,'',
     'Что подтвердили ответы с выбором вариантов:'
   ];
@@ -667,7 +667,7 @@ function exportReport(a){
   if(pending.length)lines.push('','Что в этой работе пока не подтверждено:',...pending.map(q=>`• ${q.title}`));
   lines.push('','Что не проверялось:',...a.unchecked.map(t=>`• ${t}`),'','Отчёт не подтверждает самостоятельность выполнения.','');
   const url=URL.createObjectURL(new Blob(['\uFEFF',lines.join('\n')],{type:'text/plain;charset=utf-8'}));
-  const aTag=link('Скачать',url);aTag.download=`elementarium-${a.id}-report.txt`;
+  const aTag=link('Скачать',url);aTag.download=`science_sicktion-${a.id}-report.txt`;
   document.body.append(aTag);aTag.click();aTag.remove();setTimeout(()=>URL.revokeObjectURL(url),15000);
 }
 
