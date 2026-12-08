@@ -39,7 +39,7 @@ const server=http.createServer(async(req,res)=>{
     const method=req.method;
     const body=['GET','HEAD'].includes(method)?undefined:Readable.toWeb(req);
     const request=new Request('http://'+req.headers.host+req.url,{method,headers:req.headers,body,duplex:'half'});
-    const response=await worker.fetch(request,{ASSETS:pagesAssets,BUCKET:bucket,DB:db,AUTH_SECRET:'test-only-key',TEACHER_PASSWORD:'teacher-test-90'});
+    const response=await worker.fetch(request,{ASSETS:pagesAssets,BUCKET:bucket,DB:db,AUTH_SECRET:'test-only-key',TEACHER_PASSWORD:'teacher-test-90\n'});
     res.writeHead(response.status,Object.fromEntries(response.headers));
     res.end(Buffer.from(await response.arrayBuffer()));
   }catch(error){res.writeHead(500).end(String(error))}

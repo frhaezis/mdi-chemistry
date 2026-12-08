@@ -166,7 +166,7 @@ export function application(assets,catalog){
           if(!profile.subjects)return fail('Выберите хотя бы один предмет.',400);
           if(!passwordOK(input.password))return fail('Придумайте пароль от 6 до 64 символов без пробелов по краям.',400);
           if(!env.AUTH_SECRET||!env.TEACHER_PASSWORD)return fail('Вход ещё не настроен.',503);
-          if(equal(input.password,env.TEACHER_PASSWORD))return fail('Задайте ученику другой пароль.',409);
+          if(equal(input.password,configuredTeacherPassword(env)))return fail('Задайте ученику другой пароль.',409);
           const newId=await credentialId(await signer(env),studentRole,input.password);
           const created=await bucket.put(studentPath(newId),JSON.stringify(profile),{
             onlyIf:headersFor(null),customMetadata:{profile:JSON.stringify(profile)}

@@ -6,6 +6,7 @@ const b64url=bytes=>btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(
 const hexText=/^[a-zA-Z0-9_-]{43}$/;
 const teacherRole='teacher', studentRole='student';
 const passwordOK=p=>typeof p==='string'&&p.length>=6&&p.length<=64&&p.trim()===p&&!/[\p{Cc}]/u.test(p);
+const configuredTeacherPassword=env=>typeof env.TEACHER_PASSWORD==='string'?env.TEACHER_PASSWORD.trim():'';
 function equal(a,b){
   if(typeof a!=='string'||typeof b!=='string'||a.length!==b.length)return false;
   let different=0;for(let i=0;i<a.length;i++)different|=a.charCodeAt(i)^b.charCodeAt(i);
@@ -27,7 +28,7 @@ function decorated(res,value,maxAge){
   return new Response(res.body,{status:res.status,headers});
 }
 async function currentUser(request,env){
-  if(!env.AUTH_SECRET||!env.BUCKET||!env.TEACHER_PASSWORD)return null;
+  if(!env.AUTH_SECRET||!env.BUCKET)return null;
   const raw=request.headers.get('cookie')?.split(';').map(x=>x.trim()).find(x=>x.startsWith(sessionCookie+'='))?.slice(sessionCookie.length+1);
   if(!raw||raw.length>200)return null;
   const [role,id,expires,proof,...other]=raw.split('.');
@@ -35,7 +36,8 @@ async function currentUser(request,env){
   const key=await signer(env);
   if(!equal(proof,await mac(key,'session:'+role+':'+id+':'+expires)))return null;
   if(role===teacherRole){
-    if(!equal(id,await credentialId(key,teacherRole,env.TEACHER_PASSWORD)))return null;
+    const password=configuredTeacherPassword(env);
+    if(!passwordOK(password)||!equal(id,await credentialId(key,teacherRole,password)))return null;
     return {id,teacher:true};
   }
   const account=await readObject(env.BUCKET,studentPath(id));
@@ -58,9 +60,16 @@ async function bump(bucket,path,max){
 async function passwordAuth(request,env,path,input,json,fail){
   if(path==='/api/auth/logout')return decorated(json({ok:true}),'',0);
   if(path!=='/api/auth/login')return fail('Не найдено.',404);
-  if(!env.AUTH_SECRET||!env.BUCKET||!passwordOK(env.TEACHER_PASSWORD))return fail('Вход ещё не настроен.',503);
   const {role,password}=input;
   if(![studentRole,teacherRole].includes(role)||!passwordOK(password))return fail('Проверьте выбранную роль и пароль.',401);
+  const teacherPassword=configuredTeacherPassword(env);
+  if(!env.AUTH_SECRET||!env.BUCKET||(role===teacherRole&&!passwordOK(teacherPassword))){
+    console.warn('Authentication configuration unavailable', {
+      authSecretConfigured:Boolean(env.AUTH_SECRET), storageConfigured:Boolean(env.BUCKET),
+      teacherPasswordValid:passwordOK(teacherPassword)
+    });
+    return fail('Вход пока недоступен. Сообщите об этом преподавателю.',503);
+  }
   const key=await signer(env), bucket=env.BUCKET;
   const ip=await mac(key,'ip:'+(request.headers.get('cf-connecting-ip')||'shared'));
   const slot=Math.floor(seconds()/900);
@@ -68,7 +77,7 @@ async function passwordAuth(request,env,path,input,json,fail){
   const reserved=await bump(bucket,limitKey,limit);
   if(!reserved)return fail('Слишком много попыток. Попробуйте через 15 минут.',429);
   const id=await credentialId(key,role,password);
-  const ok=role===teacherRole?equal(id,await credentialId(key,teacherRole,env.TEACHER_PASSWORD)):!!(await bucket.head(studentPath(id)));
+  const ok=role===teacherRole?equal(id,await credentialId(key,teacherRole,teacherPassword)):!!(await bucket.head(studentPath(id)));
   if(!ok)return fail('Проверьте выбранную роль и пароль.',401);
   const expires=String(seconds()+sessionLife);
   const proof=await mac(key,'session:'+role+':'+id+':'+expires);
