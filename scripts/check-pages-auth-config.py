@@ -36,3 +36,20 @@ print("R2 bindings:", sorted((prod.get("r2_buckets") or {}).keys()))
 databases = get("/d1/database", "D1 inventory")
 if databases is not None:
     print("Existing D1 database names:", ", ".join(sorted(db["name"] for db in databases)))
+
+print("Configured production branch:", project.get("production_branch"))
+for label, deployment in [
+    ("Latest", project.get("latest_deployment")),
+    ("Active production", project.get("canonical_deployment")),
+]:
+    if not deployment:
+        continue
+    print(label, "environment:", deployment.get("environment"), "branch:", deployment.get("deployment_trigger", {}).get("metadata", {}).get("branch"))
+    print(label, "URL:", deployment.get("url"))
+    details = get("/pages/projects/mdi-elements/deployments/" + deployment["id"], label)
+    if details is None:
+        continue
+    print(label, "settings metadata:", sorted(key for key in details if "env" in key or "bind" in key or "config" in key))
+    vars_on_deployment = details.get("env_vars") or {}
+    print(label, "auth variable names:", sorted(set(vars_on_deployment) & {"AUTH_SECRET", "TEACHER_PASSWORD"}))
+print("Project auth variable types:", auth.get("type"), teacher.get("type"))
