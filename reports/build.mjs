@@ -1,6 +1,7 @@
 import {readFile,mkdir,writeFile,readdir,copyFile} from 'node:fs/promises';
 import {join,dirname,extname} from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {branches as physicsBranches} from '../site/physics-labs.js';
 import {homeworkSummary} from './homework-summary.mjs';
 const root=dirname(fileURLToPath(import.meta.url));
 const site=join(root,'../site');
@@ -28,6 +29,9 @@ async function walk(path,prefix=''){
   }
 }
 await walk(site);
+assets['/data/physics-atlas-topics.json']={type:types['.json'],body:JSON.stringify(
+  physicsBranches.map(([title,models])=>({title,topics:models.map(({id,title})=>[id,title])})))};
+
 const preview=homeworkSummary(JSON.parse(assets['/data/homework.json'].body));
 assets['/data/homework-summary.json']={type:types['.json'],body:JSON.stringify(preview)};
 assets['/data/service.json']={type:types['.json'],body:JSON.stringify({mode:'hosted'})};

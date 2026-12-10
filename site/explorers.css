@@ -240,3 +240,54 @@ body[data-subject=physics] #view-ege{--exam-accent:#f5d49c;--exam-surface:#27233
 .chemistry-study-actions{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}
 .chemistry-study-actions .exam-entry{margin:0}
 .table-scroll{scroll-margin-block-start:1px}
+
+#view-physics-atlas{--pa-gold:#ffda8b;--pa-border:#4c4561;max-width:1180px;margin:auto}
+.pa-heading,.pa-heading nav,.pa-selectors,.pa-tools,.pa-slider>span{display:flex;align-items:center;gap:.65rem;flex-wrap:wrap}
+.pa-heading{justify-content:space-between}
+.pa-heading h1{font-size:clamp(1.7rem,4vw,2.7rem)}
+.pa-selectors{margin:.65rem 0 1.2rem;align-items:end}
+.pa-selectors label,.pa-slider{display:grid;gap:.35rem}
+.pa-selectors label{flex:1 1 17rem;min-width:0;color:#d0c8db}
+.pa-selectors select{width:100%;min-height:44px;background:#201e31;border:1px solid var(--pa-border);border-radius:8px;color:#fff;padding:.45rem .6rem;font:inherit}
+.pa-model{background:#171827;border:1px solid var(--pa-border);border-radius:15px;padding:clamp(12px,2vw,24px)}
+.pa-model h2{margin:.1rem 0 1rem}
+.pa-workbench{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:clamp(1rem,3vw,2rem)}
+.pa-panel,.pa-visual{min-width:0}
+.pa-diagram,.pa-plot{background:#111526;border-radius:9px;padding:.3rem}
+.pa-plot{margin-top:.4rem}
+.pa-visual svg{display:block;width:100%;height:auto}
+.pa-plot text{fill:#dfdce6;font:14px system-ui}
+.pa-grid{stroke:#3a394e;stroke-width:1}
+.pa-curve{fill:none;stroke:#c7a6fa;stroke-width:3}
+.pa-point{fill:var(--pa-gold);stroke:#141323;stroke-width:2}
+.pa-guide{stroke:#f5ce86;stroke-dasharray:3 4;opacity:.7}
+.pa-reference{fill:none;stroke:#9ae3d8;stroke-width:2}
+.pa-law,.pa-result output{font-size:clamp(1.3rem,3vw,1.9rem);color:var(--pa-gold)}
+.pa-slider{margin:1rem 0}
+.pa-slider>span{justify-content:space-between}
+.pa-slider input{width:100%;min-height:40px;accent-color:#e6bc7e}
+.pa-result{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.pa-tools{margin:.75rem 0}
+.pa-question{border-top:1px solid var(--pa-border);padding-top:.8rem;margin-top:.7rem}
+.pa-question p{margin:.3rem 0}
+.pa-axes,.pa-stored{font-size:.92rem;color:#c5c2d3}
+@media(max-width:720px){.pa-workbench{grid-template-columns:minmax(0,1fr)}.pa-selectors label{flex-basis:100%}}
+.pa-prediction{padding:.75rem 0;border-bottom:1px solid var(--pa-border);margin-bottom:.75rem}
+.pa-prediction summary{cursor:pointer;color:var(--pa-gold);font-weight:600}
+.pa-prediction label{display:grid;gap:.3rem}
+.pa-prediction input{max-width:100%;padding:.55rem;border:1px solid var(--pa-border);border-radius:8px;color:inherit;background:#111526;font:inherit}
+.pa-related{display:flex;flex-wrap:wrap;gap:.5rem}
+.pa-contents{margin:.4rem 0 1rem}
+.pa-contents summary{width:fit-content;cursor:pointer;color:#ecd6a7}
+.pa-contents input{margin:.75rem 0;padding:.6rem;max-width:100%;font:inherit;background:#171827;color:inherit;border:1px solid var(--pa-border);border-radius:8px}
+.pa-index{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:1rem}
+.pa-index h3{margin:.3rem 0}
+.pa-index ul{list-style:none;padding:0}
+.pa-index a{color:#dcd4ed;display:inline-block;padding:.32rem 0}
+@media(max-width:720px){
+  .pa-visual,.pa-panel{display:contents}
+  .pa-workbench{gap:.65rem}
+  .pa-diagram{order:1}.pa-slider{order:2;margin:.2rem 0}.pa-result{order:3}
+  .pa-plot{order:4}.pa-axes{order:5;margin:.2rem 0}.pa-law{order:6}
+  .pa-panel>p{order:7;margin:.2rem 0}.pa-panel>.pa-tools{order:8}.pa-panel>.pa-stored{order:9}
+}

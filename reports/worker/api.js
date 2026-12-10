@@ -98,7 +98,7 @@ function assetResponse(asset,method){
 export function application(assets,catalog){
   const assignments=new Map(catalog.assignments.map(a=>[a.id,a]));
   const courses=new Map();
-  for(const [exam,subject] of [['oge','biology'],...subjects.map(subject=>['ege',subject])]){
+  for(const [exam,subject] of [['oge','biology'],['atlas','physics'],...subjects.map(subject=>['ege',subject])]){
     const groups=JSON.parse(assets['/data/'+subject+'-'+exam+'-topics.json']?.body??'[]');
     courses.set('/api/'+subject+'/'+exam+'-progress',{subject,prefix:exam+'-'+subject+'/v1/',
       ids:new Set(groups.flatMap(group=>group.topics.map(([id])=>id)))});

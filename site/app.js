@@ -14,7 +14,7 @@ const cats={alkali:'Щелочные металлы',earth:'Щёлочнозем
 const bySymbol=new Map();
 let elements,isotopes,current,assignments,tableMounted=false;
 const egeCourses=new Map();
-let homeworkPreview=null,biologyExplorer=null,physicsExplorer=null;
+let homeworkPreview=null,biologyExplorer=null,physicsExplorer=null,physicsSchool=null;
 let service={mode:'local'},session={signedIn:false,teacher:false},routing=0;
 const hosted=()=>service.mode==='hosted';
 const integrated=()=>service.mode!=='local';
@@ -832,9 +832,16 @@ async function route(){
   $('#account-nav').textContent=session.signedIn?(session.teacher?'Кабинет учителя':'Мой аккаунт'):'Войти';
   $('#mode-student').setAttribute('aria-pressed',String(!teacher));
   $('#mode-teacher').setAttribute('aria-pressed',String(teacher));
-  const view=egeSubject?'ege':active;
-  for(const name of ['ege','table','biology','physics','homework','archive','teacher','login','account'])$('#view-'+name)?.toggleAttribute('hidden',name!==view);
+  const atlas=active==='physics'&&id==='atlas';
+  const view=atlas?'physics-atlas':egeSubject?'ege':active;
+  for(const name of ['physics-atlas','ege','table','biology','physics','homework','archive','teacher','login','account'])$('#view-'+name)?.toggleAttribute('hidden',name!==view);
   document.querySelectorAll('[data-nav]').forEach(n=>{if(n.dataset.nav===active||(n.dataset.nav==='table'&&['homework','archive'].includes(active)))n.setAttribute('aria-current','page');else n.removeAttribute('aria-current')});
+  if(atlas){
+    const {mountSchoolPhysics}=await import('./physics-school.js');
+    if(version!==routing)return;
+    physicsSchool??=mountSchoolPhysics($('#view-physics-atlas'),hosted());
+    physicsSchool.show(part);return;
+  }
   if(egeSubject){
     const {mountEge}=await import('./ege.js');
     if(version!==routing)return;
