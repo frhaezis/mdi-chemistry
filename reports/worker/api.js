@@ -96,6 +96,8 @@ function assetResponse(asset,method){
 }
 export function application(assets,catalog){
   const assignments=new Map(catalog.assignments.map(a=>[a.id,a]));
+  const ogeTopics=new Set(JSON.parse(assets['/data/biology-oge-topics.json']?.body??'[]')
+    .flatMap(group=>group.topics.map(([id])=>id)));
   return {async fetch(request,env){
     const url=new URL(request.url),path=url.pathname,method=request.method;
     try{
@@ -138,6 +140,26 @@ export function application(assets,catalog){
       const bucket=env.BUCKET;
       if(!bucket)return fail('Хранилище ещё не подключено.',503);
       const id=await keyFor(user.id);
+      if(path==='/api/biology/oge-progress'){
+        if(!subjectsOf(user).includes('biology'))return fail('Доступ к биологии не открыт.',403);
+        const key='oge-biology/v1/'+id;
+        if(method==='GET')return json({marks:await record(bucket,key)??{}});
+        if(method!=='POST')return fail('Метод недоступен.',405);
+        let input;try{input=await tinyJSON(request)}catch{return fail('Неверные данные.',400)}
+        const {topic,mark,value}=input;
+        if(!ogeTopics.has(topic)||!['studied','reviewed'].includes(mark)||typeof value!=='boolean'){
+          return fail('Некорректная отметка.',400);
+        }
+        for(let retry=0;retry<5;retry++){
+          const existing=await readObject(bucket,key);
+          const marks=existing?.value??{};
+          const next={...marks[topic],[mark]:value};
+          if(next.studied||next.reviewed)marks[topic]=next;
+          else delete marks[topic];
+          if(await bucket.put(key,JSON.stringify(marks),{onlyIf:headersFor(existing)}))return json({topic:next});
+        }
+        return fail('Не удалось сохранить отметку. Попробуйте ещё раз.',503);
+      }
       if(path.startsWith('/api/student/')){
         if(teacher)return fail('Войдите как ученик.',403);
         if(!subjectsOf(user).includes('chemistry'))return fail('Доступ к химии не открыт.',403);

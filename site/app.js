@@ -839,7 +839,10 @@ async function route(){
     }
   }else if(active==='biology'){
     const {mountBiology}=await import('./biology-explorer.js');
-    if(version===routing)biologyExplorer??=mountBiology($('#biology-explorer'));
+    if(version===routing){
+      biologyExplorer??=mountBiology($('#biology-explorer'),{online:hosted()});
+      if(id==='oge')biologyExplorer.openPreparation();
+    }
     return;
   }else if(active==='physics'){
     const {mountPhysics}=await import('./physics-explorer.js');
