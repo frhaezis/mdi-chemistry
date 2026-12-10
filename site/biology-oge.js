@@ -2,6 +2,9 @@ import {append,node,p,action,link} from './explorer-ui.js';
 import {api} from './reports-ui.js';
 import {livingExercise} from './biology-oge-living.js';
 
+import {courseLesson,sectionTest} from './biology-oge-course.js';
+import {examWorkshop} from './biology-oge-workshop.js';
+
 const storageKey='science_sicktion:biology-oge:2027';
 const fields=[['studied','Изучено'],['reviewed','Повторено']];
 const normalize=text=>text.trim().toLocaleLowerCase('ru').replaceAll('ё','е');
@@ -14,8 +17,8 @@ export function mountOge(holder,{online=false,topics}={}){
   for(const [id,title] of [['all','Все темы'],['unreviewed','Ещё не повторено'],['unseen','Ещё не изучено']]){
     filter.add(new Option(title,id));
   }
-  const summary=append(node('section','oge-summary'),node('h2','','Чеклист по биологии · ОГЭ 2027'),
-    p('Выбирай любую тему. Отметки «Изучено» и «Повторено» независимы.'));
+  const summary=append(node('section','oge-summary'),node('h2','','Курс по биологии · ОГЭ 2027'),
+    p('Открой урок по любой теме или проверь себя на заданиях из разных разделов.'));
   const meters=append(node('div','oge-meters'),...fields.map(([id,label])=>{
     const bar=progressBar(label),value=node('strong');
     return append(node('div','oge-meter'),append(node('div','oge-meter-heading'),node('span','',label),value),bar);
@@ -27,12 +30,37 @@ export function mountOge(holder,{online=false,topics}={}){
   const filters=append(node('div','oge-filters'),search,filter);
   const exercise=node('section','oge-exercise');exercise.hidden=true;
   const checklist=append(node('div','oge-checklist'),summary,filters,status,list,p(
-    'Темы адаптированы из чеклиста Никиты Павлова. '+(online?'Отметки сохраняются в аккаунте.':'Отметки сохраняются в этом браузере.')
+    '139 тем адаптированы из чеклиста Никиты Павлова. Раздел о клетке и наследственности дополняет чеклист. Задания авторские. '+(online?'Отметки сохраняются в аккаунте.':'Отметки сохраняются в этом браузере.')
   ),link('Открытый банк ФИПИ','https://fipi.ru/oge/otkrytyy-bank-zadaniy-oge'));
   holder.replaceChildren(checklist,exercise);
-  let rows=[],marks={},busy=false,ready=false,taskButton,exerciseMounted=false;
+  let rows=[],marks={},busy=false,ready=false,taskButton,groups=[],lessons;
+  const obtainLessons=async()=>{
+    if(!lessons){
+      const response=await fetch('./data/biology-oge-lessons.json');
+      if(!response.ok)throw new Error('Не удалось загрузить уроки. Попробуй ещё раз.');
+      lessons=await response.json();
+    }
+    return lessons;
+  };
+  async function launch(button,make){
+    button.disabled=true;
+    try{
+      const data=await obtainLessons();
+      taskButton=button;checklist.hidden=true;exercise.hidden=false;
+      make(data);
+    }catch(error){closeExercise();status.textContent=error.message;}
+    finally{button.disabled=false;}
+  }
+  const mixed=action('Смешанная проверка',()=>launch(mixed,data=>courseLesson(exercise,{
+    title:'Проверка по разделам',questions:sectionTest(groups,data),back:closeExercise
+  })));
+  const workshop=action('Практикум по формату ОГЭ',()=>{
+    taskButton=workshop;checklist.hidden=true;exercise.hidden=false;examWorkshop(exercise,closeExercise);
+  });
+  mixed.disabled=true;
+  summary.append(append(node('div','oge-case-footer'),mixed,workshop));
   const openExercise=()=>{
-    if(!exerciseMounted){livingExercise(exercise,closeExercise);exerciseMounted=true;}
+    taskButton=document.activeElement;livingExercise(exercise,closeExercise);
     checklist.hidden=true;exercise.hidden=false;
     exercise.querySelector('h2').focus();
   };
@@ -63,19 +91,23 @@ export function mountOge(holder,{online=false,topics}={}){
     }
     status.textContent=count?'Тем в списке: '+count:'Подходящих тем нет.';
   }
+  async function saveMark(id,key,value){
+    if(online){
+      const result=await api('biology/oge-progress',{topic:id,mark:key,value});
+      marks[id]=result.topic;
+    }else{
+      const next={...marks,[id]:{...marks[id],[key]:value}};
+      localStorage.setItem(storageKey,JSON.stringify(next));marks=next;
+    }
+    showMarks();
+  }
   async function change(row,key,box){
     if(!ready){box.checked=!!marks[row.id]?.[key];return;}
     row.boxes.forEach(([,control])=>control.disabled=true);
     const value=box.checked;
     let message='';
     try{
-      if(online){
-        const result=await api('biology/oge-progress',{topic:row.id,mark:key,value});
-        marks[row.id]=result.topic;
-      }else{
-        const next={...marks,[row.id]:{...marks[row.id],[key]:value}};
-        localStorage.setItem(storageKey,JSON.stringify(next));marks=next;
-      }
+      await saveMark(row.id,key,value);
     }catch(error){message=error.message||'Не удалось сохранить отметку.';}
     finally{
       row.boxes.forEach(([,control])=>control.disabled=false);
@@ -90,9 +122,13 @@ export function mountOge(holder,{online=false,topics}={}){
       group.open=groupIndex===0;
       const items=node('ul');
       for(const [id,title] of topics){
-        const info=append(node('div','oge-topic-title'),node('span','',title));
+        const button=action(title,()=>launch(button,data=>courseLesson(exercise,{
+          title,lesson:data[id],questions:data[id].tasks,back:closeExercise,onStudy:()=>saveMark(id,'studied',true)
+        })));
+        button.classList.add('oge-topic-link');
+        const info=append(node('div','oge-topic-title'),button);
         if(id==='living-systems'){
-          taskButton=action('Открыть упражнение',openExercise);info.append(taskButton);
+          info.append(action('Открыть упражнение',openExercise));
         }
         const item=append(node('li','oge-topic'),info);
         const row={id,title,group,item,boxes:[]};
@@ -119,7 +155,7 @@ export function mountOge(holder,{online=false,topics}={}){
       else{
         try{marks=JSON.parse(localStorage.getItem(storageKey))??{};}catch{marks={};}
       }
-      renderGroups(data);ready=true;showMarks();
+      groups=data;renderGroups(data);ready=true;mixed.disabled=false;showMarks();
     }catch(error){
       status.textContent=error.message;
       list.replaceChildren(action('Попробовать ещё раз',load));

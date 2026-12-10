@@ -5,7 +5,7 @@ import {processes,molecules,cellCycle} from './data/biology-processes.js';
 import {createCellLab,cellThumbnail} from './biology-cell.js';
 import {molecularPicture,cyclePicture} from './biology-diagrams.js';
 
-const sections=[['evolution','Эволюция жизни'],['cell','Клетка'],['molecule','Молекулярная биология'],['genetics','Генетика'],['cycle','Клеточный цикл'],['oge','ОГЭ · Чеклист']];
+const sections=[['evolution','Эволюция жизни'],['cell','Клетка'],['molecule','Молекулярная биология'],['genetics','Генетика'],['cycle','Клеточный цикл'],['oge','ОГЭ · Курс']];
 const nodes=new Map(evolutionNodes.map(row=>[row[0],row]));
 const groups=[['all','Всё древо'],['origin','Ранние линии'],['symbiosis','Эндосимбиоз'],['eukaryotes','Эукариоты']];
 const groupNodes={origin:['fuca','luca','bacteria','archaea','host','cyano'],symbiosis:['host','bacteria','mito','euk','cyano','plastid','plants'],eukaryotes:['euk','other','fungi','animals','plastid','plants']};

@@ -216,3 +216,16 @@
 .oge-feedback[data-result=correct]{color:#a1e5b7}
 .oge-exercise h3:focus{outline:none}
 @media(max-width:500px){.oge-topic{align-items:flex-start;display:grid;grid-template-columns:minmax(0,1fr)}}
+
+.oge-topic-link.tool-btn{color:#b7e5d4;background:transparent;border-color:transparent;text-align:left;white-space:normal}
+.oge-topic-link.tool-btn:hover,.oge-topic-link.tool-btn:focus-visible{border-color:#76b59e;text-decoration:underline}
+.oge-theory,.oge-example{max-width:76ch;line-height:1.55}
+.oge-example{border-inline-start:3px solid #78b49e;background:#152b32;padding:.7rem 1rem;margin:1rem 0}
+.oge-example p{margin:.25rem 0}
+.oge-recap li{margin:.7rem 0}
+.oge-exercise table{border-collapse:collapse;max-width:100%;margin:.8rem 0}
+.oge-exercise th,.oge-exercise td{padding:.35rem .65rem;border:1px solid #42615b;text-align:start}
+.oge-exercise textarea,.oge-exercise input[type=text]{box-sizing:border-box;width:min(100%,36rem);padding:.6rem;background:#122231;color:inherit;border:1px solid #67878a;border-radius:6px;font:inherit}
+.oge-exercise :is(button,input,textarea):focus-visible{outline:2px solid #beeacf;outline-offset:2px}
+.oge-criterion{display:flex;align-items:flex-start;gap:.5rem;margin:.5rem 0}
+.oge-criterion input{flex-shrink:0;margin-top:.3rem}
