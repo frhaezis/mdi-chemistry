@@ -11,7 +11,7 @@ function shuffled(items){
 
 export function sectionTest(groups,lessons){
   return groups.flatMap(({topics})=>shuffled(topics).slice(0,2).map(([id,title])=>({
-    ...shuffled(lessons[id].tasks)[0],topic:title
+    ...shuffled(lessons[id].tasks)[0],topic:title,context:lessons[id].example
   })));
 }
 
@@ -64,7 +64,7 @@ export function courseLesson(holder,{title,lesson,questions,back,onStudy}){
     next.hidden=true;
     const count=node('h3','','Задание '+(index+1)+' из '+questions.length);
     count.tabIndex=-1;
-    deck.replaceChildren(count,...(task.topic?[p(task.topic)]:[]),group,check,message,next);
+    deck.replaceChildren(count,...(task.topic?[p(task.topic)]:[]),...(task.context?[node('blockquote','oge-example',task.context)]:[]),group,check,message,next);
     if(index)count.focus();
   }
   function finish(){

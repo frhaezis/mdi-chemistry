@@ -32,7 +32,8 @@ form.addEventListener('submit',async event=>{
     if(!r.ok){const body=await r.json().catch(()=>({}));throw new Error(body.error||'Вход сейчас недоступен.');}
     form.elements.password.value='';
     const hash=location.hash;
-    const route=role==='teacher'?'#teacher':/^#(?:table|biology|physics|homework|archive)(?:\/[^#]*)?$/.test(hash)?hash:'';
+    const examLink=/^#(?:chemistry|biology|physics)\/ege$/.test(hash);
+    const route=examLink?hash:role==='teacher'?'#teacher':/^#(?:table|biology|physics|homework|archive)(?:\/[^#]*)?$/.test(hash)?hash:'';
     if(location.pathname==='/'||location.pathname==='/index.html'){
       history.replaceState(null,'','/'+route);location.reload();
     }else location.replace('/'+route);

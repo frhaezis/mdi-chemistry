@@ -13,6 +13,7 @@ const config=(str)=>str.replace(/([spdf])(\d+)/g,(_,l,k)=>l+[...k].map(d=>sup[d]
 const cats={alkali:'Щелочные металлы',earth:'Щёлочноземельные',transition:'Переходные металлы',post:'Другие металлы',metalloid:'Металлоиды',nonmetal:'Неметаллы',noble:'Благородные газы',lanth:'Лантаноиды',act:'Актиноиды',unknown:'Класс не установлен'};
 const bySymbol=new Map();
 let elements,isotopes,current,assignments,tableMounted=false;
+const egeCourses=new Map();
 let homeworkPreview=null,biologyExplorer=null,physicsExplorer=null;
 let service={mode:'local'},session={signedIn:false,teacher:false},routing=0;
 const hosted=()=>service.mode==='hosted';
@@ -790,6 +791,7 @@ function showTeacher(){
 async function route(){
   const version=++routing,pieces=location.hash.slice(1).split('/');
   const [raw,id,part]=pieces;
+  const egeSubject=id==='ege'&&['chemistry','biology','physics'].includes(raw)?raw:null;
   let active=['biology','physics','archive','homework','teacher','login','account'].includes(raw)?raw:'table';
   if(hosted()&&subjectFor(active)&&!canStudy(subjectFor(active))){navigate('#'+firstSubject());return;}
   if(drawer.open)drawer.close();
@@ -816,11 +818,11 @@ async function route(){
       navigate(session.teacher?'#teacher':'#account');return;
     }else if(active==='login'&&id==='teacher')wantedRole='teacher';
   }
-  homeworkButton.hidden=!['table','homework','archive'].includes(active);
+  homeworkButton.hidden=Boolean(egeSubject)||!['table','homework','archive'].includes(active);
   const subject=active==='biology'||active==='physics'?active:'chemistry';
   const brandSubject=canStudy(subject)?subject:subjectFor(firstSubject());
   document.body.dataset.subject=brandSubject??'biology';
-  if(subject!=='biology')biologyExplorer?.pause();
+  if(subject!=='biology'||egeSubject)biologyExplorer?.pause();
   const logo=$('#subject-logo'), logoPath=brandSubject?'art/brand/'+brandSubject+'.webp':'icon.svg';
   if(logo.getAttribute('src')!==logoPath)logo.setAttribute('src',logoPath);
   logo.closest('a').href='#'+firstSubject();
@@ -830,8 +832,23 @@ async function route(){
   $('#account-nav').textContent=session.signedIn?(session.teacher?'Кабинет учителя':'Мой аккаунт'):'Войти';
   $('#mode-student').setAttribute('aria-pressed',String(!teacher));
   $('#mode-teacher').setAttribute('aria-pressed',String(teacher));
-  for(const name of ['table','biology','physics','homework','archive','teacher','login','account'])$('#view-'+name)?.toggleAttribute('hidden',name!==active);
+  const view=egeSubject?'ege':active;
+  for(const name of ['ege','table','biology','physics','homework','archive','teacher','login','account'])$('#view-'+name)?.toggleAttribute('hidden',name!==view);
   document.querySelectorAll('[data-nav]').forEach(n=>{if(n.dataset.nav===active||(n.dataset.nav==='table'&&['homework','archive'].includes(active)))n.setAttribute('aria-current','page');else n.removeAttribute('aria-current')});
+  if(egeSubject){
+    const {mountEge}=await import('./ege.js');
+    if(version!==routing)return;
+    const host=$('#view-ege');
+    let course=egeCourses.get(egeSubject);
+    if(!course){
+      const panel=el('div'),page=el('div');
+      page.append(link('← К предмету','#'+active,'exam-entry'),panel);
+      course={page,controller:mountEge(panel,egeSubject,hosted())};
+      egeCourses.set(egeSubject,course);
+    }
+    host.replaceChildren(course.page);
+    course.controller.load();return;
+  }
   if(active==='table'){
     if(!tableMounted){
       $('#table-target').append(makeTable());

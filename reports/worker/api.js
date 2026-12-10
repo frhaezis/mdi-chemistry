@@ -86,6 +86,7 @@ const subjectList=value=>Array.isArray(value)&&value.length>0&&value.every(id=>s
 const requiredSubject=path=>{
   if(/^\/(?:physics[/-]|data\/physics-|art\/(?:lever\.svg|brand\/physics\.webp))/.test(path))return 'physics';
   if(/^\/(?:biology-|data\/biology-|art\/(?:animal-cell-cutaway\.webp|cell\.svg|brand\/biology\.webp))/.test(path))return 'biology';
+  if(path.startsWith('/data/chemistry-ege-'))return 'chemistry';
   if(/^\/(?:data\/(?:elements|isotopes|homework(?:-summary)?)\.json|data\/LICENSE-periodic\.md|(?:models|table-modes|substances|carbon-monoxide|ethene|sulfuric-orbitals|substance-(?:distance|electrons|geometry))\.js|art\/brand\/chemistry\.webp|about\/)/.test(path))return 'chemistry';
   return null;
 };
@@ -96,8 +97,12 @@ function assetResponse(asset,method){
 }
 export function application(assets,catalog){
   const assignments=new Map(catalog.assignments.map(a=>[a.id,a]));
-  const ogeTopics=new Set(JSON.parse(assets['/data/biology-oge-topics.json']?.body??'[]')
-    .flatMap(group=>group.topics.map(([id])=>id)));
+  const courses=new Map();
+  for(const [exam,subject] of [['oge','biology'],...subjects.map(subject=>['ege',subject])]){
+    const groups=JSON.parse(assets['/data/'+subject+'-'+exam+'-topics.json']?.body??'[]');
+    courses.set('/api/'+subject+'/'+exam+'-progress',{subject,prefix:exam+'-'+subject+'/v1/',
+      ids:new Set(groups.flatMap(group=>group.topics.map(([id])=>id)))});
+  }
   return {async fetch(request,env){
     const url=new URL(request.url),path=url.pathname,method=request.method;
     try{
@@ -140,14 +145,15 @@ export function application(assets,catalog){
       const bucket=env.BUCKET;
       if(!bucket)return fail('Хранилище ещё не подключено.',503);
       const id=await keyFor(user.id);
-      if(path==='/api/biology/oge-progress'){
-        if(!subjectsOf(user).includes('biology'))return fail('Доступ к биологии не открыт.',403);
-        const key='oge-biology/v1/'+id;
+      const course=courses.get(path);
+      if(course){
+        if(!subjectsOf(user).includes(course.subject))return fail('Доступ к предмету не открыт.',403);
+        const key=course.prefix+id;
         if(method==='GET')return json({marks:await record(bucket,key)??{}});
         if(method!=='POST')return fail('Метод недоступен.',405);
         let input;try{input=await tinyJSON(request)}catch{return fail('Неверные данные.',400)}
         const {topic,mark,value}=input;
-        if(!ogeTopics.has(topic)||!['studied','reviewed'].includes(mark)||typeof value!=='boolean'){
+        if(!course.ids.has(topic)||!['studied','reviewed'].includes(mark)||typeof value!=='boolean'){
           return fail('Некорректная отметка.',400);
         }
         for(let retry=0;retry<5;retry++){

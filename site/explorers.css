@@ -229,3 +229,14 @@
 .oge-exercise :is(button,input,textarea):focus-visible{outline:2px solid #beeacf;outline-offset:2px}
 .oge-criterion{display:flex;align-items:flex-start;gap:.5rem;margin:.5rem 0}
 .oge-criterion input{flex-shrink:0;margin-top:.3rem}
+.exam-entry{display:inline-flex;align-items:center;min-height:44px;padding:.3rem .85rem;margin:.25rem 0 .6rem;border:1px solid #536a7e;border-radius:8px;color:inherit;text-decoration:none}
+.exam-entry:is(:hover,:focus-visible){background:#233649;text-decoration:underline}
+#view-ege{--exam-accent:#a7e8ad;--exam-surface:#142a2a}
+body[data-subject=chemistry] #view-ege{--exam-accent:#accaff;--exam-surface:#19283b}
+body[data-subject=physics] #view-ege{--exam-accent:#f5d49c;--exam-surface:#272338}
+#view-ege :is(.oge-case,.oge-summary,.oge-example){background:var(--exam-surface)}
+#view-ege .oge-topic-link,#view-ege .oge-meter-heading strong{color:var(--exam-accent)}
+#view-ege progress,#view-ege input{accent-color:var(--exam-accent)}
+.chemistry-study-actions{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}
+.chemistry-study-actions .exam-entry{margin:0}
+.table-scroll{scroll-margin-block-start:1px}

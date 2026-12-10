@@ -169,6 +169,12 @@ try:
         assert bio.request.get(url+'data/elements.json',headers=signed_headers(bio)).status==403
         assert bio.request.get(url+'data/homework.json',headers=signed_headers(bio)).status==403
         assert bio.request.get(url+'data/biology-atlas.js',headers=signed_headers(bio)).ok
+        for subject in ['biology','chemistry','physics']:
+            expected=200 if subject=='biology' else 403
+            for suffix in ['topics','lessons','workshop']:
+                response=bio.request.get(url+f'data/{subject}-ege-{suffix}.json',headers=signed_headers(bio))
+                assert response.status==expected
+            assert bio.request.get(url+f'api/{subject}/ege-progress',headers=signed_headers(bio)).status==expected
         assert bio.request.get(url+'art/animal-cell-cutaway.webp',headers=signed_headers(bio)).headers['cache-control']=='private, no-store'
         bio.reload()
         expect(bio.locator('#biology-explorer .ex-heading')).to_be_visible()
