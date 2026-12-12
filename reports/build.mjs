@@ -29,6 +29,10 @@ async function walk(path,prefix=''){
   }
 }
 await walk(site);
+const publicDomain=(await readFile(join(root,'pages-domain.txt'),'utf8')).trim();
+if(!/^[a-z0-9-]+(?:\.[a-z0-9-]+)+$/.test(publicDomain))throw Error("Invalid public domain");
+const about=assets['/about/index.html'];
+about.body=about.body.replaceAll('https://mdi-elements.pages.dev/about/', 'https://'+publicDomain+'/about/');
 assets['/data/physics-atlas-topics.json']={type:types['.json'],body:JSON.stringify(
   physicsBranches.map(([title,models])=>({title,topics:models.map(({id,title})=>[id,title])})))};
 

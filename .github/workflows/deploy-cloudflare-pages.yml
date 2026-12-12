@@ -1,4 +1,4 @@
-name: Deploy mdi-elements to Cloudflare Pages
+name: Deploy science_sicktion to Cloudflare Pages
 
 on:
   workflow_dispatch:
@@ -44,6 +44,6 @@ jobs:
             echo "::error::Set CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID in GitHub Actions secrets."
             exit 1
           fi
-          npx --yes wrangler@4.171.0 pages deploy reports/dist/pages --project-name=mdi-elements --branch=main
+          npx --yes wrangler@4.171.0 pages deploy reports/dist/pages --project-name="$(cat reports/pages-project.txt)" --branch=main
       - name: Check the published site and guest access
         run: python scripts/check-production-access.py

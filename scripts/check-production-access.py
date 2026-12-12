@@ -1,8 +1,9 @@
 """Verify the deployed sign-in screen and anonymous access with the browser used by CI."""
+from pages_address import public_domain
 import shutil,time
 from playwright.sync_api import sync_playwright
 
-origin = 'https://mdi-elements.pages.dev'
+origin = f'https://{public_domain}'
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=shutil.which("google-chrome") or shutil.which("chromium"))
     page = browser.new_page()

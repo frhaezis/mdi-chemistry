@@ -1,4 +1,5 @@
 """Check binding names and deployment metadata without printing any secret values."""
+from pages_address import project_name
 import json
 import os
 import urllib.error
@@ -19,9 +20,10 @@ def get(path, label):
         return None
 
 
-project = get("/pages/projects/mdi-elements", "Pages settings")
+project = get(f"/pages/projects/{project_name}", "Pages settings")
 if project is None:
     raise SystemExit(1)
+print("Pages project and subdomain:",project.get("name"),project.get("subdomain"))
 prod = project.get("deployment_configs", {}).get("production", {})
 values = prod.get("env_vars") or {}
 auth = values.get("AUTH_SECRET") or {}
@@ -48,7 +50,7 @@ for label, deployment in [
         continue
     print(label, "environment:", deployment.get("environment"), "branch:", deployment.get("deployment_trigger", {}).get("metadata", {}).get("branch"))
     print(label, "URL:", deployment.get("url"))
-    details = get("/pages/projects/mdi-elements/deployments/" + deployment["id"], label)
+    details = get(f"/pages/projects/{project_name}/deployments/" + deployment["id"], label)
     if details is None:
         continue
     print(label, "settings metadata:", sorted(key for key in details if "env" in key or "bind" in key or "config" in key))
