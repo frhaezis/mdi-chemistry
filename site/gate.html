@@ -8,10 +8,10 @@ body{margin:0;min-height:100svh;display:grid;place-items:center}
 main{width:min(410px,calc(100% - 34px));padding:clamp(20px,5vw,36px);box-sizing:border-box;border:1px solid #3c516f;border-radius:16px;background:#172337}
 h1{font-size:clamp(1.7rem,7vw,2.4rem);line-height:1.05;margin:0 0 16px}
 p{color:#c0cde0}fieldset{margin:18px 0;padding:9px 13px;border:1px solid #526686;border-radius:8px}fieldset label{display:inline-block;margin-right:10px}
-input[type=password],button{display:block;box-sizing:border-box;width:100%;min-height:46px;font:inherit;border:1px solid #6784af;border-radius:8px;margin-top:8px;padding:8px 12px}
-input[type=password]{background:#0d1728;color:inherit}button{background:#a3c4f4;color:#101827;font-weight:650;cursor:pointer;margin-top:15px}button:disabled{opacity:.6}
+input:not([type=radio]),button{display:block;box-sizing:border-box;width:100%;min-height:46px;font:inherit;border:1px solid #6784af;border-radius:8px;margin-top:8px;padding:8px 12px}
+input:not([type=radio]){background:#0d1728;color:inherit}button{background:#a3c4f4;color:#101827;font-weight:650;cursor:pointer;margin-top:15px}button:disabled{opacity:.6}
 [role=status]{min-height:1.5em;margin-bottom:0} :focus-visible{outline:2px solid #ffdcaa;outline-offset:3px}
-</style></head>
+[hidden]{display:none!important} #forgot,#back{background:transparent;color:#bad7ff;border:0}fieldset{min-width:0}#finish label{display:block;margin:10px 0}</style></head>
 <body><main><h1>science_sicktion</h1><p>Учебная лаборатория. Войди со своим паролем, чтобы открыть материалы.</p>
 <form method="post" autocomplete="on">
 <fieldset><legend>Войти как</legend>
@@ -19,6 +19,22 @@ input[type=password]{background:#0d1728;color:inherit}button{background:#a3c4f4;
 <label><input type="radio" name="role" value="teacher"> Я учитель</label></fieldset>
 <label>Индивидуальный пароль<input type="password" name="password" required minlength="6" maxlength="64" autocomplete="current-password"></label>
 <button type="submit">Войти</button><p role="status"></p></form>
+<button type="button" id="forgot">Забыли пароль?</button>
+<form id="recover" hidden method="post">
+<h2>Восстановление пароля</h2>
+<p id="who"></p>
+<label>Подтверждённая почта<input type="email" name="email" autocomplete="email" maxlength="254" required></label>
+<button type="submit" id="send">Получить код</button>
+<fieldset id="finish" disabled hidden>
+<legend>Код действует 10 минут</legend>
+<label>Код из письма<input name="code" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" autocomplete="one-time-code" required></label>
+<label>Новый пароль, 10–64 символа<input name="next" type="password" minlength="10" maxlength="64" autocomplete="new-password" required></label>
+<label>Повторите пароль<input name="again" type="password" required autocomplete="new-password"></label>
+<button type="submit">Сохранить пароль</button>
+</fieldset>
+<p role="status"></p>
+<button type="button" id="back">Вернуться ко входу</button>
+</form>
 <noscript>Для входа нужен JavaScript.</noscript></main>
 <script>
 const form=document.querySelector('form'), status=form.querySelector('[role=status]'), button=form.querySelector('button');
@@ -32,11 +48,42 @@ form.addEventListener('submit',async event=>{
     if(!r.ok){const body=await r.json().catch(()=>({}));throw new Error(body.error||'Вход сейчас недоступен.');}
     form.elements.password.value='';
     const hash=location.hash;
-    const examLink=/^#(?:chemistry|biology|physics)\/ege$/.test(hash);
+    const examLink=/^#chemistry\/lab(?:\/[a-z]+)?$/.test(hash)||/^#(?:chemistry|biology|physics)\/ege$/.test(hash);
     const route=examLink?hash:role==='teacher'?'#teacher':/^#(?:table|biology|physics|homework|archive)(?:\/[^#]*)?$/.test(hash)?hash:'';
     if(location.pathname==='/'||location.pathname==='/index.html'){
       history.replaceState(null,'','/'+route);location.reload();
     }else location.replace('/'+route);
   }catch(error){status.textContent=error.message;button.disabled=false;}
 });
+const recovery=document.querySelector('#recover'),forgot=document.querySelector('#forgot');
+const finish=document.querySelector('#finish'),send=document.querySelector('#send'),message=recovery.querySelector('[role=status]');
+function toggleRecovery(on){
+  recovery.reset();finish.hidden=finish.disabled=true;send.hidden=false;
+  form.hidden=forgot.hidden=on;recovery.hidden=!on;status.textContent=message.textContent='';
+  document.querySelector('#who').textContent=(form.elements.role.value==='teacher'?'Учитель':'Ученик')+' · Укажите почту для восстановления. Если её ещё не привязали, обратитесь к администратору.';
+  (on?recovery.elements.email:form.elements.password).focus();
+}
+forgot.onclick=()=>toggleRecovery(true);
+document.querySelector('#back').onclick=()=>toggleRecovery(false);
+recovery.onsubmit=async e=>{
+  e.preventDefault();
+  const first=finish.disabled,{email,code,next,again}=recovery.elements;
+  if(!first&&next.value!==again.value){message.textContent='Пароли не совпадают.';return}
+  const submit=e.submitter||send;
+  submit.disabled=true;message.textContent='Подождите…';
+  try{
+    const body={email:email.value,role:form.elements.role.value};
+    if(!first)Object.assign(body,{code:code.value,newPassword:next.value});
+    const result=await fetch('/api/auth/'+(first?'recover':'reset'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    if(!result.ok)throw Error((await result.json()).error);
+    if(first){
+      finish.hidden=finish.disabled=false;send.hidden=true;
+      message.textContent='Если адрес привязан, код придёт на почту. Проверьте также папку «Спам».';
+      code.focus();
+    }else{
+      toggleRecovery(false);form.elements.password.value='';status.textContent='Пароль изменён. Войдите с новым паролем.';
+    }
+  }catch(err){message.textContent=err.message||'Попробуйте ещё раз.'}
+  finally{submit.disabled=false}
+};
 </script></body></html>

@@ -28,6 +28,8 @@ auth = values.get("AUTH_SECRET") or {}
 teacher = values.get("TEACHER_PASSWORD") or {}
 print("AUTH_SECRET present:", bool(auth))
 print("TEACHER_PASSWORD present:", bool(teacher))
+for name in ("TEACHER_EMAIL", "GMAIL_APP_PASSWORD"):
+    print(name, "configured as secret:", (values.get(name) or {}).get("type") == "secret_text")
 if teacher.get("type") == "plain_text" and isinstance(teacher.get("value"), str):
     value = teacher["value"]
     print("Teacher password meets length and whitespace rules:", 6 <= len(value) <= 64 and value == value.strip())
@@ -51,5 +53,5 @@ for label, deployment in [
         continue
     print(label, "settings metadata:", sorted(key for key in details if "env" in key or "bind" in key or "config" in key))
     vars_on_deployment = details.get("env_vars") or {}
-    print(label, "auth variable names:", sorted(set(vars_on_deployment) & {"AUTH_SECRET", "TEACHER_PASSWORD"}))
+    print(label, "auth variable names:", sorted(set(vars_on_deployment) & {"AUTH_SECRET", "TEACHER_PASSWORD", "TEACHER_EMAIL", "GMAIL_APP_PASSWORD"}))
 print("Project auth variable types:", auth.get("type"), teacher.get("type"))

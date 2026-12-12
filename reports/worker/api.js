@@ -177,7 +177,7 @@ export function application(assets,catalog){
         const key=studentPath(input.id);
         for(let retry=0;retry<5;retry++){
           const existing=await readObject(bucket,key);
-          if(!existing)return fail('Ученик не найден.',404);
+          if(!existing||existing.value.alias)return fail('Ученик не найден.',404);
           const profile={...existing.value,subjects:allowed};
           if(await bucket.put(key,JSON.stringify(profile),{onlyIf:headersFor(existing),customMetadata:{profile:JSON.stringify(profile)}})){
             return json({profile});
@@ -194,7 +194,7 @@ export function application(assets,catalog){
           if(!profile.subjects)return fail('Выберите хотя бы один предмет.',400);
           if(!passwordOK(input.password))return fail('Придумайте пароль от 6 до 64 символов без пробелов по краям.',400);
           if(!env.AUTH_SECRET||!env.TEACHER_PASSWORD)return fail('Вход ещё не настроен.',503);
-          if(equal(input.password,configuredTeacherPassword(env)))return fail('Задайте ученику другой пароль.',409);
+          if(equal(input.password,configuredTeacherPassword(env))||equal(await credentialId(await signer(env),teacherRole,input.password),user.security.value.credential))return fail('Задайте ученику другой пароль.',409);
           const newId=await credentialId(await signer(env),studentRole,input.password);
           const created=await bucket.put(studentPath(newId),JSON.stringify(profile),{
             onlyIf:headersFor(null),customMetadata:{profile:JSON.stringify(profile)}

@@ -34,14 +34,14 @@ async function currentUser(request,env){
   const [role,id,expires,proof,...other]=raw.split('.');
   if(other.length||![teacherRole,studentRole].includes(role)||!hexText.test(id)||!/^\d{10}$/.test(expires)||!hexText.test(proof??'')||Number(expires)<=seconds())return null;
   const key=await signer(env);
-  if(!equal(proof,await mac(key,'session:'+role+':'+id+':'+expires)))return null;
-  if(role===teacherRole){
-    const password=configuredTeacherPassword(env);
-    if(!passwordOK(password)||!equal(id,await credentialId(key,teacherRole,password)))return null;
-    return {id,teacher:true};
-  }
+  if(!hexText.test(proof))return null;
+  const owner=role===teacherRole?await teacherId(key,env):id;
+  if(!owner)return null;
+  const state=await securityState(env,role,owner);
+  if(!equal(proof,await sessionProof(key,role,id,expires,state.value.version)))return null;
+  if(role===teacherRole)return equal(id,owner)?{id,teacher:true,security:state}:null;
   const account=await readObject(env.BUCKET,studentPath(id));
-  return account?{id,teacher:false,...account.value}:null;
+  return account&&!account.value.alias?{id,teacher:false,...account.value,security:state}:null;
 }
 async function readObject(bucket,path){
   const obj=await bucket.get(path);
@@ -59,7 +59,7 @@ async function bump(bucket,path,max){
 }
 async function passwordAuth(request,env,path,input,json,fail){
   if(path==='/api/auth/logout')return decorated(json({ok:true}),'',0);
-  if(path!=='/api/auth/login')return fail('Не найдено.',404);
+  if(path!=='/api/auth/login')return securityAction(request,env,path,input);
   const {role,password}=input;
   if(![studentRole,teacherRole].includes(role)||!passwordOK(password))return fail('Проверьте выбранную роль и пароль.',401);
   const teacherPassword=configuredTeacherPassword(env);
@@ -76,10 +76,109 @@ async function passwordAuth(request,env,path,input,json,fail){
   const limitKey=`auth/rates/${slot}/${role}/${ip}`, limit=role===teacherRole?16:100;
   const reserved=await bump(bucket,limitKey,limit);
   if(!reserved)return fail('Слишком много попыток. Попробуйте через 15 минут.',429);
-  const id=await credentialId(key,role,password);
-  const ok=role===teacherRole?equal(id,await credentialId(key,teacherRole,teacherPassword)):!!(await bucket.head(studentPath(id)));
-  if(!ok)return fail('Проверьте выбранную роль и пароль.',401);
+  const credential=await credentialId(key,role,password);
+  const entry=role===studentRole?await readObject(bucket,studentPath(credential)):null;
+  const id=role===teacherRole?await teacherId(key,env):entry?.value.alias||credential;
+  const state=await securityState(env,role,id);
+  if((role===studentRole&&!entry)||!equal(credential,state.value.credential))return fail('Проверьте выбранную роль и пароль.',401);
   const expires=String(seconds()+sessionLife);
-  const proof=await mac(key,'session:'+role+':'+id+':'+expires);
+  const proof=await sessionProof(key,role,id,expires,state.value.version);
   return decorated(json({ok:true}),[role,id,expires,proof].join('.'),sessionLife);
+}
+
+// Credentials rotate independently of the stable owner used by journals and reports.
+const teacherId=(key,env)=>passwordOK(configuredTeacherPassword(env))?credentialId(key,teacherRole,configuredTeacherPassword(env)):null;
+const sessionProof=(key,role,id,expires,version)=>mac(key,'session:'+role+':'+id+':'+expires+(version?':'+version:''));
+const emailAddress=value=>{
+  const address=typeof value==='string'?value.trim().toLowerCase():'';
+  return address.length<=254&&/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(address)?address:'';
+};
+async function securityState(env,role,id){
+  const path='auth/security/v1/'+role+'/'+id;
+  const previous=await readObject(env.BUCKET,path);
+  const value=previous?.value??{credential:id};
+  return {value,save:()=>env.BUCKET.put(path,JSON.stringify(value),{onlyIf:headersFor(previous)})};
+}
+const mailReady=env=>Boolean(env.GMAIL_APP_PASSWORD&&emailAddress(env.TEACHER_EMAIL));
+async function mailCode(env,to,code,reset){
+  const purpose=reset?'Смена пароля':'Подтверждение почты';
+  const text=purpose+' в science_sicktion. Код на 10 минут: '+code+'. Никому его не сообщайте. Если вы ничего не запрашивали, проигнорируйте письмо.';
+  try{return await gmailDelivery(env,to,purpose,text)}
+  catch{console.warn('Recovery mail delivery failed');return false}
+}
+async function securityAction(request,env,path,input){
+  const op=path.slice('/api/auth/'.length);
+  if(!['security','change','bind','verify','recover','reset'].includes(op))return fail('Не найдено.',404);
+  if(!env.BUCKET||!env.AUTH_SECRET)return fail('Сервис недоступен.',503);
+  const publicFlow=op==='recover'||op==='reset';
+  const user=publicFlow?null:await currentUser(request,env);
+  if(!publicFlow&&!user)return fail('Войдите заново.',401);
+  const role=publicFlow?input.role:user.teacher?teacherRole:studentRole;
+  if(![studentRole,teacherRole].includes(role))return fail('Выберите роль.',400);
+  const bucket=env.BUCKET,key=await signer(env);
+  const teacher=role===teacherRole;
+  const address=emailAddress(input.email);
+  const emailKey=mail=>mac(key,'mail:'+role+':'+mail);
+  const digest=await emailKey(address);
+  const fallback=teacher&&emailAddress(env.TEACHER_EMAIL)?await emailKey(emailAddress(env.TEACHER_EMAIL)):null;
+  if(op==='security')return json({bound:Boolean(user.security.value.email||fallback),enabled:mailReady(env)});
+  const slot=Math.floor(seconds()/900);
+  const ip=await mac(key,'ip:'+(request.headers.get('cf-connecting-ip')||'shared'));
+  const limited=()=>fail('Слишком много попыток. Попробуйте через 15 минут.',429);
+  if(!await bump(bucket,'auth/security-rate/'+slot+'/'+ip+'/'+op,30))return limited();
+  const sending=op==='recover'||op==='bind';
+  if(sending&&!mailReady(env))return fail('Отправка писем ещё не подключена.',503);
+  if(op!=='change'&&!address)return fail('Проверьте адрес почты.',400);
+  const neutral=()=>json({ok:true});
+  const invalid=()=>fail('Код неверный или устарел. Проверьте адрес и роль.',400);
+  if(sending&&!await bump(bucket,'auth/mail-rate/'+slot+'/'+digest,3))return publicFlow?neutral():limited();
+  const index='auth/address/v1/'+digest;
+  const entry=!teacher&&op!=='change'?await readObject(bucket,index):null;
+  const id=user?.id??(teacher?await teacherId(key,env):entry?.value.owner);
+  const state=user?.security??(id&&await securityState(env,role,id));
+  if(publicFlow&&(!state||!equal(state.value.email||fallback,digest)))return sending?neutral():invalid();
+  const data=state.value;
+  if(op==='change'||op==='bind'){
+    if(!passwordOK(input.password)||!equal(data.credential,await credentialId(key,role,input.password)))return fail('Проверьте текущий пароль.',400);
+  }
+  const purpose=publicFlow?'recovery':'binding';
+  const proof=code=>mac(key,[purpose,role,id,digest,code].join(':'));
+  const conflict=()=>fail('Данные изменились. Повторите действие.',409);
+  if(sending){
+    if(!publicFlow&&entry&&entry.value.owner!==id)return fail('Этот адрес нельзя привязать. Используйте другой.',409);
+    const code=String(crypto.getRandomValues(new Uint32Array(1))[0]%100000000).padStart(8,'0');
+    data[purpose]={hash:await proof(code),expires:seconds()+600,remaining:5};
+    if(!await state.save())return publicFlow?neutral():conflict();
+    const sent=await mailCode(env,address,code,publicFlow);
+    return sent||publicFlow?neutral():fail('Не удалось отправить письмо. Повторите позже.',503);
+  }
+  if(op!=='change'){
+    const challenge=data[purpose];
+    if(!challenge||challenge.expires<=seconds()||challenge.remaining<=0)return invalid();
+    if(typeof input.code!=='string'||!/^\d{8}$/.test(input.code)||!equal(challenge.hash,await proof(input.code))){
+      challenge.remaining--;await state.save();return invalid();
+    }
+    if(op==='verify'){
+      if(!teacher){
+        if(entry&&entry.value.owner!==id)return conflict();
+        if(!entry&&!await bucket.put(index,JSON.stringify({owner:id}),{onlyIf:headersFor(null)}))return conflict();
+      }
+      data.email=digest;delete data.binding;delete data.recovery;
+      return await state.save()?neutral():conflict();
+    }
+  }
+  const next=input.newPassword;
+  if(!passwordOK(next)||next.length<10)return fail('Нужны 10–64 символа без пробелов по краям.',400);
+  const credential=await credentialId(key,role,next);
+  if(equal(credential,data.credential))return fail('Новый пароль должен отличаться от текущего.',400);
+  if(!teacher){
+    // Reserve the login atomically. Aliases never carry a profile or grant access by themselves.
+    const path=studentPath(credential);
+    const saved=await bucket.put(path,JSON.stringify({alias:id}),{onlyIf:headersFor(null)});
+    if(!saved)return fail('Выберите другой пароль.',409);
+  }
+  data.credential=credential;data.version=crypto.randomUUID();
+  delete data.binding;delete data.recovery;
+  if(!await state.save())return conflict();
+  return decorated(neutral(),'',0);
 }

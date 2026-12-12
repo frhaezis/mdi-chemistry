@@ -52,8 +52,55 @@ export async function signOut(){
   location.hash='#table';
   location.reload();
 }
-export const accountActions=()=>add(el('div','service-actions'),button('Выйти из аккаунта',()=>signOut().catch(e=>{alert(e.message)})));
-
+export function accountActions(){
+  const panel=el('section','archive-card account-card');
+  panel.hidden=true;
+  const toggle=button('Пароль и почта',async()=>{
+    panel.hidden=!panel.hidden;
+    toggle.setAttribute('aria-expanded',String(!panel.hidden));
+    panel.replaceChildren();
+    if(panel.hidden)return;
+    const change=el('form','service-form'),save=submitButton('Сменить пароль'),status=notice();
+    const [oldLabel,old]=inputPair('Текущий пароль','password','current-password');
+    const [nextLabel,next]=inputPair('Новый пароль, 10–64 символа','password','new-password');
+    const [againLabel,again]=inputPair('Повторите пароль','password','new-password');
+    next.minLength=10;next.maxLength=64;
+    change.append(el('h2','','Смена пароля'),oldLabel,nextLabel,againLabel,
+      el('p','muted','После смены пароля войдите заново на всех устройствах. Ваши задания и прогресс сохранятся.'),save,status);
+    changing(change,save,status,async()=>{
+      if(next.value!==again.value)throw Error('Пароли не совпадают.');
+      await api('auth/change',{password:old.value,newPassword:next.value});
+      change.reset();location.reload();
+    });
+    const recovery=el('form','service-form'),tip=notice();
+    recovery.append(el('h2','','Почта для восстановления'),tip);
+    panel.append(change,recovery);old.focus();
+    try{
+      const info=await api('auth/security',{});
+      if(!info.enabled){tip.textContent='Отправка писем ещё не подключена.';return}
+      tip.textContent=info.bound?'Почта привязана. Здесь можно подтвердить другой адрес.':'Привяжите почту, чтобы вернуть доступ, если забудете пароль.';
+      const [emailLabel,email]=inputPair('Адрес почты','email','email');
+      const [currentLabel,current]=inputPair('Пароль для подтверждения','password','current-password');
+      const [codeLabel,code]=inputPair('Код из письма','text','one-time-code');
+      code.pattern='[0-9]{8}';code.inputMode='numeric';code.maxLength=8;
+      const send=submitButton('Получить код'),feedback=notice();
+      recovery.append(emailLabel,currentLabel,send,feedback);
+      changing(recovery,send,feedback,async()=>{
+        if(!code.isConnected){
+          await api('auth/bind',{password:current.value,email:email.value});
+          current.value='';currentLabel.remove();email.readOnly=true;
+          send.before(codeLabel);send.textContent='Подтвердить почту';
+          feedback.textContent='Введите восемь цифр из письма в течение 10 минут.';code.focus();
+        }else{
+          await api('auth/verify',{email:email.value,code:code.value});
+          recovery.replaceChildren(el('p','','Почта подтверждена. Теперь по ней можно восстановить доступ.'));
+        }
+      });
+    }catch(error){tip.textContent=error.message}
+  });
+  toggle.setAttribute('aria-expanded','false');
+  return add(el('div'),add(el('div','service-actions'),toggle,button('Выйти из аккаунта',()=>signOut().catch(e=>{alert(e.message)}))),panel);
+}
 const subjects=[['chemistry','Химия'],['biology','Биология'],['physics','Физика']];
 function subjectFields(label,selection){
   const fieldset=add(el('fieldset','login-choices'),el('legend','',label));

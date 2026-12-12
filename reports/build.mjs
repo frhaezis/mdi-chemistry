@@ -37,7 +37,7 @@ assets['/data/homework-summary.json']={type:types['.json'],body:JSON.stringify(p
 assets['/data/service.json']={type:types['.json'],body:JSON.stringify({mode:'hosted'})};
 const auth=await readFile(join(root,'worker/auth.js'),'utf8');
 const worker=await readFile(join(root,'worker/api.js'),'utf8');
-const source=auth+'\n'+worker+'\nconst assets = '+JSON.stringify(assets)+';\n';
+const source=(await readFile(join(root,'worker/gmail.js'),'utf8'))+'\n'+auth+'\n'+worker+'\nconst assets = '+JSON.stringify(assets)+';\n';
 const app='application(assets, JSON.parse(assets["/data/homework.json"].body))';
 if(pagesDir){
   const dir=join(dist,pagesDir);
@@ -45,7 +45,7 @@ if(pagesDir){
   const bucket=pagesR2?'env.BUCKET':'env.DB?d1Bucket(env.DB):null';
   await mkdir(dir,{recursive:true});
   await writeFile(join(dir,'_worker.js'),source+storage+'\nconst deployed='+app+';\n'+
-    `export default {fetch(request,env){return deployed.fetch(request,{ASSETS:env.ASSETS,BUCKET:${bucket},AUTH_SECRET:env.AUTH_SECRET,TEACHER_PASSWORD:env.TEACHER_PASSWORD})}};\n`);
+    `export default {fetch(request,env){return deployed.fetch(request,{ASSETS:env.ASSETS,BUCKET:${bucket},AUTH_SECRET:env.AUTH_SECRET,TEACHER_PASSWORD:env.TEACHER_PASSWORD,TEACHER_EMAIL:env.TEACHER_EMAIL,GMAIL_APP_PASSWORD:env.GMAIL_APP_PASSWORD})}};\n`);
   await writeFile(join(dir,'_routes.json'),JSON.stringify({version:1,include:['/*'],exclude:[]}));
   await copyFile(join(root,'cloudflare/fallback.html'),join(dir,'index.html'));
 }else{
