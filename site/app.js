@@ -1,6 +1,6 @@
 import {historyButton} from './discovery.js';
 let elementStories,updateReturn;
-import {api,loginCard,teacherReports,studentAccounts,submissionCard,accountActions} from './reports-ui.js';
+import {viewHeaders,showViewer,viewing,deadline,api,loginCard,teacherReports,studentAccounts,submissionCard,accountActions} from './reports-ui.js';
 const enabled=(s,key)=>!session.sections||session.sections[s]?.includes(key)===true;
 const chemistryAccess=key=>enabled('chemistry',key);
 const biologyAccess=key=>enabled('biology',key);
@@ -68,9 +68,9 @@ let teacherDraft=null;
 function draftCard(){
   const a=teacherDraft;
   const card=append(link('',`#homework/${a.id}/1`,'drawer-assignment teacher-open teacher-draft'),
-    el('p','eyebrow',`Черновик · ${a.number} · Только учителю`),
+    el('p','eyebrow',`ДЗ · ${a.number} · Выборочный доступ`),
     el('h3','',a.title),el('p','small muted',`${questionsOf(a).length} заданий · ${a.duration}`),
-    el('span','button','Посмотреть черновик'));
+    el('span','button','Посмотреть ДЗ №2'));
   card.addEventListener('click',()=>{if(drawer.open)drawer.close()});
   return card;
 }
@@ -82,7 +82,9 @@ function openDrawer(){
     el('p','eyebrow',data?'ТЕКУЩАЯ РАБОТА · '+data.number:'ТЕКУЩАЯ РАБОТА'),
     el('h3','',data?.shortTitle??data?.title??'Задание по химии'));
   if(data?.duration)section.append(el('p','small muted',data.duration));
-  if(preview){
+  if(data?.due)section.append(el('p','',deadline(data.due)));
+  if(!data&&canOpen)section.replaceChildren(el('h3','','Открытых работ пока нет'));
+  else if(preview){
     section.append(el('span','button primary','Посмотреть задания'));
     section.addEventListener('click',()=>drawer.close());
   }else if(canOpen){
@@ -99,6 +101,12 @@ function openDrawer(){
     archive.append(link('Работы учеников','#teacher','button'));
   }else{
     archive.append(el('p','small muted','Текущее ДЗ и архив доступны после входа. Кнопка «Войти» находится в шапке сайта.'));
+  }
+  if(canOpen&&assignments?.length>1){
+    for(const a of assignments.filter(x=>x!==current)){
+      const other=link('№'+a.number+' · '+a.title+' '+deadline(a.due),'#homework/'+a.id+'/1','button');
+      other.onclick=()=>drawer.close();section.append(other);
+    }
   }
   target.replaceChildren(section,...(preview&&teacherDraft?[draftCard()]:[]),archive);
   drawer.showModal();
@@ -663,6 +671,7 @@ function makeQuestion(a,q,i,sideUpdate,preview){
     submit.disabled=r.correct;field.disabled=r.correct;
   };
   restore();
+  if(viewing){field.disabled=true;submit.disabled=true}
   form.addEventListener('submit',async ev=>{
     ev.preventDefault();
     const j=inputs.findIndex(r=>r.checked);
@@ -710,8 +719,9 @@ function showHomework(id,requested){
   const parsed=/^\d+$/.test(requested??'')?Number(requested)-1:-1;
   const part=requested==='result'?-1:(parsed>=0&&parsed<a.parts.length?parsed:nextUnfinished);
   const header=append(el('div','route-header'),
-    el('p','eyebrow',`${draft?'ЧЕРНОВИК · УЧЕНИКАМ НЕ ВИДНО':a===current?'ТЕКУЩАЯ РАБОТА':'АРХИВНАЯ РАБОТА'} / ${a.number} · ${a.duration}`),
+    el('p','eyebrow',`${draft?'ДОПОЛНИТЕЛЬНАЯ РАБОТА':a===current?'ТЕКУЩАЯ РАБОТА':'АРХИВНАЯ РАБОТА'} / ${a.number} · ${a.duration}`),
     el('h1','section-title',a.title),el('p','intro',a.description));
+  if(a.due)header.append(el('p','eyebrow',deadline(a.due)));
   const side=el('aside','home-side'), status=el('p','muted small'),meter=append(el('div','meter'),el('div'));meter.setAttribute('aria-hidden','true');
   const storage=el('p','small muted');
   if(preview){
@@ -746,7 +756,7 @@ function showHomework(id,requested){
       el('h3','','Что не проверялось'),list(a.unchecked),
       btn('Скачать отчёт (.txt)',()=>exportReport(a),'button primary'),
       el('p','small muted report-note',hosted()?'Можно скачать копию отчёта. Чтобы учитель увидел работу, нажми «Сдать ДЗ».':'Сайт не отправляет отчёт. Файл остаётся на твоём устройстве.'));
-    if(hosted())content.append(submissionCard(a,session,n===total));
+    if(hosted())content.append(submissionCard(a,session,!viewing&&n===total));
   }else{
     const p=a.parts[part], qs=el('div','questions');
     append(content,el('p','eyebrow',`ЧАСТЬ ${part+1} ИЗ ${a.parts.length}`),el('h2','',p.title),el('p','lesson-intro',p.intro));
@@ -764,6 +774,7 @@ function showHomework(id,requested){
 }
 
 function showArchive(){
+  if(!current){$('#view-archive').replaceChildren(el('p','intro','Открытых работ пока нет'));return}
   const target=$('#view-archive'), archive=assignments.filter(a=>a!==current);
   const item=a=>append(el('article','archive-item'),el('h3','',a.title),
     el('p','muted small',`${a.duration} · ${hosted()?'':'зачтено на этом устройстве '}${hosted()?questionsOf(a).length+' заданий':solved(a)+' из '+questionsOf(a).length}`),
@@ -823,7 +834,7 @@ function showTeacher(){
     topics.append(details);
   }
   const exit=btn('Выйти из кабинета',()=>chooseRole(false));
-  if(hosted())target.replaceChildren(header,append(el('div','archive-grid'),studentAccounts(),currentCard,...(teacherDraft?[draftCard()]:[])),teacherReports(assignments,current),topics,accountActions());
+  if(hosted())target.replaceChildren(header,append(el('div','archive-grid'),studentAccounts(),currentCard,...(teacherDraft?[draftCard()]:[])),teacherReports(teacherDraft?[...assignments,teacherDraft]:assignments,current),topics,accountActions());
   else target.replaceChildren(header,append(el('div','archive-grid'),currentCard,topics),append(el('div','teacher-actions'),exit));
 }
 async function route(){
@@ -886,7 +897,7 @@ async function route(){
   if(!chem)updateReturn?.(view);
   if(view==='intro'){
     const {mountIntro}=await import('./biology-intro.js');
-    if(version===routing)mountIntro($('#view-intro'),session.teacher);
+    if(version===routing)mountIntro($('#view-intro'),session.teacher,session.living);
     return;
   }
   if(chem){
@@ -957,6 +968,7 @@ async function route(){
     return;
   }
   else if(active==='homework'){
+    if(!current){$('#view-homework').replaceChildren(el('p','intro','Открытых работ пока нет'));return}
     if(id&&!assignments.some(a=>a.id===id)&&id!==teacherDraft?.id){
       $('#view-homework').replaceChildren(el('p','intro','Работа недоступна.'),link('К текущей работе','#homework','button'));
       return;
@@ -982,13 +994,14 @@ async function route(){
   }else showArchive();
 }
 async function load(path){
-  const r=await fetch(path,{cache:'no-cache'});if(!r.ok)throw new Error(`${path}: ${r.status}`);return r.json();
+  const r=await fetch(path,{cache:'no-cache',headers:viewHeaders});if(!r.ok)throw new Error(`${path}: ${r.status}`);return r.json();
 }
 try{
   service=await load('data/service.json');
   if(hosted()){
     progress={};
     session=await api('session');
+    showViewer(session.profile);
     if(!session.signedIn){location.reload();throw new Error('Войди снова.');}
   }
   if(session.sections){
@@ -1023,7 +1036,7 @@ try{
       try{teacherDraft=(await api('teacher/homework-draft')).draft}
       catch(e){console.warn('Черновик ДЗ недоступен',e)}
     }
-    if(!current)throw new Error('Invalid homework catalog');
+    if(!current&&assignments.length)throw new Error('Invalid homework catalog');
   }
   window.addEventListener('hashchange',()=>{route();window.scrollTo(0,0)});
   if(hosted())window.addEventListener('pageshow',event=>{if(event.persisted)location.reload();});

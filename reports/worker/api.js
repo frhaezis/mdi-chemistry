@@ -176,22 +176,63 @@ async function readSummary(request,env,courses){
   }
   return json({firstName:pupil.firstName,subjects,lesson:tableLesson(pupil)?'chemistry-table':intro(pupil)?'systematics':null,progress});
 }
+const biologyJob='living';
+const secondJob='bond-02';
+const jobSettings=(p,key)=>p.jobs?.[key]??{open:key!==secondJob,due:''};
+async function asViewer(request,env){
+  const owner=await currentUser(request,env);
+  const target=request.headers.get('X-Preview-Student')??new URL(request.url).searchParams.get('preview');
+  if(target===null)return owner;
+  if(!owner?.teacher||!hexText.test(target)||request.method!=='GET')return null;
+  const pupil=await record(env.BUCKET,studentPath(target));
+  return pupil&&!pupil.alias?{...pupil,id:target,teacher:false}:null;
+}
 export function application(assets,catalog){
   const assignments=new Map(catalog.assignments.map(a=>[a.id,a]));
+  async function resolveJob(bucket,user,key){
+    if(!user.teacher&&!jobSettings(user,key).open)return null;
+    const a=key===secondJob?await record(bucket,'teacher/homework/bond-02'):assignments.get(key);
+    return a&&{...a,due:jobSettings(user,key).due};
+  }
+  async function pupilJobs(bucket,pupil,studentId){
+    const who=await keyFor(studentId),jobs=[];
+    if(permits(pupil,'chemistry','homework')){
+      for(const key of [...assignments.keys(),secondJob]){
+        const a=await resolveJob(bucket,{teacher:true},key);
+        if(!a)continue;
+        const answers=await record(bucket,`draft/v1/${key}/${who}`)??{};
+        const sent=await record(bucket,`submission/v1/${key}/${who}`);
+        const questions=qs(a);
+        jobs.push({key,title:'Химия · №'+a.number+' · '+a.title,...jobSettings(pupil,key),
+          total:questions.length,done:questions.filter(q=>answers[q.id]?.correct).length,
+          first:questions.filter(q=>answers[q.id]?.firstChoice===q.answer).length,submittedAt:sent?.submittedAt});
+      }
+    }
+    if(permits(pupil,'biology','intro')&&(pupil.sections||intro(pupil))){
+      const w=await record(bucket,'living-lesson/v1/'+who);
+      jobs.push({key:biologyJob,title:'Биология · Критерии живого',...jobSettings(pupil,biologyJob),
+        total:firstLesson.length+1,done:(w?.answers.filter((a,i)=>a.length===firstLesson[i].answer.length).length??0)+Number(!!w?.explanation),
+        correct:w?.rows?.filter(r=>r.correct).length,submittedAt:w?.submittedAt});
+    }
+    return jobs;
+  }
   const courses=new Map();
   for(const [exam,subject] of [['oge','biology'],['atlas','physics'],...subjects.map(subject=>['ege',subject])]){
     const groups=JSON.parse(assets['/data/'+subject+'-'+exam+'-topics.json']?.body??'[]');
     courses.set('/api/'+subject+'/'+exam+'-progress',{subject,exam,prefix:exam+'-'+subject+'/v1/',
+      titles:new Map(groups.flatMap(group=>group.topics)),
       ids:new Set(groups.flatMap(group=>group.topics.map(([id])=>id)))});
   }
   return {async fetch(request,env){
     const url=new URL(request.url),path=url.pathname,method=request.method;
     try{
+      if((request.headers.has('X-Preview-Student')||url.searchParams.has('preview'))&&method!=='GET')return fail('Просмотр без изменений.',403);
       if(path==='/api/summary')return await readSummary(request,env,courses);
       if(!path.startsWith('/api/')){
         if(method!=='GET'&&method!=='HEAD')return fail('Метод недоступен.',405);
-        const user=await currentUser(request,env);
+        const user=await asViewer(request,env);
         const home=path==='/'||path==='/index.html';
+        if(!user&&home&&url.searchParams.has('preview'))return Response.redirect(new URL('/#teacher',url),302);
         if(!user)return home?assetResponse(assets['/gate.html'],method):fail('Сначала войдите.',401);
         const allowed=subjectsOf(user);
         if(user.sections&&!home&&!sectionAsset(user,path))return fail('Этот раздел пока закрыт.',403);
@@ -221,6 +262,12 @@ export function application(assets,catalog){
             });
           return assetResponse({...asset,body},method);
         }
+        if(!user.teacher&&['/data/homework.json','/data/homework-summary.json'].includes(path)){
+          const items=(await Promise.all([secondJob,...assignments.keys()].map(k=>resolveJob(env.BUCKET,user,k)))).filter(Boolean);
+          const a=items[0];
+          if(path.endsWith('-summary.json'))return json(a?{number:a.number,title:a.title,shortTitle:a.shortTitle,duration:a.duration}:null);
+          return json({current:a?.id??null,assignments:items});
+        }
         const asset=assets[assetPath];
         if(asset)return assetResponse(asset,method);
         if(env.ASSETS && /^\/physics\/carousel\/(?:(?:v2\/(?:cosmos\/)?)?[a-z0-9-]+\.webp|v3\/[a-z0-9-]+\.(?:webp|jpg))$/.test(path)){
@@ -237,14 +284,56 @@ export function application(assets,catalog){
         let input;try{input=await tinyJSON(request)}catch{return fail('Неверные данные.',400)}
         return await passwordAuth(request,env,path,input,json,fail);
       }
-      const user=await currentUser(request,env),teacher=user?.teacher??false;
-      if(path==='/api/session'&&method==='GET')return json({signedIn:!!user,teacher,profile:user&&!teacher?{firstName:user.firstName,lastName:user.lastName}:null,subjects:user?subjectsOf(user):[],sections:user?.sections??(tableLesson(user)?{chemistry:tableSet}:undefined)});
+      const user=await asViewer(request,env),teacher=user?.teacher??false;
+      if(path==='/api/session'&&method==='GET')return json({signedIn:!!user,teacher,living:user&&!teacher?jobSettings(user,biologyJob):undefined,profile:user&&!teacher?{firstName:user.firstName,lastName:user.lastName}:null,subjects:user?subjectsOf(user):[],sections:user?.sections??(tableLesson(user)?{chemistry:tableSet}:undefined)});
       if(!user)return fail('Сначала войдите с индивидуальным паролем.',401);
       if(path.startsWith('/api/teacher/')&&!teacher)return fail('Этот раздел доступен только учителю.',403);
       if(tableLesson(user)&&!['/api/student/draft','/api/student/submission'].includes(path))return fail('Этот материал пока закрыт.',403);
       const bucket=env.BUCKET;
       if(!bucket)return fail('Хранилище ещё не подключено.',503);
       const id=await keyFor(user.id);
+      if(path==='/api/teacher/jobs'){
+        let input;
+        if(method==='POST'){
+          try{input=await tinyJSON(request)}catch{return fail('Неверные данные.',400)}
+        }
+        const target=input?.id??url.searchParams.get('id');
+        if(!hexText.test(target??''))return fail('Ученик не найден.',400);
+        const key=studentPath(target),prior=await readObject(bucket,key);
+        if(!prior||prior.value.alias)return fail('Ученик не найден.',404);
+        const topicKey='teacher/topics/'+target;
+        if(input?.action==='topic'){
+          const topic=compact(input.topic,160);
+          if(typeof input.topic!=='string'||topic.length>160)return fail('До 160 символов.',400);
+          const old=await readObject(bucket,topicKey);
+          if((old?.value.topic??'')!==input.previous||
+            !await bucket.put(topicKey,JSON.stringify({topic}),{onlyIf:headersFor(old)}))
+            return fail('Тема изменилась. Откройте карточку заново.',409);
+          return json({topic});
+        }
+        const profile=prior.value,jobs=await pupilJobs(bucket,profile,target);
+        if(method==='GET'){
+          const progress=[],who=await keyFor(target);
+          for(const c of courses.values()){
+            if(!permits(profile,c.subject,c.exam))continue;
+            const marks=await record(bucket,c.prefix+who)??{};
+            const marked=Object.keys(marks).filter(k=>c.titles.has(k));
+            progress.push({subject:c.subject,exam:c.exam,total:c.ids.size,
+              studied:marked.filter(k=>marks[k].studied).length,reviewed:marked.filter(k=>marks[k].reviewed).length,
+              topics:marked.map(k=>c.titles.get(k))});
+          }
+          return json({jobs,progress,topic:(await record(bucket,topicKey))?.topic??''});
+        }
+        if(!input||!jobs.some(j=>j.key===input.key)||typeof input.open!=='boolean'||typeof input.due!=='string'||
+          (input.due&&(!/^\d{4}-\d{2}-\d{2}$/.test(input.due)||!Number.isFinite(Date.parse(input.due))||new Date(input.due).toISOString().slice(0,10)!==input.due)))
+          return fail('Проверьте доступ к разделу и срок.',400);
+        const previous=jobSettings(profile,input.key);
+        if(previous.open!==input.previous?.open||previous.due!==input.previous?.due)return fail('Настройки изменились. Откройте карточку заново.',409);
+        profile.jobs={...profile.jobs,[input.key]:{open:input.open,due:input.due}};
+        if(!await bucket.put(key,JSON.stringify(profile),{onlyIf:headersFor(prior),customMetadata:{profile:JSON.stringify(profile)}}))
+          return fail('Карточка изменилась. Откройте её заново.',409);
+        return json({saved:true});
+      }
       if(path==='/api/teacher/homework-draft'&&method==='GET'){
         return json({draft:await record(bucket,'teacher/homework/bond-02')});
       }
@@ -269,6 +358,7 @@ export function application(assets,catalog){
       if(intro(user)&&path!==lessonPath)return fail('Этот материал пока закрыт.',403);
       if(path===lessonPath||path==='/api/teacher/first-lesson'){
         if(!permits(user,'biology','intro')||teacher!==(path==='/api/teacher/first-lesson'))return fail('Нет доступа.',403);
+        if(!teacher&&!jobSettings(user,biologyJob).open)return fail('Работа закрыта.',403);
         const learner=teacher?url.searchParams.get('id'):user.id;
         if(!hexText.test(learner??''))return fail('Ученик не найден.',400);
         const key='living-lesson/v1/'+await keyFor(learner);
@@ -408,7 +498,7 @@ export function application(assets,catalog){
         if(method==='POST'){
           try{input=await tinyJSON(request)}catch{return fail('Неверные данные.',400)}
         }
-        const assignment=assignments.get(input?.assignment??url.searchParams.get('assignment'));
+        const assignment=await resolveJob(bucket,user,input?.assignment??url.searchParams.get('assignment'));
         if(!assignment)return fail('Работа не найдена.',404);
         const key=`draft/v1/${assignment.id}/${id}`;
         if(method==='GET')return json({answers:await record(bucket,key)??{}});
@@ -432,14 +522,14 @@ export function application(assets,catalog){
       }
       if(path==='/api/student/submission'){
         if(method==='GET'){
-          const a=assignments.get(url.searchParams.get('assignment'));
+          const a=await resolveJob(bucket,user,url.searchParams.get('assignment'));
           if(!a)return fail('Работа не найдена.',404);
           const saved=await record(bucket,`submission/v1/${a.id}/${id}`);
           return json({receipt:saved?.receipt??null,submittedAt:saved?.submittedAt??null});
         }
         if(method==='POST'){
           let input;try{input=await tinyJSON(request)}catch{return fail('Неверные данные.',400)}
-          const a=assignments.get(input.assignment);
+          const a=await resolveJob(bucket,user,input.assignment);
           if(!a)return fail('Работа не найдена.',404);
           const key=`submission/v1/${a.id}/${id}`;
           const saved=await record(bucket,key);
@@ -460,7 +550,7 @@ export function application(assets,catalog){
         }
       }
       if(path==='/api/teacher/reports'&&method==='GET'){
-        const a=assignments.get(url.searchParams.get('assignment')||catalog.current);
+        const a=await resolveJob(bucket,user,url.searchParams.get('assignment')||catalog.current);
         if(!a)return fail('Работа не найдена.',404);
         return json(await readReports(bucket,a));
       }

@@ -185,3 +185,14 @@ dialog{color:var(--text);background:var(--panel);border:1px solid #466185;border
 
 #homework-drawer .teacher-draft{margin-top:14px}
 .teacher-draft .eyebrow{color:#f7ce8c}
+.pupil-view{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px 20px;background:#193952;padding:10px 14px;border-bottom:1px solid #578493}
+.pupil-view strong{overflow-wrap:anywhere}
+.pupil-jobs{margin:18px 0;display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}
+.students-list .job-card{padding:16px;border:1px solid var(--line);border-radius:14px;background:#101e31;display:grid;grid-template-columns:minmax(0,1fr);justify-items:start;gap:8px}
+.job-card :is(h4,p){margin:0}
+.job-card progress{width:100%;height:8px;accent-color:#88daca}
+.job-card .service-field,.job-card input[type=date]{min-width:0;width:100%;max-width:100%}
+.job-open{display:flex;gap:9px;align-items:center;cursor:pointer;padding:7px 0}
+.job-open input{width:18px;height:18px;accent-color:#a6cafe}
+.job-badge{font-size:.82rem;border-radius:20px;padding:3px 11px;background:#323d51;color:#d4deed}
+.job-badge[data-open=true]{background:#143f3c;color:#93efd1}

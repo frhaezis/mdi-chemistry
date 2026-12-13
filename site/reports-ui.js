@@ -5,8 +5,18 @@ const button=(text,fn,cls='button')=>{const b=el('button',cls,text);b.type='butt
 const notice=(text='')=>{const n=el('p','muted small service-status',text);n.setAttribute('role','status');return n};
 const dateFormat=new Intl.DateTimeFormat('ru-RU',{dateStyle:'medium',timeStyle:'short'});
 
+export const viewing=new URLSearchParams(location.search).get('preview');
+export const viewHeaders=viewing?{'X-Preview-Student':viewing}:{};
+export function showViewer(profile){
+  if(!viewing||!profile)return;
+  const banner=add(el('div','pupil-view'),el('strong','',profile.firstName+' '+profile.lastName+' · Только просмотр'),
+    link('В кабинет учителя','./#teacher'));
+  document.body.prepend(banner);
+}
+export function deadline(date){return date?'Срок сдачи · '+date.split('-').reverse().join('.'):''}
 export async function api(path,body){
-  const r=await fetch('/api/'+path,body===undefined?{cache:'no-store'}:{
+  if(viewing&&body!==undefined)throw Error('Режим просмотра. Изменения не сохраняются.');
+  const r=await fetch('/api/'+path,body===undefined?{cache:'no-store',headers:viewHeaders}:{
     method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)
   });
   const result=await r.json().catch(()=>({}));
@@ -53,6 +63,7 @@ export async function signOut(){
   location.reload();
 }
 export function accountActions(){
+  if(viewing)return el('p','muted','Настройки аккаунта недоступны при просмотре.');
   const panel=el('section','archive-card account-card');
   panel.hidden=true;
   const toggle=button('Пароль и почта',async()=>{
@@ -138,6 +149,31 @@ function summaryAccess(id){
   panel.ontoggle=()=>{if(panel.open)update('status');else{revision++;output.replaceChildren()}};
   return panel;
 }
+function assignmentControls(profile,job){
+  const card=el('form','job-card'),status=notice(),save=submitButton('Сохранить ДЗ');
+  const due=el('input');due.type='date';due.value=job.due;
+  const open=el('input');open.type='checkbox';open.checked=job.open;
+  const badge=el('strong','job-badge');
+  function state(){
+    badge.textContent=job.open?'Открыто':'Закрыто';
+    badge.dataset.open=String(job.open);
+  }
+  state();
+  const result=job.key==='living'?(job.submittedAt?'Тест · '+job.correct+' из 5 · объяснение отдельно':'Заполнено '+job.done+' из '+job.total):
+    'Зачтено '+job.done+' из '+job.total+' · с первой попытки '+job.first;
+  const meter=el('progress');meter.max=job.total;meter.value=job.done;meter.setAttribute('aria-label',result);
+  add(card,badge,el('h4','',job.title),meter,el('p','small',result),
+    el('p','small muted',job.submittedAt?'Сдано · '+dateFormat.format(new Date(job.submittedAt)):'Пока не сдано'),
+    add(el('label','job-open'),open,el('span','','Открыть ученику')),
+    add(el('label','service-field'),el('span','','Срок сдачи'),due),save,status);
+  changing(card,save,status,async()=>{
+    const change={id:profile.id,key:job.key,open:open.checked,due:due.value,previous:{open:job.open,due:job.due}};
+    await api('teacher/jobs',change);
+    job.open=change.open;job.due=change.due;state();
+    status.textContent=job.open?'Работа открыта. '+deadline(job.due):'Работа закрыта. Ответы сохранены.';
+  });
+  return card;
+}
 export function studentAccounts(){
   const form=el('form','service-form'),host=el('section','archive-card account-card');
   const [firstLabel,first]=inputPair('Имя','text','off'),[lastLabel,last]=inputPair('Фамилия','text','off');
@@ -168,6 +204,34 @@ export function studentAccounts(){
             (active.some(([s])=>Object.keys(sectionNames[s]).some(k=>k!=='intro'&&!selectedSections(profile,s).includes(k)))?' · Выборочно':'');
         };
         showSubjects();
+        const jobs=el('div','pupil-jobs');
+        const preview=link('Глазами ученика','./?preview='+profile.id,'button primary');
+        let loadNumber=0;
+        async function showJobs(){
+          const run=++loadNumber;
+          jobs.replaceChildren(notice('Загружаем задания…'));
+          try{
+            const data=await api('teacher/jobs?id='+profile.id);
+            if(loadNumber!==run)return;
+            const topic=el('input'),note=notice(),saveTopic=submitButton('Сохранить тему');
+            topic.maxLength=160;topic.value=data.topic;topic.placeholder='Что сейчас изучаем';
+            const plan=add(el('form','service-form'),
+              add(el('label','service-field'),el('span','','Текущая тема · только учителю'),topic),saveTopic,note);
+            changing(plan,saveTopic,note,async()=>{
+              const result=await api('teacher/jobs',{id:profile.id,action:'topic',topic:topic.value,previous:data.topic});
+              data.topic=result.topic;note.textContent='Тема сохранена.';
+            });
+            jobs.replaceChildren(plan,el('h3','','Домашние задания'),
+              el('p','small muted',data.jobs.length?'Срок можно оставить пустым. После этой даты работа остаётся доступной до закрытия.':'Для открытых разделов работ пока нет.'),
+              ...data.jobs.map(job=>assignmentControls(profile,job)));
+            for(const course of data.progress){
+              const label=subjects.find(([s])=>s===course.subject)[1]+' · '+({oge:'ОГЭ',ege:'ЕГЭ',atlas:'Атлас'})[course.exam];
+              jobs.append(add(el('details','student-create'),el('summary','',label+' · изучено '+course.studied+' из '+course.total),
+                el('p','muted small','Повторено тем · '+course.reviewed),
+                el('p','small',course.topics.join(' · ')||'Отмеченных тем пока нет.')));
+            }
+          }catch(e){if(run===loadNumber)jobs.replaceChildren(notice(e.message),button('Повторить',showJobs))}
+        }
         const note=notice(),form=el('form','service-form'),save=submitButton('Сохранить доступ');
         function setKeys(s,keys){
           for(const [key,box] of Object.entries(controls[s].boxes))box.checked=keys.includes(key);
@@ -220,6 +284,7 @@ export function studentAccounts(){
           const {profile:updated}=await api('teacher/students/access',{id:profile.id,subjects:ids,sections});
           Object.assign(profile,updated);
           showSubjects();
+          showJobs();
           refresh();
           note.textContent='Доступ обновлён.';
         });
@@ -245,11 +310,11 @@ export function studentAccounts(){
         };
         const sharing=summaryAccess(profile.id);
         controls.biology.panel.append(link('Посмотреть первый урок','#biology/intro'),homework);
-        const row=add(el('details'),heading,add(form,edit.fieldset,
+        const row=add(el('details'),heading,preview,jobs,add(form,edit.fieldset,
           el('p','muted small','Раскройте предмет и отметьте разделы. Без отметок предмет останется в подписке, но будет временно закрыт.'),
           panels,save,note),sharing,section);
         section.ontoggle=()=>{if(!section.open){reset.reset();result.textContent=''}};
-        row.ontoggle=()=>{if(!row.open){section.open=false;sharing.open=false}};
+        row.ontoggle=()=>{if(row.open)showJobs();else{section.open=false;sharing.open=false}};
         changing(reset,confirm,result,async()=>{
           if(next.value!==repeat.value)throw Error('Пароли ученика не совпадают.');
           try{await api('teacher/students/password',{id:profile.id,password:current.value,newPassword:next.value})}

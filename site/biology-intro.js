@@ -1,4 +1,4 @@
-import {api,accountActions} from './reports-ui.js';
+import {api,accountActions,viewing,deadline,showViewer} from './reports-ui.js';
 import {cases} from './biology-oge-living.js';
 import {observation} from './biology-observations.js';
 import {node as n,append as add,button} from './substance-ui.js';
@@ -8,7 +8,7 @@ const taskSet=cases.slice(0,5);
 const mule='Мул обычно бесплоден. Почему его всё равно относят к живым организмам? Приведи два признака и объясни роль размножения.';
 const path='biology/first-lesson';
 const btn=(label,fn)=>button(label,fn,'tx-button');
-export function mountIntro(host,preview=false){
+export function mountIntro(host,preview=false,living){
  const tabs=n('div','tx-tabs'),panel=n('section','tx'),content=n('div','tx-content');
  const tree=n('div'),home=n('div');
  let loaded=false;
@@ -19,7 +19,11 @@ export function mountIntro(host,preview=false){
    if(work&&!loaded){loaded=true;assignment(home,preview)}
  }
  const search=btn('Систематика',()=>open(tree)),tasks=btn('Домашка · Критерии живого',()=>open(home));
- tabs.append(search,tasks);
+ tabs.append(search);
+ if(living?.open!==false){
+   tabs.append(tasks);
+   if(living?.due)tabs.append(n('span','tx-note',deadline(living.due)));
+ }
  if(preview)tabs.append(Object.assign(n('a','','← В кабинет'),{href:'#teacher'}));
  host.replaceChildren(add(panel,tabs,content));
  taxonomy(tree);open(tree);
@@ -40,7 +44,7 @@ async function assignment(host,preview){
  let index=0,queue=Promise.resolve(),timer,pending=false;
  function save(submit=false){
    clearTimeout(timer);
-   if(check||pending)return;
+   if(viewing||check||pending)return;
    if(preview){status.textContent=submit?'Предпросмотр учителя. Ответы не отправляются.':'Предпросмотр учителя';return}
    pending=submit;
    const body={answers:answers.map(a=>[...a]),explanation:draft.value,submit};
@@ -69,7 +73,7 @@ async function assignment(host,preview){
    if(i===5){
      draft.readOnly=check;
      deck.append(n('h3','','Вопрос с объяснением'),add(n('label','tx-mule'),n('span','',mule),draft));
-     if(!check)nav.append(btn('Отправить учителю',()=>{
+     if(!check&&!viewing)nav.append(btn('Отправить учителю',()=>{
        const missing=taskSet.findIndex((q,k)=>answers[k].length!==[].concat(q.answer).length);
        if(missing>=0){draw(missing);status.textContent='Закончи этот вопрос перед отправкой.';return}
        if(!draft.value.trim()){draft.focus();status.textContent='Объясни, почему мул живой.';return}
@@ -98,13 +102,16 @@ async function assignment(host,preview){
      nav.append(btn('Дальше →',()=>draw(i+1)));
    }
    deck.append(nav);
+   if(viewing)deck.querySelectorAll('input,textarea,button[type=submit]').forEach(x=>x.disabled=true);
  }
  draw(index);
 }
 const root=document.querySelector('#first-lesson');
 if(root){
  const lesson=n('div'),account=add(n('section','archive-card'),n('h1','','Мой аккаунт'),accountActions(),Object.assign(n('a','button','Вернуться к уроку'),{href:'#biology'}));
- const app=mountIntro(lesson);
+ const session=await api('session');
+ showViewer(session.profile);
+ const app=mountIntro(lesson,false,session.living);
  const route=()=>{
   if(location.hash==='#account')root.replaceChildren(account);
   else{
