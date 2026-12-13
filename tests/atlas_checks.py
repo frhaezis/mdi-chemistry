@@ -14,7 +14,11 @@ def check_atlas(page, screenshots=None):
     expect(table.locator('[data-symbol="Cl"] .el-mass')).to_have_text('35,450')
     expect(table.locator('[data-symbol="He"] .el-mass')).to_have_text('4,003')
     expect(table.locator('[data-symbol="Tc"] .el-mass')).to_have_text('[98]')
-    expect(oxygen.locator('.element-top')).to_have_css('justify-content','flex-end')
+    assert oxygen.locator('.element-top').evaluate("""row => {
+        const bounds = row.getBoundingClientRect();
+        const number = row.firstElementChild.getBoundingClientRect();
+        return Math.abs(bounds.right - number.right) < 1 && number.left > bounds.left;
+    }""")
     expect(selection).to_be_hidden()
     expect(table).to_have_attribute('data-view', 'groups')
     lanthanide_marker = table.locator('.placeholder[data-cat="lanth"]')
