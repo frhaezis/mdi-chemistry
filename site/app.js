@@ -1,6 +1,6 @@
 import {historyButton} from './discovery.js';
 let elementStories,updateReturn;
-import {teacherNote,viewHeaders,showViewer,viewing,deadline,api,loginCard,teacherReports,studentAccounts,submissionCard,accountActions} from './reports-ui.js';
+import {journalPanel,teacherNote,viewHeaders,showViewer,viewing,deadline,api,loginCard,teacherReports,studentAccounts,submissionCard,accountActions} from './reports-ui.js';
 const enabled=(s,key)=>!session.sections||session.sections[s]?.includes(key)===true;
 const chemistryAccess=key=>enabled('chemistry',key);
 const biologyAccess=key=>enabled('biology',key);
@@ -1003,7 +1003,7 @@ async function route(){
     const {firstName,lastName}=session.profile;
     $('#view-account').replaceChildren(el('p','eyebrow','РЕЖИМ УЧЕНИКА'),el('h1','section-title','Мой аккаунт'),
       append(el('section','archive-card account-row'),el('h2','',firstName+' '+lastName),...(canStudy('chemistry')&&chemistryAccess('homework')?[link('Открыть домашнюю работу','#homework','button primary')]:[])),
-      accountActions());
+      journalPanel(),accountActions());
   }else showArchive();
 }
 async function load(path){

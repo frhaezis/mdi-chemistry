@@ -88,7 +88,7 @@ const tableAssets=new Set(`
   data/homework.json data/homework-summary.json style.css laboratory.css periodic-atlas.css
   substances.css explorers.css discovery.css chemistry-molecules.css chemistry-ions.css
   chemistry-salt.css chemistry-catalog.css
-  app.js reports-ui.js discovery.js models.js table-modes.js substances.js
+  app.js journal.js reports-ui.js discovery.js models.js table-modes.js substances.js
   substance-distance.js substance-electrons.js substance-geometry.js substance-ui.js
   carbon-monoxide.js ethene.js sulfuric-orbitals.js chemistry-elements.js chemistry-return.js
   chemistry-catalog.js chemistry-profiles.js chemistry-names.js chemistry-library.js
@@ -213,6 +213,7 @@ export function application(assets,catalog){
         const sent=await record(bucket,`submission/v1/${key}/${who}`);
         const questions=qs(a);
         jobs.push({key,title:'Химия · №'+a.number+' · '+a.title,...jobSettings(pupil,key),
+          mistakes:questions.filter(q=>Number.isInteger(answers[q.id]?.firstChoice)&&answers[q.id].firstChoice!==q.answer).map(q=>q.title),
           total:questions.length,done:questions.filter(q=>answers[q.id]?.correct).length,
           first:questions.filter(q=>answers[q.id]?.firstChoice===q.answer).length,submittedAt:sent?.submittedAt});
       }
@@ -221,6 +222,7 @@ export function application(assets,catalog){
       const w=await record(bucket,'living-lesson/v1/'+who);
       jobs.push({key:biologyJob,title:'Биология · Критерии живого',...jobSettings(pupil,biologyJob),
         total:firstLesson.length+1,done:(w?.answers.filter((a,i)=>a.length===firstLesson[i].answer.length).length??0)+Number(!!w?.explanation),
+        mistakes:w?.rows?.filter(r=>!r.correct).map(r=>r.title)??[],
         correct:w?.rows?.filter(r=>r.correct).length,submittedAt:w?.submittedAt});
     }
     return jobs;
@@ -250,7 +252,7 @@ export function application(assets,catalog){
         const assetPath=home?'/index.html':path==='/about/'?'/about/index.html':path;
         const subject=requiredSubject(path==='/about'?'/about/':assetPath);
         if(subject&&!allowed.includes(subject))return fail('Доступ к предмету не открыт.',403);
-        if(intro(user)&&!home&&!/^\/(?:icon\.svg|biology-specimens\.webp|art\/brand\/biology\.webp|(?:style|laboratory|explorers|discovery|biology-intro)\.css|(?:reports-ui|discovery|substance-ui|explorer-ui|biology-(?:intro|taxonomy|oge-living|observations|living-cases|field-guide))\.js)$/.test(path))return fail('Этот материал пока закрыт.',403);
+        if(intro(user)&&!home&&!/^\/(?:icon\.svg|biology-specimens\.webp|art\/brand\/biology\.webp|(?:style|laboratory|explorers|discovery|biology-intro)\.css|(?:journal|reports-ui|discovery|substance-ui|explorer-ui|biology-(?:intro|taxonomy|oge-living|observations|living-cases|field-guide))\.js)$/.test(path))return fail('Этот материал пока закрыт.',403);
         if(home){
           if(intro(user))return assetResponse(assets['/biology-intro.html'],method);
           const asset=assets[assetPath];
@@ -297,6 +299,7 @@ export function application(assets,catalog){
       if(path==='/api/session'&&method==='GET')return json({signedIn:!!user,teacher,living:user&&!teacher?jobSettings(user,biologyJob):undefined,profile:user&&!teacher?{firstName:user.firstName,lastName:user.lastName}:null,subjects:user?subjectsOf(user):[],sections:user?.sections??(tableLesson(user)?{chemistry:tableSet}:undefined)});
       if(!user)return fail('Сначала войдите с индивидуальным паролем.',401);
       if(path.startsWith('/api/teacher/')&&!teacher)return fail('Этот раздел доступен только учителю.',403);
+      if(path==='/api/journal')return await lessonJournal(request,user,env.BUCKET,pupilJobs);
       if(tableLesson(user)&&!['/api/student/draft','/api/student/submission'].includes(path))return fail('Этот материал пока закрыт.',403);
       const bucket=env.BUCKET;
       if(!bucket)return fail('Хранилище ещё не подключено.',503);

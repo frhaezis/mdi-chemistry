@@ -1,3 +1,4 @@
+import {mountJournal} from './journal.js';
 const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n};
 const add=(n,...children)=>{n.append(...children);return n};
 const link=(text,href,cls='button')=>{const a=el('a',cls,text);a.href=href;return a};
@@ -241,6 +242,11 @@ function assignmentControls(profile,job){
   });
   return add(el('section','job-wrap'),card,reviewPanel(profile,job));
 }
+export function journalPanel(id){
+  const host=add(el('details','lesson-journal'),el('summary','',id?'Электронный журнал':'Расписание и оценки'));
+  mountJournal(host,api,id);
+  return host;
+}
 export function studentAccounts(){
   const form=el('form','service-form'),host=el('section','archive-card account-card');
   const [firstLabel,first]=inputPair('Имя','text','off'),[lastLabel,last]=inputPair('Фамилия','text','off');
@@ -377,7 +383,7 @@ export function studentAccounts(){
         };
         const sharing=summaryAccess(profile.id);
         controls.biology.panel.append(link('Посмотреть первый урок','#biology/intro'),homework);
-        const row=add(el('details'),heading,preview,jobs,add(form,edit.fieldset,
+        const row=add(el('details'),heading,preview,journalPanel(profile.id),jobs,add(form,edit.fieldset,
           el('p','muted small','Раскройте предмет и отметьте разделы. Без отметок предмет останется в подписке, но будет временно закрыт.'),
           panels,save,note),sharing,section);
         section.ontoggle=()=>{if(!section.open){reset.reset();result.textContent=''}};

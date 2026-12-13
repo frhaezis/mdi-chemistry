@@ -212,3 +212,32 @@ dialog{color:var(--text);background:var(--panel);border:1px solid #466185;border
 .review-form textarea{width:100%;max-width:100%;min-width:0;resize:vertical;font:inherit;color:inherit;background:#0c192b;border:1px solid #597598;border-radius:9px;padding:10px}
 .review-form .service-field{min-width:0;width:100%}
 .teacher-note{margin:14px 0;color:#e4f1ff;border-left:4px solid #8cc9ff}
+.lesson-journal{margin:14px 0;padding:14px;background:#101e31;border:1px solid #405878;border-radius:16px;min-width:0;max-width:100%;overflow-wrap:anywhere}
+.lesson-journal summary{cursor:pointer;color:#c9e2ff;font-weight:700}
+.lesson-journal summary:focus-visible,.jr-day:focus-visible{outline:2px solid #ffd48a}
+.lesson-journal .button{padding:9px 11px;font-size:.88rem;white-space:normal}
+.jr-row{display:flex;align-items:center;justify-content:space-between;gap:7px;flex-wrap:wrap}
+.jr-body:not([hidden]),.jr-form,.jr-form label{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.jr-month{border:1px solid #334964;border-radius:12px;padding:8px}
+.jr-month .button{font-size:1.35rem;line-height:1;padding:7px 13px}
+.jr-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;text-align:center;margin-top:12px}
+.jr-grid small{color:#98b0cc;font-size:.8rem}
+.jr-day{position:relative;font:inherit;color:#e3efff;border:1px solid transparent;border-radius:8px;padding:8px 0 11px;cursor:pointer;background:transparent;min-width:0}
+.jr-day[aria-current]{border-color:#92bbef}
+.jr-has{background:#1b454e;color:#a6f5ee;font-weight:700}
+.jr-has:after{content:'';position:absolute;left:50%;bottom:4px;width:5px;height:5px;border-radius:50%;transform:translateX(-50%);background:currentColor}
+.jr-day:hover,.jr-day[aria-pressed=true]{background:#add1ff;color:#10243f}
+.jr-next{cursor:pointer;text-align:left;background:#173940;border:1px solid #336761;color:#acf0e7;padding:12px;border-radius:10px;font:inherit}
+.jr-lesson,.jr-stats{padding:12px;border-radius:12px;background:#192b43}
+.jr-lesson summary strong,.jr-lesson summary span{display:block;margin:4px 0}
+.jr-lesson summary span{font-size:.87rem;font-weight:500;color:#a8e7db}
+.jr-lesson p,.jr-stats p{white-space:pre-wrap;margin:8px 0}
+.jr-lesson h4,.jr-stats h4{margin:14px 0 4px}
+.jr-lesson .button{margin:7px 8px 0 0}
+.jr-chart{display:flex;gap:9px;overflow-x:auto;align-items:flex-end;margin:12px 0}
+.jr-chart div{text-align:center;min-width:42px}
+.jr-chart strong{display:grid;place-items:center;background:#84ddd2;color:#12243c;border-radius:7px 7px 0 0}
+.jr-chart strong[data-low=true]{background:#ffc989}
+.jr-form label{font-size:.9rem;gap:5px}
+.jr-form :is(input,textarea,select){min-width:0;max-width:100%;width:100%;box-sizing:border-box;font:inherit;color:#eff6ff;background:#0d192a;border-radius:9px;border:1px solid #547297;padding:10px}
+.jr-form textarea{resize:vertical;min-height:80px}

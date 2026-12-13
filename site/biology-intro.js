@@ -1,4 +1,4 @@
-import {teacherNote,api,accountActions,viewing,deadline,showViewer} from './reports-ui.js';
+import {journalPanel,teacherNote,api,accountActions,viewing,deadline,showViewer} from './reports-ui.js';
 import {cases} from './biology-oge-living.js';
 import {observation} from './biology-observations.js';
 import {node as n,append as add,button} from './substance-ui.js';
@@ -26,8 +26,8 @@ export function mountIntro(host,preview=false,living){
  }
  if(preview)tabs.append(Object.assign(n('a','','← В кабинет'),{href:'#teacher'}));
  host.replaceChildren(add(panel,tabs,content));
- taxonomy(tree);open(tree);
- return {reset:()=>open(tree)};
+ taxonomy(tree);open(location.hash==='#biology/intro/homework'&&living?.open!==false?home:tree);
+ return {reset:(work=false)=>open(work&&living?.open!==false?home:tree)};
 }
 async function assignment(host,preview){
  host.textContent='Загружаем работу…';
@@ -110,15 +110,16 @@ async function assignment(host,preview){
 }
 const root=document.querySelector('#first-lesson');
 if(root){
- const lesson=n('div'),account=add(n('section','archive-card'),n('h1','','Мой аккаунт'),accountActions(),Object.assign(n('a','button','Вернуться к уроку'),{href:'#biology'}));
+ const lesson=n('div'),account=add(n('section','archive-card'),n('h1','','Мой аккаунт'),journalPanel(),accountActions(),Object.assign(n('a','button','Вернуться к уроку'),{href:'#biology'}));
  const session=await api('session');
  showViewer(session.profile);
  const app=mountIntro(lesson,false,session.living);
  const route=()=>{
   if(location.hash==='#account')root.replaceChildren(account);
   else{
-   if(location.hash!=='#biology')history.replaceState(null,'','#biology');
-   root.replaceChildren(lesson);app.reset();
+   const work=location.hash==='#biology/intro/homework';
+   if(!work&&location.hash!=='#biology')history.replaceState(null,'','#biology');
+   root.replaceChildren(lesson);app.reset(work);
   }
  };
  addEventListener('hashchange',route);

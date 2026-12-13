@@ -43,6 +43,57 @@ try:
   t.get_by_text('Сохранить тему',exact=True).click()
   expect(t.get_by_text('Тема сохранена.')).to_be_visible()
   assert get(t,'api/teacher/jobs?id='+uid).json()['topic']=='Химическая связь'
+  def lesson(subject,job,title):
+   t.reload()
+   roster()
+   journal=t.locator('.lesson-journal:visible').first
+   journal.locator('summary').first.click()
+   journal.get_by_text('Добавить занятие').click()
+   form=journal.locator('.jr-form')
+   form.locator('[name=subject]').select_option(subject)
+   form.locator('[name=topic]').fill(title)
+   form.locator('[name=mode]').select_option('online')
+   form.locator('[name=call]').fill('https://example.com/call')
+   form.locator('[name=materialUrl]').fill('https://example.com/book')
+   form.locator('[name=notes]').fill('Скрытая памятка')
+   form.locator('[name=repeat]').fill('Повторить термины')
+   form.locator('[name=grade]').select_option('4')
+   form.locator('[name=job]').select_option(job)
+   assert t.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
+   form.get_by_text('Сохранить занятие').click()
+   expect(journal.locator('.jr-lesson').first).to_contain_text('Скрытая памятка')
+   assert t.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
+   return journal
+  def pupilLesson(title):
+   a.goto(url+'?open='+title+'#account')
+   journal=a.locator('.lesson-journal')
+   journal.locator('summary').first.click()
+   expect(journal.locator('.jr-lesson')).to_contain_text(title)
+   journal.locator('.jr-lesson summary').click()
+   expect(journal.get_by_text('Подключиться к занятию')).to_have_attribute('href','https://example.com/call')
+   expect(journal.get_by_text('Открыть материалы')).to_have_attribute('href','https://example.com/book')
+   journal.locator('.jr-stats summary').click()
+   expect(journal.locator('.jr-chart strong')).to_have_text('4')
+   assert a.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
+   journal.get_by_text('Открыть ДЗ',exact=True).click()
+  journal=lesson('chemistry','atom-01','Строение атома')
+  assert 'Скрытая памятка' not in get(a,'api/journal').text()
+  assert not get(bob,'api/journal?id='+uid).json()['entries']
+  assert post(a,'journal',dict(action='delete')).status==403
+  assert post(t,'journal?id='+uid,dict(action='save',revision=0)).status==409
+  assert post(t,'journal?id='+uid,dict(action='save',revision=1,id='')).status==400
+  pupilLesson('Строение атома')
+  expect(a.locator('.question').first).to_be_visible()
+  journal.get_by_text('Изменить занятие').click()
+  journal.locator('[name=mode]').select_option('offline')
+  journal.get_by_text('Сохранить занятие').click()
+  expect(journal.locator('.jr-lesson summary')).to_contain_text('Очно')
+  assert get(a,'api/journal').json()['entries'][0]['call']==''
+  journal.get_by_text('Изменить занятие').click()
+  t.once('dialog',lambda dialog:dialog.accept())
+  journal.get_by_text('Удалить занятие').click()
+  expect(journal.locator('.jr-grid')).to_be_visible()
+  assert not get(a,'api/journal').json()['entries']
   def comment(index,number,text):
    panel=t.locator('.review-panel:visible').nth(index)
    if not panel.evaluate('p=>p.open'):panel.locator('summary').first.click()
@@ -106,6 +157,9 @@ try:
   expect(t.locator('.tx-hero')).to_be_visible()
   t.locator('.pupil-view a').click()
   roster()
+  lesson('biology','living','Живые системы')
+  pupilLesson('Живые системы')
+  expect(a.locator('.tx-work')).to_be_visible()
   assert post(a,'biology/first-lesson',dict(answers=[[1],[],[],[],[]],submit=False,explanation='Мул растёт')).ok
   comment(0,0,'Хорошее наблюдение')
   item=comment(0,5,'Приведи второй пример')
@@ -116,6 +170,7 @@ try:
   a.locator('.tx-steps button').last.click()
   expect(a.locator('.teacher-note')).to_contain_text('Приведи второй пример')
   toggle(0,False)
+  assert not get(a,'api/journal').json()['entries'][0]['job']
   assert get(a,'api/biology/first-lesson').status==403
   a.goto(url+'#biology')
   a.reload()

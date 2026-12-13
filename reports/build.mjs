@@ -41,7 +41,7 @@ const preview=homeworkSummary(JSON.parse(assets['/data/homework.json'].body));
 assets['/data/homework-summary.json']={type:types['.json'],body:JSON.stringify(preview)};
 assets['/data/service.json']={type:types['.json'],body:JSON.stringify({mode:'hosted'})};
 const auth=await readFile(join(root,'worker/auth.js'),'utf8');
-const worker=assets['/access.js'].body.replace(/^export /gm,'')+'\n'+await readFile(join(root,'worker/api.js'),'utf8');
+const worker=assets['/access.js'].body.replace(/^export /gm,'')+'\n'+await readFile(join(root,'worker/api.js'),'utf8')+'\n'+await readFile(join(root,'worker/journal.js'),'utf8');
 const firstLesson=JSON.stringify(livingCases.slice(0,5).map(c=>({title:c.title,prompt:c.prompt,reason:c.reason,options:c.options,answer:[].concat(c.answer)})));
 const source='const firstLesson='+firstLesson+';\n'+(await readFile(join(root,'worker/gmail.js'),'utf8'))+'\n'+auth+'\n'+worker+'\nconst assets = '+JSON.stringify(assets)+';\n';
 const app='application(assets, JSON.parse(assets["/data/homework.json"].body))';
