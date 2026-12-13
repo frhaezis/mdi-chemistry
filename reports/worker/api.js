@@ -118,8 +118,12 @@ export function application(assets,catalog){
         if(subject&&!allowed.includes(subject))return fail('Доступ к предмету не открыт.',403);
         if(home){
           const asset=assets[assetPath];
-          const body=asset.body.replace(/<!--subject:(chemistry|biology|physics)-->([\s\S]*?)<!--\/subject-->/g,
-            (_,id,markup)=>allowed.includes(id)?markup:'');
+          const labels={chemistry:"Химия",biology:"Биология",physics:"Физика"};
+          const body=asset.body.replace(/<!--subject:(chemistry|biology|physics)(:nav)?-->([\s\S]*?)<!--\/subject-->/g,
+            (_,id,nav,markup)=>{
+              if(allowed.includes(id))return markup;
+              return nav?`<button type="button" class="subject-locked" disabled title="Доступ к предмету пока закрыт">${labels[id]}</button>`:'';
+            });
           return assetResponse({...asset,body},method);
         }
         const asset=assets[assetPath];

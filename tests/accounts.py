@@ -160,11 +160,29 @@ try:
         access.locator('..').get_by_role('button',name='Сохранить доступ').click()
         expect(teacher.get_by_text('Доступ обновлён.')).to_be_visible()
         expect(teacher.locator('.student-row').filter(has_text='Борис Образцова')).to_contain_text('Биология')
+        def check_subjects(page, locked, shot):
+            nav=page.locator('.top-inner nav')
+            expect(nav.locator('a,button')).to_have_text(['Химия','Биология','Физика'])
+            expect(nav.locator('button:disabled')).to_have_text(locked)
+            expect(nav.locator('a[href]')).to_have_count(3-len(locked))
+            for width in [320,390,1440]:
+                page.set_viewport_size({'width':width,'height':860})
+                assert nav.evaluate('e=>new Set([...e.children].map(c=>c.offsetTop)).size===1 && e.scrollWidth<=e.clientWidth+1')
+                if width==390:
+                    page.locator('.top').screenshot(path='/tmp/'+shot+'.png')
+            for name in locked:
+                control=nav.get_by_role('button',name=name,exact=True)
+                before=page.url
+                control.evaluate('e=>e.click()')
+                assert page.url==before
         bio=browser.new_page()
         bio.goto(url+'#physics')
         enter(bio,'Я ученик','bio-student-65')
         expect(bio.locator('#biology-explorer .ex-heading')).to_be_visible()
         assert bio.url.endswith('#biology')
+        check_subjects(bio,['Химия','Физика'],'biology-only')
+        bio.goto(url+'#chemistry/ege')
+        expect(bio).to_have_url(url+'#biology')
         assert bio.locator('nav[data-nav], [data-nav="physics"], [data-nav="table"]').count()==0
         assert bio.request.get(url+'data/physics-atlas.js',headers=signed_headers(bio)).status==403
         assert bio.request.get(url+'physics/carousel/v2/cosmos/dawn.webp',headers=signed_headers(bio)).status==403
@@ -188,6 +206,11 @@ try:
         expect(teacher.get_by_text('Доступ обновлён.')).to_be_visible()
         bio.reload()
         expect(bio.get_by_role('link',name='Химия',exact=True)).to_be_visible()
+        check_subjects(bio,['Физика'],'biology-chemistry')
+        bio.goto(url+'#physics/ege')
+        expect(bio).to_have_url(url+'#table')
+        bio.get_by_role('link',name='Биология',exact=True).click()
+        expect(bio.locator('#biology-explorer .ex-heading')).to_be_visible()
         assert bio.request.get(url+'data/elements.json',headers=signed_headers(bio)).ok
         assert bio.request.get(url+'data/physics-atlas.js',headers=signed_headers(bio)).status==403
         browser.close()
