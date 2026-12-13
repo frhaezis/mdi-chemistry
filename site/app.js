@@ -67,11 +67,15 @@ drawer.addEventListener('close',()=>homeworkButton.setAttribute('aria-expanded',
 function openDrawer(){
   const target=$('#homework-drawer-content'), data=current??homeworkPreview;
   const canOpen=!integrated()||(hosted()&&session.signedIn&&!session.teacher);
-  const section=append(el('section','drawer-assignment'),
+  const preview=hosted()&&session.teacher&&current;
+  const section=append(preview?link('',`#homework/${current.id}/1`,'drawer-assignment teacher-open'):el('section','drawer-assignment'),
     el('p','eyebrow',data?'ТЕКУЩАЯ РАБОТА · '+data.number:'ТЕКУЩАЯ РАБОТА'),
     el('h3','',data?.shortTitle??data?.title??'Задание по химии'));
   if(data?.duration)section.append(el('p','small muted',data.duration));
-  if(canOpen){
+  if(preview){
+    section.append(el('span','button primary','Посмотреть задания'));
+    section.addEventListener('click',()=>drawer.close());
+  }else if(canOpen){
     const action=link(current&&solved(current)===questionsOf(current).length?'К результатам':'Открыть ДЗ','#homework','button primary');
     action.addEventListener('click',()=>drawer.close());
     section.append(action);
@@ -82,7 +86,7 @@ function openDrawer(){
     action.addEventListener('click',()=>drawer.close());
     archive.append(action);
   }else if(session.teacher){
-    archive.append(el('p','small muted','Работы учеников доступны в кабинете учителя.'));
+    archive.append(link('Работы учеников','#teacher','button'));
   }else{
     archive.append(el('p','small muted','Текущее ДЗ и архив доступны после входа. Кнопка «Войти» находится в шапке сайта.'));
   }
@@ -606,7 +610,7 @@ function orbitalPanel(parent,e,start){
   select(rows.has(start)?start:[...rows.keys()].at(-1));
 }
 
-function makeQuestion(a,q,i,sideUpdate){
+function makeQuestion(a,q,i,sideUpdate,preview){
   const card=el('article','question');card.dataset.question=q.id;
   const title=el('h3','',`${i+1}. ${q.title}`);
   const para=el('p','',q.prompt);
@@ -623,6 +627,13 @@ function makeQuestion(a,q,i,sideUpdate){
     block.id=`figure-${q.id}`;toggle.setAttribute('aria-controls',block.id);toggle.setAttribute('aria-expanded','false');
     append(resources,toggle);append(card,resources,block);
   } else if(resources.childElementCount)card.append(resources);
+  if(preview){
+    const options=append(el('ol','preview-options'),...q.options.map(option=>el('li','',option)));
+    const key=append(el('details','preview-key'),el('summary','','Ответ и разбор'),
+      el('p','',`Верный ответ — ${q.answer+1}. ${q.options[q.answer]}`),el('p','',q.explain),
+      el('h4','','Подсказка ученику'),el('p','muted',q.hint));
+    return append(card,options,key);
+  }
   const form=el('form'), field=el('fieldset'), msg=el('p','feedback');
   title.id=`question-${q.id}`;field.setAttribute('aria-labelledby',title.id);
   msg.id=`feedback-${q.id}`;msg.setAttribute('role','status');
@@ -683,7 +694,8 @@ function showHomework(id,requested){
   const host=$('#view-homework');
   const a=assignments.find(x=>x.id===id)||current, base=`#homework/${a.id}/`;
   const total=questionsOf(a).length;
-  const nextUnfinished=a.parts.findIndex(p=>solved(a,p.questions)!==p.questions.length);
+  const preview=hosted()&&session.teacher;
+  const nextUnfinished=preview?0:a.parts.findIndex(p=>solved(a,p.questions)!==p.questions.length);
   const parsed=/^\d+$/.test(requested??'')?Number(requested)-1:-1;
   const part=requested==='result'?-1:(parsed>=0&&parsed<a.parts.length?parsed:nextUnfinished);
   const header=append(el('div','route-header'),
@@ -691,14 +703,20 @@ function showHomework(id,requested){
     el('h1','section-title',a.title),el('p','intro',a.description));
   const side=el('aside','home-side'), status=el('p','muted small'),meter=append(el('div','meter'),el('div'));meter.setAttribute('aria-hidden','true');
   const storage=el('p','small muted');
-  append(side,el('h2','','Маршрут'),status,meter);
+  if(preview){
+    header.prepend(el('p','eyebrow','ПРОСМОТР УЧИТЕЛЯ'));
+    append(side,el('h2','','Части работы'),el('p','muted',`Всего заданий: ${total}`));
+  }else append(side,el('h2','','Маршрут'),status,meter);
   const routeLinks=a.parts.map((p,i)=>{
     const node=link(`${i+1}. ${p.title}`,base+(i+1),'route-link');
     if(i===part)node.setAttribute('aria-current','step');
     node.append(el('small'));side.append(node);return node;
   });
-  const result=link('Памятка и отчёт',base+'result','route-link');if(part===-1)result.setAttribute('aria-current','step');
-  append(side,result,storage);
+  const resultLabel=preview?'Памятка':'Памятка и отчёт';
+  const result=link(resultLabel,base+'result','route-link');if(part===-1)result.setAttribute('aria-current','step');
+  side.append(result);
+  if(preview)append(side,link('К таблице','#chemistry','button'),link('В кабинет учителя','#teacher','button'));
+  else side.append(storage);
   const content=el('section','lesson');
   let completeLabel;
   function refresh(){
@@ -708,7 +726,9 @@ function showHomework(id,requested){
     storage.textContent=hosted()?'Проверенные ответы сохраняются в аккаунте.':storageWorks?'Ответы остаются в этом браузере.':'Хранилище недоступно. Не закрывай вкладку до экспорта.';
     if(completeLabel)completeLabel.textContent=solved(a,a.parts[part].questions)===a.parts[part].questions.length?'Часть завершена.':'Можно вернуться к любому заданию позже.';
   }
-  if(part===-1){
+  if(part===-1&&preview){
+    append(content,el('h2','','Памятка'),list(a.memo),el('h3','','Что не проверялось'),list(a.unchecked));
+  }else if(part===-1){
     const n=solved(a);
     append(content,el('h2','',n===total?'Работа пройдена':'Памятка и отчёт'),
       el('p','lesson-intro',n===total?`Зачтено ${n} из ${total} заданий. ${hosted()?'Можно отправить работу учителю.':'Скачай отчёт и передай его преподавателю.'}`:`Зачтено ${n} из ${total}. Можно вернуться к оставшимся заданиям или скачать промежуточный отчёт.`),el('h3','','Что стоит запомнить'),list(a.memo),
@@ -722,13 +742,13 @@ function showHomework(id,requested){
     const details=append(el('details','table-details'),el('summary','','Таблица для заданий этой части'));
     details.addEventListener('toggle',()=>{if(details.open&&details.childElementCount===1)details.append(makeTable(true,[...new Set(p.questions.flatMap(q=>q.elements??[]))]))});
     content.append(details,qs);
-    for(const [i,q] of p.questions.entries())qs.append(makeQuestion(a,q,i,refresh));
+    for(const [i,q] of p.questions.entries())qs.append(makeQuestion(a,q,i,refresh,preview));
     const controls=el('div','lesson-bottom');
     if(part>0) controls.append(link('Предыдущая часть',base+part,'button'));
-    controls.append(part+1<a.parts.length?link('Следующая часть',base+(part+2),'button'):link('Памятка и отчёт',base+'result','button primary'));
+    controls.append(part+1<a.parts.length?link('Следующая часть',base+(part+2),'button'):link(resultLabel,base+'result','button primary'));
     content.append(controls);completeLabel=el('p','muted small');content.append(completeLabel);
   }
-  refresh();
+  if(!preview)refresh();
   host.replaceChildren(header,append(el('div','home-layout'),side,content));
 }
 
@@ -782,7 +802,7 @@ function showTeacher(){
   const currentCard=append(el('section','archive-card teacher-current'),el('h2','','Текущая домашняя работа'),
     el('h3','',current.title),el('p','muted',current.description),
     el('p','muted small',`Частей: ${current.parts.length} · заданий: ${questionsOf(current).length} · ${current.duration}`),
-    ...(hosted()?[]:[link('Открыть в режиме ученика',`#homework/${current.id}`,'button')]));
+    link(hosted()?'Посмотреть задания':'Открыть в режиме ученика',`#homework/${current.id}`,'button'));
   const topics=append(el('section','archive-card'),el('h2','','Сводка для подготовки ДЗ'),
     el('p','muted','Что проверялось в опубликованных работах и какие темы остались за рамками.'));
   for(const a of [current,...assignments.filter(x=>x!==current)]){
@@ -826,7 +846,7 @@ async function route(){
   let wantedRole='student',studentTarget='#homework';
   if(hosted()){
     if(teacher&&!session.teacher){active='login';wantedRole='teacher'}
-    else if(['homework','archive','account'].includes(active)&&(!session.signedIn||session.teacher)){
+    else if(['homework','archive','account'].includes(active)&&(!session.signedIn||(session.teacher&&active!=='homework'))){
       if(active==='homework'||active==='archive')studentTarget=location.hash;
       active='login';
     }else if(active==='login'&&session.signedIn){
@@ -926,7 +946,7 @@ async function route(){
     return;
   }
   else if(active==='homework'){
-    if(hosted()){
+    if(hosted()&&!session.teacher){
       const a=assignments.find(x=>x.id===id)||current,target=$('#view-homework');
       target.replaceChildren(el('p','muted','Загружаем ответы…'));
       try{

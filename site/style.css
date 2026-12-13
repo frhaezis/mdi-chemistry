@@ -173,3 +173,12 @@ dialog{color:var(--text);background:var(--panel);border:1px solid #466185;border
 .access-options input{width:18px;height:18px;accent-color:#a1c5ff;flex:none}
 .access-panel .tool-btn{height:auto;white-space:normal;min-height:40px}
 .access-panel .service-actions{margin-bottom:10px;flex-wrap:wrap}
+
+.drawer-assignment.teacher-open{display:block;color:var(--text);text-decoration:none}
+.teacher-open:is(:hover,:focus-visible){border-color:#9fc4fa}
+.preview-options{padding-left:1.55em;line-height:1.5}
+.preview-options li{padding:.25em 0}
+.preview-key{border-top:1px solid var(--line);padding-top:.75rem}
+.preview-key summary{cursor:pointer;color:#abceff;font-weight:650}
+.preview-key p:first-of-type{color:#97e3c2;font-weight:650;margin-top:.75rem}
+.preview-key h4{margin:.75rem 0 .3rem}

@@ -103,6 +103,31 @@ try:
         enter(teacher,'Я учитель','teacher-test-90')
         expect(teacher.get_by_role('heading',name='Кабинет учителя',exact=True)).to_be_visible()
         expect(teacher.get_by_text('Сдали: 0.')).to_be_visible()
+        student_calls=[]
+        teacher.on('request',lambda r:student_calls.append(r.url) if '/api/student/' in r.url else None)
+        teacher.goto(url+'#chemistry')
+        teacher.locator('#homework-open').click()
+        teacher.locator('#homework-drawer').get_by_text('Посмотреть задания').click()
+        preview=teacher.locator('#view-homework')
+        expect(preview.get_by_text('ПРОСМОТР УЧИТЕЛЯ')).to_be_visible()
+        for index,part in enumerate(assignment['parts']):
+            preview.locator('.route-link').nth(index).click()
+            expect(preview.get_by_role('heading',name=part['title'],exact=True)).to_be_visible()
+            expect(preview.locator('form')).to_have_count(0)
+            for q in part['questions']:
+                card=preview.locator('[data-question="'+q['id']+'"]')
+                expect(card).to_contain_text(q['prompt'])
+                card.locator('.preview-key summary').click()
+                expect(card.locator('.preview-key p').first).to_contain_text(q['options'][q['answer']])
+        preview.locator('.route-link').last.click()
+        expect(preview.get_by_role('heading',name='Памятка',exact=True)).to_be_visible()
+        expect(preview.get_by_text('Сдать ДЗ')).to_have_count(0)
+        preview.get_by_text('В кабинет учителя').click()
+        teacher.locator('.teacher-current').get_by_text('Посмотреть задания').click()
+        expect(preview.locator('.question').first).to_be_visible()
+        preview.get_by_text('В кабинет учителя').click()
+        expect(teacher.get_by_text('Сдали: 0.')).to_be_visible()
+        assert not student_calls
         teacher.get_by_text('Добавить ученика',exact=True).click()
         def create(name,password):
             teacher.get_by_label('Имя',exact=True).fill(name)
