@@ -127,6 +127,21 @@ try:
         expect(preview.locator('.question').first).to_be_visible()
         preview.get_by_text('В кабинет учителя').click()
         expect(teacher.get_by_text('Сдали: 0.')).to_be_visible()
+        if os.environ.get('TEST_HOMEWORK_DRAFT'):
+            draft=json.loads(Path(os.environ['TEST_HOMEWORK_DRAFT']).read_text())
+            teacher.locator('#view-teacher .teacher-draft').click()
+            expect(preview.get_by_text(draft['title'],exact=True)).to_be_visible()
+            for index,part in enumerate(draft['parts']):
+                preview.locator('.route-link').nth(index).click()
+                for q in part['questions']:
+                    card=preview.locator('[data-question="'+q['id']+'"]')
+                    expect(card).to_contain_text(q['prompt'])
+                    card.locator('.preview-key summary').click()
+                    expect(card.locator('.preview-key p').first).to_contain_text(q['options'][q['answer']])
+            teacher.locator('#homework-open').click()
+            teacher.locator('#homework-drawer .teacher-draft').click()
+            expect(preview.locator('.question').first).to_be_visible()
+            preview.get_by_text('В кабинет учителя').click()
         assert not student_calls
         teacher.get_by_text('Добавить ученика',exact=True).click()
         def create(name,password):
@@ -152,6 +167,11 @@ try:
         expect(student.locator('[data-question="a1"]')).to_be_visible()
         student.locator('#view-homework details').first.locator('summary').click()
         expect(student.locator('#view-homework .element[data-symbol="C"]')).to_be_visible()
+        assert student.request.get(url+'api/teacher/homework-draft',headers=signed_headers(student)).status==403
+        assert 'bond-02' not in student.request.get(url+'data/homework.json',headers=signed_headers(student)).text()
+        student.goto(url+'#homework/bond-02/1')
+        expect(student.get_by_text('Работа недоступна.',exact=True)).to_be_visible()
+        expect(student.locator('.teacher-draft')).to_have_count(0)
         student.goto(url+'#chemistry/ege')
         expect(student).to_have_url(url+'#table')
         expect(student.locator('#table-target .element[data-symbol]')).to_have_count(118)

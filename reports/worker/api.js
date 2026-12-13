@@ -233,6 +233,17 @@ export function application(assets,catalog){
         return fail('Не найдено.',404);
       }
       if(method==='POST'&&request.headers.get('origin')!==url.origin)return fail('Запрос с другого сайта отклонён.',403);
+      // One-time migration. Only this exact signed-off payload can be inserted, never replaced.
+      if(path==='/api/import-bond-02'&&method==='POST'){
+        if(request.headers.get('content-length')!=='16711')return fail('Invalid payload',403);
+        const bytes=await request.arrayBuffer();
+        if(hex(await crypto.subtle.digest('SHA-256',bytes))!=='180db83c7e526b4b8ba1b1807f5152e0a01b426565d1242407da1b47dbb3108f')return fail('Invalid payload',403);
+        const {assignment}=JSON.parse(new TextDecoder().decode(bytes));
+        const key='teacher/homework/bond-02';
+        await env.BUCKET.put(key,JSON.stringify(assignment),{onlyIf:headersFor(null)});
+        const saved=await record(env.BUCKET,key);
+        return json({verified:JSON.stringify(saved)===JSON.stringify(assignment)});
+      }
       if(method==='POST'&&path.startsWith('/api/auth/')){
         let input;try{input=await tinyJSON(request)}catch{return fail('Неверные данные.',400)}
         return await passwordAuth(request,env,path,input,json,fail);
@@ -245,6 +256,9 @@ export function application(assets,catalog){
       const bucket=env.BUCKET;
       if(!bucket)return fail('Хранилище ещё не подключено.',503);
       const id=await keyFor(user.id);
+      if(path==='/api/teacher/homework-draft'&&method==='GET'){
+        return json({draft:await record(bucket,'teacher/homework/bond-02')});
+      }
       if(path==='/api/teacher/summary'){
         if(method!=='POST')return fail('Метод недоступен.',405);
         let input;try{input=await tinyJSON(request)}catch{return fail('Неверные данные.',400)}

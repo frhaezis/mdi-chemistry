@@ -182,3 +182,6 @@ dialog{color:var(--text);background:var(--panel);border:1px solid #466185;border
 .preview-key summary{cursor:pointer;color:#abceff;font-weight:650}
 .preview-key p:first-of-type{color:#97e3c2;font-weight:650;margin-top:.75rem}
 .preview-key h4{margin:.75rem 0 .3rem}
+
+#homework-drawer .teacher-draft{margin-top:14px}
+.teacher-draft .eyebrow{color:#f7ce8c}

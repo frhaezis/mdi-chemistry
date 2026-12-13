@@ -25,6 +25,10 @@ const bucket={
     return {objects:rows.slice(offset,offset+limit).map(x=>x.meta),truncated:offset+limit<rows.length,cursor:String(offset+limit)};
   }
 };
+if(process.env.TEST_HOMEWORK_DRAFT){
+  const store=pages?(await import('./cloudflare/d1.js')).d1Bucket(db):bucket;
+  await store.put('teacher/homework/bond-02',await readFile(process.env.TEST_HOMEWORK_DRAFT,'utf8'));
+}
 const pagesAssets={async fetch(request){
   const path=new URL(request.url).pathname;
   if(!/^\/physics\/carousel\/(?:(?:v2\/(?:cosmos\/)?)?[a-z0-9-]+\.webp|v3\/[a-z0-9-]+\.(?:webp|jpg))$/.test(path))return new Response(null,{status:404});

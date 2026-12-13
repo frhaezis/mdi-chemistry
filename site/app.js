@@ -64,6 +64,16 @@ dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.close()});
 const homeworkButton=$('#homework-open'), drawer=$('#homework-drawer');
 dialogHeading(drawer);
 drawer.addEventListener('close',()=>homeworkButton.setAttribute('aria-expanded','false'));
+let teacherDraft=null;
+function draftCard(){
+  const a=teacherDraft;
+  const card=append(link('',`#homework/${a.id}/1`,'drawer-assignment teacher-open teacher-draft'),
+    el('p','eyebrow',`Черновик · ${a.number} · Только учителю`),
+    el('h3','',a.title),el('p','small muted',`${questionsOf(a).length} заданий · ${a.duration}`),
+    el('span','button','Посмотреть черновик'));
+  card.addEventListener('click',()=>{if(drawer.open)drawer.close()});
+  return card;
+}
 function openDrawer(){
   const target=$('#homework-drawer-content'), data=current??homeworkPreview;
   const canOpen=!integrated()||(hosted()&&session.signedIn&&!session.teacher);
@@ -90,7 +100,7 @@ function openDrawer(){
   }else{
     archive.append(el('p','small muted','Текущее ДЗ и архив доступны после входа. Кнопка «Войти» находится в шапке сайта.'));
   }
-  target.replaceChildren(section,archive);
+  target.replaceChildren(section,...(preview&&teacherDraft?[draftCard()]:[]),archive);
   drawer.showModal();
   homeworkButton.setAttribute('aria-expanded','true');
 }
@@ -692,14 +702,15 @@ function exportReport(a){
 
 function showHomework(id,requested){
   const host=$('#view-homework');
-  const a=assignments.find(x=>x.id===id)||current, base=`#homework/${a.id}/`;
+  const draft=hosted()&&session.teacher&&teacherDraft&&teacherDraft.id===id;
+  const a=draft?teacherDraft:assignments.find(x=>x.id===id)||current, base=`#homework/${a.id}/`;
   const total=questionsOf(a).length;
   const preview=hosted()&&session.teacher;
   const nextUnfinished=preview?0:a.parts.findIndex(p=>solved(a,p.questions)!==p.questions.length);
   const parsed=/^\d+$/.test(requested??'')?Number(requested)-1:-1;
   const part=requested==='result'?-1:(parsed>=0&&parsed<a.parts.length?parsed:nextUnfinished);
   const header=append(el('div','route-header'),
-    el('p','eyebrow',`${a===current?'ТЕКУЩАЯ РАБОТА':'АРХИВНАЯ РАБОТА'} / ${a.number} · ${a.duration}`),
+    el('p','eyebrow',`${draft?'ЧЕРНОВИК · УЧЕНИКАМ НЕ ВИДНО':a===current?'ТЕКУЩАЯ РАБОТА':'АРХИВНАЯ РАБОТА'} / ${a.number} · ${a.duration}`),
     el('h1','section-title',a.title),el('p','intro',a.description));
   const side=el('aside','home-side'), status=el('p','muted small'),meter=append(el('div','meter'),el('div'));meter.setAttribute('aria-hidden','true');
   const storage=el('p','small muted');
@@ -812,7 +823,7 @@ function showTeacher(){
     topics.append(details);
   }
   const exit=btn('Выйти из кабинета',()=>chooseRole(false));
-  if(hosted())target.replaceChildren(header,append(el('div','archive-grid'),studentAccounts(),currentCard),teacherReports(assignments,current),topics,accountActions());
+  if(hosted())target.replaceChildren(header,append(el('div','archive-grid'),studentAccounts(),currentCard,...(teacherDraft?[draftCard()]:[])),teacherReports(assignments,current),topics,accountActions());
   else target.replaceChildren(header,append(el('div','archive-grid'),currentCard,topics),append(el('div','teacher-actions'),exit));
 }
 async function route(){
@@ -946,6 +957,10 @@ async function route(){
     return;
   }
   else if(active==='homework'){
+    if(id&&!assignments.some(a=>a.id===id)&&id!==teacherDraft?.id){
+      $('#view-homework').replaceChildren(el('p','intro','Работа недоступна.'),link('К текущей работе','#homework','button'));
+      return;
+    }
     if(hosted()&&!session.teacher){
       const a=assignments.find(x=>x.id===id)||current,target=$('#view-homework');
       target.replaceChildren(el('p','muted','Загружаем ответы…'));
@@ -1004,6 +1019,10 @@ try{
   if(!integrated()||(hosted()&&session.signedIn&&canStudy('chemistry')&&chemistryAccess('homework'))){
     const catalog=await load('data/homework.json');
     assignments=catalog.assignments;current=assignments.find(a=>a.id===catalog.current);
+    if(hosted()&&session.teacher){
+      try{teacherDraft=(await api('teacher/homework-draft')).draft}
+      catch(e){console.warn('Черновик ДЗ недоступен',e)}
+    }
     if(!current)throw new Error('Invalid homework catalog');
   }
   window.addEventListener('hashchange',()=>{route();window.scrollTo(0,0)});
