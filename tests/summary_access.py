@@ -37,7 +37,8 @@ try:
   assert r.json()['firstName']=='Тест' and 'Скрыто' not in r.text()
   assert set(r.json()['progress'])=={'oge-biology','ege-biology','ege-chemistry'}
   for entry in r.json()['progress'].values():assert set(entry)=={'total','studied','reviewed'}
-  t.get_by_role('checkbox',name='Только первый урок').check()
+  t.locator('.access-panel > summary').filter(has_text='Биология').first.click()
+  t.get_by_role('button',name='Только первый урок').click()
   t.get_by_role('button',name='Сохранить доступ').click()
   expect(t.get_by_text('Доступ обновлён.')).to_be_visible()
   assert anon.get(url+'summary',headers=headers).json()['progress']=={'living':{'status':'not_started'}}

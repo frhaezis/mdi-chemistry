@@ -1,6 +1,6 @@
 import {inheritance} from './biology-inheritance.js';
 import {bioHistory} from './biology-history.js';
-import {mountOge} from './biology-oge.js';
+
 import {append,node,p,svg,text,canvas,hot,action,pressed,controls,choices,readout,link,explorerDialog,stepper} from './explorer-ui.js';
 import {cellTypes,evolutionNodes,structures,biologySources} from './data/biology-atlas.js';
 import {processes,molecules,cellCycle} from './data/biology-processes.js';
@@ -296,7 +296,7 @@ function cycleLab(holder,dialog){
   show();return {stop:playback.stop};
 }
 
-export function mountBiology(root,{online=false}={}){
+export function mountBiology(root,{online=false,mountOge}={}){
   const dialog=explorerDialog('bio-explorer-dialog'),bar=controls('Вкладки биологии'),panels=new Map();
   const state={group:'all',selected:null},tabs=new Map();
   let active='evolution';
@@ -326,6 +326,7 @@ export function mountBiology(root,{online=false}={}){
     if(saved){bar.scrollLeft=0;back.focus({preventScroll:true});bar.scrollIntoView({block:'start',behavior:'instant'});}
   }
   for(const [id,label] of sections){
+    if(id==='oge'&&!mountOge)continue;
     const panel=node('section','ex-tab-panel');panel.dataset.bioPanel=id;
     panel.setAttribute('aria-label',label);
     const b=id==='oge'?document.getElementById('biology-oge-entry')||node('button'):action(label,()=>jump(id));
@@ -333,13 +334,13 @@ export function mountBiology(root,{online=false}={}){
     else bar.append(b);
     b.dataset.bioTab=id;panels.set(id,panel);tabs.set(id,b);
   }
-  const cell=createCellLab(panels.get('cell'),dialog,jump,()=>oge);cell.draw();
+  const cell=createCellLab(panels.get('cell'),dialog,jump,mountOge?()=>oge:null);cell.draw();
   const molecule=molecularLab(panels.get('molecule'),dialog),cycle=cycleLab(panels.get('cycle'),dialog);
   geneticsLab(panels.get('genetics'));
   renderEvolution(panels.get('evolution'),state,dialog,jump,(id,type)=>{cell.choose(type);cell.openStructure(id)});
   root.replaceChildren(append(node('div','ex-heading'),node('div','ex-kicker','ЖИВЫЕ СИСТЕМЫ / АТЛАС'),node('h2','','От первых клеток к наследственности'),
     p('Начни с древа жизни или выбери лабораторию. Связанные карточки сохраняют контекст.')),bar,...panels.values());
-  const oge=mountOge(panels.get('oge'),{online});
+  const oge=mountOge?.(panels.get('oge'),{online});
   jump('evolution');
   return {openPreparation(){jump('oge')},pause(){cell.pause();molecule.stop();cycle.stop()}};
 }

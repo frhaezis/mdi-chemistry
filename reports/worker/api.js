@@ -96,7 +96,39 @@ const tableAssets=new Set(`
   chemistry-ions.js chemistry-ion-links.js chemistry-ions-data.js chemistry-ions-figure.js
   chemistry-molecules.js chemistry-molecules-data.js chemistry-molecules-scene.js chemistry-discoveries.js
 `.trim().split(/\s+/).map(file=>'/'+file));
-const subjectsOf=user=>user?.teacher?subjects:tableLesson(user)?['chemistry']:intro(user)?['biology']:user?.subjects??['chemistry'];
+const subjectsOf=user=>user?.teacher?subjects:user?.sections
+  ?subjects.filter(s=>user.subjects.includes(s)&&user.sections[s]?.length)
+  :tableLesson(user)?['chemistry']:intro(user)?['biology']:user?.subjects??['chemistry'];
+function permits(user,s,key){
+  if(user.teacher)return true;
+  if(!subjectsOf(user).includes(s))return false;
+  return !user.sections&&!user.lesson||selectedSections(user,s).includes(key);
+}
+const examAccess=(user,s)=>permits(user,s,'ege')||s==='biology'&&permits(user,s,'oge');
+function sectionAsset(user,path){
+  const chem=k=>permits(user,'chemistry',k),bio=k=>permits(user,'biology',k),phys=k=>permits(user,'physics',k);
+  const exam=path.match(/^\/data\/(chemistry|biology|physics)-(ege|oge|atlas)-/);
+  if(exam)return permits(user,exam[1],exam[2]);
+  const investigations=path.match(/^\/(biology|physics|chemistry)-investigations\.js$/);
+  if(investigations)return examAccess(user,investigations[1]);
+  if(path.endsWith('.css')||path.startsWith('/art/brand/'))return true;
+  if(path.startsWith('/data/homework'))return chem('homework');
+  if(path==='/lab-games.js')return chem('game')||bio('explore')||phys('explore');
+  if(path==='/ege.js')return subjects.some(s=>permits(user,s,'ege'));
+  if(/^\/(?:chemistry-(lab|electron-transfer|titration|carbonate|silver))/.test(path))return chem('lab');
+  if(/^\/(?:chemistry-(salt|conduction)\.js)$/.test(path))return chem('lab')||chem('substances');
+  if(/^\/(?:chemistry-(elements|return)\.js|models\.js|table-modes\.js|data\/(elements|isotopes)\.json)$/.test(path))return chem('table')||chem('homework');
+  if(requiredSubject(path)==='chemistry')return path.startsWith('/about/')?false:chem('substances');
+  if(/^\/biology-(intro|taxonomy|field-guide|specimens)/.test(path))return bio('intro');
+  if(/^\/biology-(oge-living|observations|living-cases)/.test(path))return bio('intro')||bio('oge');
+  if(path.startsWith('/biology-oge'))return bio('oge');
+  if(requiredSubject(path)==='biology')return bio('explore');
+  if(/^\/(?:physics\/|physics-(explorer|scenes|cosmos-stories)|data\/physics-(atlas\.js|game)|art\/lever)/.test(path))return phys('explore');
+  if(path==='/physics-history-c.js')return phys('explore')||phys('atlas')||phys('ege');
+  if(path==='/physics-history-a.js')return phys('atlas')||phys('ege');
+  if(requiredSubject(path)==='physics')return phys('atlas');
+  return true;
+}
 const subjectList=value=>Array.isArray(value)&&value.length>0&&value.every(id=>subjects.includes(id))
   ?subjects.filter(id=>value.includes(id)):null;
 const requiredSubject=path=>{
@@ -125,13 +157,14 @@ async function readSummary(request,env,courses){
   if(!pupil||pupil.alias)return denied();
   const subjects=subjectsOf(pupil),id=await keyFor(grant.student);
   const progress={};
-  if(intro(pupil)){
+  if(permits(pupil,'biology','intro')&&(intro(pupil)||pupil.sections)){
     const work=await record(env.BUCKET,'living-lesson/v1/'+id);
     progress.living=work?.submittedAt?{status:'submitted',correct:work.rows.filter(r=>r.correct).length,total:work.rows.length}
       :{status:work?'draft':'not_started'};
-  }else{
+  }
+  {
     for(const course of courses.values()){
-      if(!subjects.includes(course.subject))continue;
+      if(!permits(pupil,course.subject,course.exam))continue;
       const marks=await record(env.BUCKET,course.prefix+id);
       const totals={total:course.ids.size,studied:0,reviewed:0};
       for(const topic of course.ids){
@@ -148,7 +181,7 @@ export function application(assets,catalog){
   const courses=new Map();
   for(const [exam,subject] of [['oge','biology'],['atlas','physics'],...subjects.map(subject=>['ege',subject])]){
     const groups=JSON.parse(assets['/data/'+subject+'-'+exam+'-topics.json']?.body??'[]');
-    courses.set('/api/'+subject+'/'+exam+'-progress',{subject,prefix:exam+'-'+subject+'/v1/',
+    courses.set('/api/'+subject+'/'+exam+'-progress',{subject,exam,prefix:exam+'-'+subject+'/v1/',
       ids:new Set(groups.flatMap(group=>group.topics.map(([id])=>id)))});
   }
   return {async fetch(request,env){
@@ -161,6 +194,7 @@ export function application(assets,catalog){
         const home=path==='/'||path==='/index.html';
         if(!user)return home?assetResponse(assets['/gate.html'],method):fail('Сначала войдите.',401);
         const allowed=subjectsOf(user);
+        if(user.sections&&!home&&!sectionAsset(user,path))return fail('Этот раздел пока закрыт.',403);
         if(tableLesson(user)&&!home&&!tableAssets.has(path))return fail('Этот материал пока закрыт.',403);
         if(path==='/about'&&allowed.includes('chemistry'))return Response.redirect(new URL('/about/',url),308);
         const assetPath=home?'/index.html':path==='/about/'?'/about/index.html':path;
@@ -171,9 +205,15 @@ export function application(assets,catalog){
           if(intro(user))return assetResponse(assets['/biology-intro.html'],method);
           const asset=assets[assetPath];
           const labels={chemistry:"Химия",biology:"Биология",physics:"Физика"};
-          const template=tableLesson(user)
+          let template=tableLesson(user)
             ?asset.body.replace(/<!--extended-->([\s\S]*?)<!--\/extended-->/g,'').replace('<body>','<body data-table-lesson>')
             :asset.body;
+          if(user.sections){
+            template=template.replace(/<!--section:(\w+):(\w+)-->([\s\S]*?)<!--\/section-->/g,
+              (_,subject,section,html)=>permits(user,subject,section)?html:'')
+              .replace('<a class="footer-about" href="about/">О программе</a>','');
+            if(!permits(user,'chemistry','lab'))template=template.replace('<body>','<body data-table-lesson>');
+          }
           const body=template.replace(/<!--subject:(chemistry|biology|physics)(:nav)?-->([\s\S]*?)<!--\/subject-->/g,
             (_,id,nav,markup)=>{
               if(allowed.includes(id))return markup;
@@ -198,7 +238,7 @@ export function application(assets,catalog){
         return await passwordAuth(request,env,path,input,json,fail);
       }
       const user=await currentUser(request,env),teacher=user?.teacher??false;
-      if(path==='/api/session'&&method==='GET')return json({signedIn:!!user,teacher,profile:user&&!teacher?{firstName:user.firstName,lastName:user.lastName}:null,subjects:user?subjectsOf(user):[]});
+      if(path==='/api/session'&&method==='GET')return json({signedIn:!!user,teacher,profile:user&&!teacher?{firstName:user.firstName,lastName:user.lastName}:null,subjects:user?subjectsOf(user):[],sections:user?.sections??(tableLesson(user)?{chemistry:tableSet}:undefined)});
       if(!user)return fail('Сначала войдите с индивидуальным паролем.',401);
       if(path.startsWith('/api/teacher/')&&!teacher)return fail('Этот раздел доступен только учителю.',403);
       if(tableLesson(user)&&!['/api/student/draft','/api/student/submission'].includes(path))return fail('Этот материал пока закрыт.',403);
@@ -225,7 +265,7 @@ export function application(assets,catalog){
       const lessonPath='/api/biology/first-lesson';
       if(intro(user)&&path!==lessonPath)return fail('Этот материал пока закрыт.',403);
       if(path===lessonPath||path==='/api/teacher/first-lesson'){
-        if(!subjectsOf(user).includes('biology')||teacher!==(path==='/api/teacher/first-lesson'))return fail('Нет доступа.',403);
+        if(!permits(user,'biology','intro')||teacher!==(path==='/api/teacher/first-lesson'))return fail('Нет доступа.',403);
         const learner=teacher?url.searchParams.get('id'):user.id;
         if(!hexText.test(learner??''))return fail('Ученик не найден.',400);
         const key='living-lesson/v1/'+await keyFor(learner);
@@ -251,7 +291,7 @@ export function application(assets,catalog){
       const journal=path.match(/^\/api\/(biology|chemistry|physics)\/investigations$/);
       if(journal){
         const subject=journal[1];
-        if(!subjectsOf(user).includes(subject))return fail('Доступ к предмету не открыт.',403);
+        if(!examAccess(user,subject))return fail('Доступ к предмету не открыт.',403);
         const key='investigations/v1/'+subject+'/'+id;
         if(method==='GET')return json(await record(bucket,key)??{index:0,pages:{}});
         if(method!=='POST')return fail('Метод недоступен.',405);
@@ -276,7 +316,7 @@ export function application(assets,catalog){
       }
       const course=courses.get(path);
       if(course){
-        if(!subjectsOf(user).includes(course.subject))return fail('Доступ к предмету не открыт.',403);
+        if(!permits(user,course.subject,course.exam))return fail('Доступ к предмету не открыт.',403);
         const key=course.prefix+id;
         if(method==='GET')return json({marks:await record(bucket,key)??{}});
         if(method!=='POST')return fail('Метод недоступен.',405);
@@ -297,7 +337,7 @@ export function application(assets,catalog){
       }
       if(path.startsWith('/api/student/')){
         if(teacher)return fail('Войдите как ученик.',403);
-        if(!subjectsOf(user).includes('chemistry'))return fail('Доступ к химии не открыт.',403);
+        if(!permits(user,'chemistry','homework'))return fail('Доступ к химии не открыт.',403);
       }
       if(path==='/api/teacher/students/password'&&method==='POST'){
         let input;try{input=await tinyJSON(request)}catch{return fail('Неверные данные.',400)}
@@ -316,6 +356,14 @@ export function application(assets,catalog){
           const existing=await readObject(bucket,key);
           if(!existing||existing.value.alias)return fail('Ученик не найден.',404);
           const profile={...existing.value,subjects:allowed,lesson};
+          if(input.sections!==undefined){
+            const sections=normalizeSections(input.sections,allowed);
+            if(!sections||lesson)return fail('Проверьте выбранные разделы.',400);
+            profile.sections=sections;
+            const active=subjectsOf(profile);
+            if(active.length===1&&active[0]==='biology'&&sections.biology.length===1&&sections.biology.includes('intro'))profile.lesson='systematics';
+            if(active.length===1&&active[0]==='chemistry'&&sections.chemistry.join()===tableSet.join())profile.lesson='chemistry-table';
+          }else if(existing.value.sections)return fail('Обновите страницу для настройки разделов.',409);
           if(await bucket.put(key,JSON.stringify(profile),{onlyIf:headersFor(existing),customMetadata:{profile:JSON.stringify(profile)}})){
             return json({profile});
           }

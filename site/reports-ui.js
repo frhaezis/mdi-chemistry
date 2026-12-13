@@ -152,41 +152,75 @@ export function studentAccounts(){
   add(host,el('h2','','Ученики'),listStatus,roster,create);
   async function refresh(){
     try{
-      const {students}=await api('teacher/students');
+      const [{students},accessPolicy]=await Promise.all([api('teacher/students'),import('./access.js')]);
       listStatus.textContent=students.length?'Всего учеников · '+students.length:'Пока нет учеников.';
       roster.replaceChildren(...students.map(profile=>{
         const name=profile.firstName+' '+profile.lastName;
         const edit=subjectFields('Предметы · '+name,profile.subjects);
-        const limited=el('input');limited.type='checkbox';limited.checked=profile.lesson==='systematics';
-        const setting=add(el('label','login-choices'),limited,el('span','','Только первый урок ОГЭ · Систематика и критерии живого'));
-        const table=el('input');table.type='checkbox';table.checked=profile.lesson==='chemistry-table';
-        const tableSetting=add(el('label','login-choices'),table,el('span','','Только таблица, вещества и ДЗ по химии'));
-        const help=el('small','muted','Остальные предметы временно закрыты. Снимите отметку, чтобы вернуть обычный доступ.');
-        function limit(){
-          help.hidden=!table.checked;
-          edit.fieldset.disabled=limited.checked||table.checked;
-          if(limited.checked)for(const box of edit.fieldset.querySelectorAll('input'))box.checked=box.value==='biology';
-        }
-        limited.onchange=()=>{if(limited.checked)table.checked=false;limit()};
-        table.onchange=()=>{
-          if(table.checked){
-            if(limited.checked)for(const box of edit.fieldset.querySelectorAll('input'))box.checked=profile.subjects.includes(box.value);
-            limited.checked=false;
-            edit.fieldset.querySelector('input[value="chemistry"]').checked=true;
-          }
-          limit();
-        };
-        limit();
+        const {selectedSections,sectionNames,tableSet}=accessPolicy;
+        const panels=el('div','access-sections'),controls={};
         const summary=el('span','student-subjects');
-        const showSubjects=ids=>{
-          summary.textContent=profile.lesson==='chemistry-table'?'Химия · Таблица, вещества и ДЗ':subjects.filter(([key])=>ids.includes(key)).map(([,label])=>label).join(' · ')+(profile.lesson==='systematics'?' · Первый урок ОГЭ':'');
+        const showSubjects=()=>{
+          const active=subjects.filter(([s])=>profile.subjects.includes(s)&&selectedSections(profile,s).length);
+          summary.textContent=profile.lesson==='chemistry-table'?'Химия · Таблица, вещества и ДЗ':
+            profile.lesson==='systematics'?'Биология · Первый урок ОГЭ':
+            (active.map(([,title])=>title).join(' · ')||'Разделы закрыты')+
+            (active.some(([s])=>Object.keys(sectionNames[s]).some(k=>k!=='intro'&&!selectedSections(profile,s).includes(k)))?' · Выборочно':'');
         };
-        showSubjects(profile.subjects);
+        showSubjects();
         const note=notice(),form=el('form','service-form'),save=submitButton('Сохранить доступ');
+        function setKeys(s,keys){
+          for(const [key,box] of Object.entries(controls[s].boxes))box.checked=keys.includes(key);
+        }
+        const keysFor=s=>Object.keys(controls[s].boxes).filter(k=>controls[s].boxes[k].checked);
+        function refresh(){
+          note.textContent='';
+          for(const [s,title] of subjects){
+            const {panel,heading}=controls[s],keys=keysFor(s);
+            panel.hidden=!edit.values().includes(s);
+            heading.textContent=title+' · '+(keys.length?'открыто '+keys.length+' из '+Object.keys(sectionNames[s]).length:'временно закрыто');
+          }
+        }
+        for(const [s,title] of subjects){
+          const heading=el('summary'),panel=add(el('details','access-panel'),heading);
+          const choices=el('div','access-options'),boxes={};
+          controls[s]={panel,heading,boxes};
+          const commands=el('div','service-actions');
+          function preset(label,keys,only=false){
+            commands.append(button(label,()=>{
+              if(only)for(const id of edit.values())setKeys(id,[]);
+              setKeys(s,keys);refresh();
+              if(only)note.textContent='Другие разделы временно закрыты. Подписки сохранятся.';
+            },'tool-btn'));
+          }
+          if(s==='chemistry')preset('Только таблица, вещества и ДЗ по химии',tableSet,true);
+          if(s==='biology')preset('Только первый урок ОГЭ',['intro'],true);
+          preset('Открыть все',Object.keys(sectionNames[s]));
+          preset('Закрыть все',[]);
+          for(const [key,label] of Object.entries(sectionNames[s])){
+            const box=el('input');box.type='checkbox';boxes[key]=box;
+            box.onchange=()=>{
+              if(s==='chemistry'){
+                if(key==='table'&&!box.checked)boxes.substances.checked=boxes.game.checked=false;
+                if((key==='substances'||key==='game')&&box.checked)boxes.table.checked=true;
+              }
+              refresh();
+            };
+            choices.append(add(el('label'),box,el('span','',label)));
+          }
+          setKeys(s,profile.subjects.includes(s)?selectedSections(profile,s):Object.keys(sectionNames[s]).filter(k=>k!=='intro'));
+          panel.append(choices,commands);
+          panels.append(panel);
+        }
+        edit.fieldset.onchange=refresh;
+        refresh();
         changing(form,save,note,async()=>{
-          const {profile:updated}=await api('teacher/students/access',{id:profile.id,subjects:edit.values(),lesson:limited.checked?'systematics':table.checked?'chemistry-table':null});
-          profile.lesson=updated.lesson;profile.subjects=updated.subjects;
-          showSubjects(updated.subjects);
+          const ids=edit.values();
+          const sections=Object.fromEntries(ids.map(s=>[s,keysFor(s)]));
+          const {profile:updated}=await api('teacher/students/access',{id:profile.id,subjects:ids,sections});
+          Object.assign(profile,updated);
+          showSubjects();
+          refresh();
           note.textContent='Доступ обновлён.';
         });
         const heading=add(el('summary','student-row'),el('strong','',name),summary);
@@ -210,7 +244,10 @@ export function studentAccounts(){
           }catch(e){review.textContent=e.message}
         };
         const sharing=summaryAccess(profile.id);
-        const row=add(el('details'),heading,add(form,tableSetting,help,setting,edit.fieldset,save,note),link('Посмотреть первый урок','#biology/intro'),homework,sharing,section);
+        controls.biology.panel.append(link('Посмотреть первый урок','#biology/intro'),homework);
+        const row=add(el('details'),heading,add(form,edit.fieldset,
+          el('p','muted small','Раскройте предмет и отметьте разделы. Без отметок предмет останется в подписке, но будет временно закрыт.'),
+          panels,save,note),sharing,section);
         section.ontoggle=()=>{if(!section.open){reset.reset();result.textContent=''}};
         row.ontoggle=()=>{if(!row.open){section.open=false;sharing.open=false}};
         changing(reset,confirm,result,async()=>{

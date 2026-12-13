@@ -163,3 +163,13 @@ dialog{color:var(--text);background:var(--panel);border:1px solid #466185;border
 .students-list form {padding:0 .55rem .65rem}
 .student-create {margin-top:1rem}
 .student-create>summary {padding:.45rem 0;cursor:pointer;font-weight:650}
+
+.access-sections{display:grid;gap:8px;min-width:0}
+.access-panel{border:1px solid #456080;border-radius:12px;padding:0 12px;min-width:0}
+.access-panel>summary{cursor:pointer;padding:12px 0;font-weight:650}
+.access-panel[open]{padding-bottom:12px}
+.access-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:4px;margin-bottom:12px}
+.access-options label{display:flex;gap:9px;align-items:center;min-height:44px;cursor:pointer}
+.access-options input{width:18px;height:18px;accent-color:#a1c5ff;flex:none}
+.access-panel .tool-btn{height:auto;white-space:normal;min-height:40px}
+.access-panel .service-actions{margin-bottom:10px;flex-wrap:wrap}

@@ -53,12 +53,12 @@
           <h1>Периодическая система химических элементов <span>Д.И. Менделеева</span></h1>
         </div>
         <!--extended--><div class="chemistry-study-actions">
-          <a class="exam-entry" href="#chemistry/lab">Лаборатория</a>
-          <a class="exam-entry" href="#chemistry/ege">Курс ЕГЭ</a>
-          <button class="lab-launch" type="button" data-game="chemistry">
+          <!--section:chemistry:lab--><a class="exam-entry" href="#chemistry/lab">Лаборатория</a><!--/section-->
+          <!--section:chemistry:ege--><a class="exam-entry" href="#chemistry/ege">Курс ЕГЭ</a><!--/section-->
+          <!--section:chemistry:game--><button class="lab-launch" type="button" data-game="chemistry">
           <span class="lab-mini-icon" aria-hidden="true">?</span>
           <span><small>Мини-игра</small><strong>Угадай элемент</strong></span>
-        </button>
+        </button><!--/section-->
         </div><!--/extended-->
       </header>
       <div id="table-target"></div>
@@ -68,12 +68,12 @@
     <section id="view-intro" hidden></section>
     <section id="view-biology" hidden>
       <div class="bio-courses" role="group" aria-label="Подготовка по биологии">
-        <button type="button" class="exam-entry" id="biology-oge-entry" disabled>Курс ОГЭ</button>
-        <a class="exam-entry" href="#biology/ege">Курс ЕГЭ</a>
+        <!--section:biology:oge--><button type="button" class="exam-entry" id="biology-oge-entry" disabled>Курс ОГЭ</button><!--/section-->
+        <!--section:biology:ege--><a class="exam-entry" href="#biology/ege">Курс ЕГЭ</a><!--/section-->
       </div>
       <h1 class="subject-heading-hidden">Биология</h1>
       <div id="biology-explorer" class="subject-explorer"></div>
-      <div class="subject-workshop-secondary">
+      <!--section:biology:explore--><div class="subject-workshop-secondary">
       <header class="lab-hero">
         <div class="lab-copy">
           <p class="lab-kicker">Лаборатория <span></span> Живые системы</p>
@@ -86,16 +86,16 @@
         <button class="lab-action" type="button" data-game="biology">Начать игру</button>
       </section>
       </div>
-    </section>
+<!--/section-->    </section>
     <!--/subject-->
     <!--subject:physics-->
     <section id="view-physics-atlas" hidden></section>
     <section id="view-physics" hidden>
-      <a class="exam-entry" href="#physics/atlas">Атлас школьной физики</a>
-      <a class="exam-entry" href="#physics/ege">Курс ЕГЭ</a>
+      <!--section:physics:atlas--><a class="exam-entry" href="#physics/atlas">Атлас школьной физики</a><!--/section-->
+      <!--section:physics:ege--><a class="exam-entry" href="#physics/ege">Курс ЕГЭ</a><!--/section-->
       <h1 class="subject-heading-hidden">Физика</h1>
       <div id="physics-explorer" class="subject-explorer"></div>
-      <div class="subject-workshop-secondary">
+      <!--section:physics:explore--><div class="subject-workshop-secondary">
       <header class="lab-hero">
         <div class="lab-copy">
           <p class="lab-kicker">Лаборатория <span></span> Силы и движение</p>
@@ -108,7 +108,7 @@
         <button class="lab-action" type="button" data-game="physics">Начать игру</button>
       </section>
       </div>
-    </section>
+<!--/section-->    </section>
     <!--/subject-->
     <section id="view-ege" hidden></section>
     <section id="view-homework" hidden></section>

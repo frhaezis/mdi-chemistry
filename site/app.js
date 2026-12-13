@@ -1,7 +1,9 @@
 import {historyButton} from './discovery.js';
 let elementStories,updateReturn;
 import {api,loginCard,teacherReports,studentAccounts,submissionCard,accountActions} from './reports-ui.js';
-const tableLesson=document.body.hasAttribute('data-table-lesson');
+const enabled=(s,key)=>!session.sections||session.sections[s]?.includes(key)===true;
+const chemistryAccess=key=>enabled('chemistry',key);
+const biologyAccess=key=>enabled('biology',key);
 
 let atomFigure,atomCloudModel,orbitalExtent,nucleusModel,shapes,orbitalCloud,findSubstances,openSubstance,prettyFormula,relatedSubstanceSearch,atlasLook,atlasModes;
 const $=(s,root=document)=>root.querySelector(s);
@@ -131,8 +133,8 @@ function makeTable(task=false,picks=[]){
   minus.setAttribute('aria-label','Уменьшить таблицу');plus.setAttribute('aria-label','Увеличить таблицу');
   const label=el('output','zoom-label','100%');label.setAttribute('aria-label',task?'Масштаб от подгонки по ширине':'Масштаб от полного вида');
   append(group,minus,label,plus,btn(task?'По ширине':'Вся таблица',()=>{ratio=1;update();scroll.scrollLeft=0},'tool-btn'));
-  const name=el('label','search',task?'Найти элемент':'Поиск');const input=el('input');input.type='search';input.placeholder=task?'Например, Cl или хлор':'Например, Cl или KMnO₄';
-  if(!task)input.setAttribute('aria-label','Найти элемент или вещество');append(name,input);
+  const name=el('label','search',task?'Найти элемент':'Поиск');const input=el('input');input.type='search';input.placeholder=task||!chemistryAccess('substances')?'Например, Cl или хлор':'Например, Cl или KMnO₄';
+  if(!task)input.setAttribute('aria-label',chemistryAccess('substances')?'Найти элемент или вещество':'Найти элемент');append(name,input);
   const switches=el('div','atlas-switch');switches.setAttribute('role','group');switches.setAttribute('aria-label','Режим просмотра таблицы');
   if(!task){
     for(const [key,cfg] of Object.entries(atlasModes)){
@@ -794,10 +796,17 @@ function showTeacher(){
 async function route(){
   const version=++routing,pieces=location.hash.slice(1).split('/');
   const [raw,id,part]=pieces;
-  if(tableLesson&&!['','table','homework','archive','account','main'].includes(raw)){navigate('#table');return}
+
   const egeSubject=id==='ege'&&['chemistry','biology','physics'].includes(raw)?raw:null;
   let active=['biology','physics','archive','homework','teacher','login','account'].includes(raw)?raw:'table';
   if(hosted()&&subjectFor(active)&&!canStudy(subjectFor(active))){navigate('#'+firstSubject());return;}
+  if((egeSubject&&!enabled(egeSubject,'ege'))||
+     (raw==='chemistry'&&id==='lab'&&!chemistryAccess('lab'))||
+     (raw==='physics'&&id==='atlas'&&!enabled('physics','atlas'))||
+     (raw==='biology'&&['oge','intro'].includes(id)&&!biologyAccess(id))||
+     (['homework','archive'].includes(raw)&&!chemistryAccess('homework'))){
+    navigate('#'+firstSubject());return;
+  }
   if(drawer.open)drawer.close();
   if(hosted()&&active==='teacher'&&!session.teacher){navigate('#account');return;}
   const teacher=active==='teacher';
@@ -823,7 +832,7 @@ async function route(){
     }else if(active==='login'&&id==='teacher')wantedRole='teacher';
   }
   const chem=raw==='chemistry'&&id==='lab';
-  homeworkButton.hidden=chem||Boolean(egeSubject)||!['table','homework','archive'].includes(active);
+  homeworkButton.hidden=!chemistryAccess('homework')||chem||Boolean(egeSubject)||!['table','homework','archive'].includes(active);
   const subject=active==='biology'||active==='physics'?active:'chemistry';
   const brandSubject=canStudy(subject)?subject:subjectFor(firstSubject());
   document.body.dataset.subject=brandSubject??'biology';
@@ -838,13 +847,13 @@ async function route(){
   $('#mode-student').setAttribute('aria-pressed',String(!teacher));
   $('#mode-teacher').setAttribute('aria-pressed',String(teacher));
   const atlas=active==='physics'&&id==='atlas';
-  const view=session.teacher&&raw==='biology'&&id==='intro'?'intro':chem?'chemistry-'+id:atlas?'physics-atlas':egeSubject?'ege':active;
+  const view=(session.teacher||session.sections)&&raw==='biology'&&id==='intro'?'intro':chem?'chemistry-'+id:atlas?'physics-atlas':egeSubject?'ege':active;
   for(const name of ['intro','chemistry-lab','physics-atlas','ege','table','biology','physics','homework','archive','teacher','login','account'])$('#view-'+name)?.toggleAttribute('hidden',name!==view);
   document.querySelectorAll('[data-nav]').forEach(n=>{if(n.dataset.nav===active||(n.dataset.nav==='table'&&['homework','archive'].includes(active)))n.setAttribute('aria-current','page');else n.removeAttribute('aria-current')});
   if(!chem)updateReturn?.(view);
   if(view==='intro'){
     const {mountIntro}=await import('./biology-intro.js');
-    if(version===routing)mountIntro($('#view-intro'),true);
+    if(version===routing)mountIntro($('#view-intro'),session.teacher);
     return;
   }
   if(chem){
@@ -854,12 +863,12 @@ async function route(){
       if(version===routing)mountLab(host);
     }
     if(version===routing){
-      updateReturn(view);
+      updateReturn?.(view);
       const selector=host.querySelector('.cl-picker select');
       if([...selector.options].some(o=>o.value===part)){
         selector.value=part;selector.dispatchEvent(new Event('change'));
       }
-      if(!host.querySelector('nav'))host.prepend(append(el('nav','discovery-row'),el('h1','','Лаборатория'),link('К таблице →','#table','exam-entry')));
+      if(!host.querySelector('nav'))host.prepend(append(el('nav','discovery-row'),el('h1','','Лаборатория'),link(chemistryAccess('table')?'К таблице →':'К химии →','#table','exam-entry')));
     }
     return;
   }
@@ -884,19 +893,32 @@ async function route(){
     course.controller.load();return;
   }
   if(active==='table'){
+    if(!chemistryAccess('table'))return;
     if(!tableMounted){
       $('#table-target').append(makeTable());
-      if(!tableLesson)$('.chemistry-study-actions').prepend(historyButton(()=>['Пустые места в таблице','В 1869 году Дмитрий Менделеев расположил элементы по сходству свойств и атомной массе. Некоторые клетки он оставил пустыми. Проверить его догадку удалось в 1875 году, когда Поль Эмиль Лекок де Буабодран обнаружил галлий. Сравни положение Ga и Al в одном столбце — именно сходство с алюминием помогло предсказать свойства галлия.','Королевское химическое общество · История таблицы','https://periodic-table.rsc.org/history']));
+      if(chemistryAccess('game'))$('.chemistry-study-actions')?.prepend(historyButton(()=>['Пустые места в таблице','В 1869 году Дмитрий Менделеев расположил элементы по сходству свойств и атомной массе. Некоторые клетки он оставил пустыми. Проверить его догадку удалось в 1875 году, когда Поль Эмиль Лекок де Буабодран обнаружил галлий. Сравни положение Ga и Al в одном столбце — именно сходство с алюминием помогло предсказать свойства галлия.','Королевское химическое общество · История таблицы','https://periodic-table.rsc.org/history']));
       tableMounted=true;
     }
   }else if(active==='biology'){
+    const mountOge=biologyAccess('oge')?(await import('./biology-oge.js')).mountOge:null;
+    if(!biologyAccess('explore')){
+      if(mountOge&&!biologyExplorer){
+        const course=mountOge($('#biology-explorer'),{online:hosted()});
+        biologyExplorer={pause(){},openPreparation:()=>course.load()};
+        const entry=$('#biology-oge-entry');
+        entry.disabled=false;entry.onclick=biologyExplorer.openPreparation;
+        course.load();
+      }
+      return;
+    }
     const {mountBiology}=await import('./biology-explorer.js');
     if(version===routing){
-      biologyExplorer??=mountBiology($('#biology-explorer'),{online:hosted()});
+      biologyExplorer??=mountBiology($('#biology-explorer'),{online:hosted(),mountOge});
       if(id==='oge')biologyExplorer.openPreparation();
     }
     return;
   }else if(active==='physics'){
+    if(!enabled('physics','explore'))return;
     const {mountPhysics}=await import('./physics-explorer.js');
     if(version===routing)physicsExplorer??=mountPhysics($('#physics-explorer'));
     return;
@@ -918,7 +940,7 @@ async function route(){
   }else if(active==='account'){
     const {firstName,lastName}=session.profile;
     $('#view-account').replaceChildren(el('p','eyebrow','РЕЖИМ УЧЕНИКА'),el('h1','section-title','Мой аккаунт'),
-      append(el('section','archive-card account-row'),el('h2','',firstName+' '+lastName),...(canStudy('chemistry')?[link('Открыть домашнюю работу','#homework','button primary')]:[])),
+      append(el('section','archive-card account-row'),el('h2','',firstName+' '+lastName),...(canStudy('chemistry')&&chemistryAccess('homework')?[link('Открыть домашнюю работу','#homework','button primary')]:[])),
       accountActions());
   }else showArchive();
 }
@@ -932,23 +954,32 @@ try{
     session=await api('session');
     if(!session.signedIn){location.reload();throw new Error('Войди снова.');}
   }
-  if(canStudy('chemistry')){
+  if(session.sections){
+    if(!chemistryAccess('substances'))document.body.dataset.noSubstances='';
+    if(!chemistryAccess('table')&&canStudy('chemistry')){
+      $('.chemistry-heading h1').textContent='Химия';
+      $('.chemistry-heading .lab-kicker').remove();
+      if(chemistryAccess('homework'))$('#table-target').append(link('Открыть ДЗ','#homework','button primary'));
+    }
+    if(biologyAccess('intro'))$('.bio-courses')?.prepend(link('Систематика и критерии живого','#biology/intro','exam-entry'));
+  }
+  if(canStudy('chemistry')&&(chemistryAccess('table')||chemistryAccess('homework'))){
     ({atomFigure,atomCloudModel,orbitalExtent,nucleusModel,shapes,orbitalCloud}=await import('./models.js'));
     elementStories=(await import('./chemistry-elements.js')).default;
     ({updateReturn}=await import('./chemistry-return.js'));
-    const chemistry=await import('./substances.js');
+    const chemistry=chemistryAccess('substances')?await import('./substances.js'):{findSubstances:()=>[],relatedSubstanceSearch:()=>null};
     ({findSubstances,openSubstance,prettyFormula,relatedSubstanceSearch}=chemistry);
     ({atlasLook,atlasModes}=await import('./table-modes.js'));
     const [records,isotopeRecords,preview]=await Promise.all([
-      load('data/elements.json'),load('data/isotopes.json'),load('data/homework-summary.json').catch(()=>null)
+      load('data/elements.json'),load('data/isotopes.json'),chemistryAccess('homework')?load('data/homework-summary.json').catch(()=>null):null
     ]);
     homeworkPreview=preview;isotopes=isotopeRecords;elements=records;
-    chemistry.setElements(elements);
+    chemistry.setElements?.(elements);
     for(const e of elements)bySymbol.set(e.s,e);
     if(elements.length!==118)throw new Error('Invalid element catalog');
   }
-  if(!tableLesson)(await import('./lab-games.js')).bindGames(elements);
-  if(!integrated()||(hosted()&&session.signedIn&&canStudy('chemistry'))){
+  if(document.querySelector('[data-game]'))(await import('./lab-games.js')).bindGames(elements);
+  if(!integrated()||(hosted()&&session.signedIn&&canStudy('chemistry')&&chemistryAccess('homework'))){
     const catalog=await load('data/homework.json');
     assignments=catalog.assignments;current=assignments.find(a=>a.id===catalog.current);
     if(!current)throw new Error('Invalid homework catalog');

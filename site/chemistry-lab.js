@@ -18,6 +18,7 @@ const live=()=>{const p=node('p','cl-feedback');p.setAttribute('role','status');
 const readout=(label,value)=>append(node('section','cl-entry'),node('h4','',label),txt(value));
 
 function participants(r){
+  if(document.body.hasAttribute('data-no-substances'))return document.createDocumentFragment();
   const box=append(node('details','cl-entry cl-details'),node('summary','','Карточки веществ'));
   box.addEventListener('toggle',async()=>{
     if(!box.open||box.children.length>1)return;

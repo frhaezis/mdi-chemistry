@@ -115,7 +115,8 @@ try:
         expect(teacher.get_by_text('Этот пароль уже используется.',exact=False)).to_be_visible()
         teacher.get_by_text('Анна Образцова',exact=True).click()
         teacher.get_by_role('group',name='Предметы · Анна Образцова').get_by_label('Биология').check()
-        teacher.get_by_role('checkbox',name='Только таблица').check()
+        teacher.locator('.access-panel > summary').filter(has_text='Химия').first.click()
+        teacher.get_by_role('button',name='Только таблица').click()
         teacher.get_by_role('button',name='Сохранить доступ').click()
         expect(teacher.locator('.student-row').filter(has_text='Анна')).to_contain_text('Таблица, вещества и ДЗ')
         teacher.get_by_text('Анна Образцова',exact=True).click()
@@ -182,7 +183,10 @@ try:
         assert new_device.evaluate("a=>fetch('/api/student/draft?assignment='+a).then(r=>r.status)",assignment['id'])==401
         teacher.reload()
         teacher.get_by_text('Анна Образцова',exact=True).click()
-        teacher.get_by_role('checkbox',name='Только таблица').uncheck()
+        for title in ['Химия','Биология']:
+            panel=teacher.locator('.access-panel').filter(has_text=title).first
+            panel.locator('summary').first.click()
+            panel.get_by_role('button',name='Открыть все').click()
         expect(teacher.get_by_role('group',name='Предметы · Анна Образцова').get_by_label('Биология')).to_be_checked()
         teacher.get_by_role('button',name='Сохранить доступ').click()
         expect(teacher.locator('.student-row').filter(has_text='Анна')).to_contain_text('Химия · Биология')

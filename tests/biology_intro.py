@@ -22,7 +22,8 @@ try:
    assert post(teacher,'teacher/students',dict(firstName=name,lastName='Ученик',subjects=['biology','chemistry'],password=name+'-student-23')).ok
   teacher.goto(url+'#teacher')
   teacher.get_by_text('Тест Ученик',exact=True).click()
-  teacher.get_by_role('checkbox',name='Только первый урок').click()
+  teacher.locator('.access-panel > summary:visible').filter(has_text='Биология').first.click()
+  teacher.get_by_role('button',name='Только первый урок').click()
   teacher.get_by_role('button',name='Сохранить доступ',exact=True).click()
   expect(teacher.get_by_text('Доступ обновлён.')).to_be_visible()
   teacher.get_by_role('link',name='Посмотреть первый урок').click()
@@ -107,6 +108,7 @@ try:
   assert other.request.get(url+'api/biology/first-lesson',headers=signed(other)).json()['work'] is None
   teacher.goto(url+'#teacher')
   teacher.get_by_text('Тест Ученик',exact=True).click()
+  teacher.locator('.access-panel > summary:visible').filter(has_text='Биология').click()
   teacher.locator('summary:visible').filter(has_text='Домашняя работа · Критерии живого').click()
   expect(teacher.get_by_text('Верно 5 из 5',exact=False)).to_be_visible()
   expect(teacher.get_by_text('Состоит из клеток и дышит.',exact=False)).to_be_visible()
