@@ -43,3 +43,9 @@ Unported License.
 - Notice — For any reuse or distribution, you must make clear to others the
   license terms of this work. The best way to do that is with a link to
   [http://creativecommons.org/licenses/by-sa/3.0](http://creativecommons.org/licenses/by-sa/3.0)
+
+## Относительные атомные массы
+
+Для элементов со стандартной атомной массой использованы значения CIAAW (IUPAC), в том числе сокращённые значения для интервальных масс. Основа данных — [таблица element_mass пакета periodictable](https://github.com/python-periodictable/periodictable/blob/master/periodictable/mass.py) с обновлениями 2024 года для Zr, Gd и Lu. Справочник — [CIAAW Standard Atomic Weights](https://ciaaw.org/atomic-weights.htm).
+
+Цифры неопределённости в круглых скобках не входят в массу. Три знака после запятой в ячейках — формат отображения. Целые числа в квадратных скобках обозначают массовые числа отдельных изотопов.

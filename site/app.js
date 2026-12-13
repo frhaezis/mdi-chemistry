@@ -213,7 +213,7 @@ function makeTable(task=false,picks=[]){
       (mode==='groups'&&typeof key!=='number'?series:options).append(item);
     }
     legend.replaceChildren(el('p','atlas-label','Легенда · нажмите для подсветки'),options,...(series.childElementCount?[series]:[]),selection,
-      el('p','atlas-footnote',cfg.note+' В ячейках: Z, символ, название и атомная масса. В квадратных скобках — массовое число изотопа.'));
+      el('p','atlas-footnote',cfg.note+' В ячейках: Z, символ, название и атомная масса. Массы приведены к трём знакам после запятой для удобства сравнения. В квадратных скобках — массовое число изотопа.'));
   }
   function updateMode(){
     outer.dataset.view=mode;

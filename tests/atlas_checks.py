@@ -12,6 +12,7 @@ def check_atlas(page, screenshots=None):
     selection = table.locator('.atlas-selection')
     expect(table.locator('.element .element-tag')).to_have_count(0)
     expect(table.locator('[data-symbol="Cl"] .el-mass')).to_have_text('35,450')
+    expect(table.locator('[data-symbol="Zn"] .el-mass')).to_have_text('65,380')
     expect(table.locator('[data-symbol="He"] .el-mass')).to_have_text('4,003')
     expect(table.locator('[data-symbol="Tc"] .el-mass')).to_have_text('[98]')
     assert oxygen.locator('.element-top').evaluate("""row => {
