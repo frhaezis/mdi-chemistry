@@ -449,3 +449,22 @@ body[data-subject=physics] #view-ege{--exam-accent:#f5d49c;--exam-surface:#27233
 .formula-keys .fk-more{font-size:.875rem;padding:0 .7rem}
 .formula-keys .fk-key:is(:hover,:focus-visible,[aria-expanded=true]){background:#294663;border-color:#94bdff}
 .fk-status:empty{display:none}
+.eg-training .eg-picker{display:grid;align-items:stretch;grid-template-columns:44px minmax(0,1fr) 44px;gap:.45rem;margin-top:.7rem}
+.eg-training .eg-picker .tool-btn{margin:0;padding:0;min-height:44px;font-size:1.2rem}
+.eg-picker select{min-width:0;width:100%;font:inherit;background:#182c45;color:#edf5ff;border:1px solid #6691b8;border-radius:8px;padding:0 .45rem;text-overflow:ellipsis}
+.eg-count{font-size:.875rem;display:block;margin:.5rem 0;color:#a6dbca}
+.eg-training h3,.eg-training .eg-drill p{margin:0}
+.eg-training h3{margin-top:.7rem}
+.eg-training .eg-review{border-radius:8px;background:#17283f;border:1px solid #35516e;margin-block:.6rem}
+.eg-training .eg-review[open]{padding-bottom:.8rem}
+.eg-review>:not(summary){display:block;padding:.25rem 1rem}
+.eg-training .eg-review ol{padding-left:2.4rem;margin:0}
+.eg-solutions li{padding:.35rem 0;line-height:1.5}
+.eg-solutions small{color:#abdcca}
+.eg-solutions label{display:flex;align-items:start;gap:.6rem}
+.eg-solutions input{width:1.15rem;height:1.15rem;flex:none;accent-color:#79d3b1}
+.eg-draft textarea{display:block;width:100%;box-sizing:border-box;font:inherit;background:#0b1521;color:inherit;padding:.6rem;resize:vertical;border:1px solid #6887a7;border-radius:9px;margin-top:.45rem}
+.eg-figure{display:block;background:#0a1726;border-radius:10px;width:100%;max-width:29rem;justify-self:center}
+.eg-drill>*{min-width:0}
+.eg-drill td,.eg-drill th{overflow-wrap:anywhere}
+@media(max-width:540px){.eg-training.exam-guide[open]{padding:.65rem}.eg-training .eg-drill{font-size:.98rem}.eg-training .eg-drill table{font-size:.9rem}.eg-training summary{padding:.65rem .45rem}}

@@ -39,7 +39,7 @@ export function mountExamChecklist(holder,{online=false,topics,subject,exam,titl
         if(!trigger)return;
         guideReturn=document.activeElement;
         trigger.click();
-      }));
+      },subject,await obtainLessons(),exam));
     }catch{guidance.replaceChildren(action('Загрузить требования экзамена заново',loadGuide))}
   }
   const meters=append(node('div','oge-meters'),...fields.map(([id,label])=>{
