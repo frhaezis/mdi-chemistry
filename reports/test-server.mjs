@@ -25,9 +25,9 @@ const bucket={
     return {objects:rows.slice(offset,offset+limit).map(x=>x.meta),truncated:offset+limit<rows.length,cursor:String(offset+limit)};
   }
 };
-if(process.env.TEST_HOMEWORK_DRAFT){
+if(process.env.TEST_HOMEWORK_DRAFT_JSON){
   const store=pages?(await import('./cloudflare/d1.js')).d1Bucket(db):bucket;
-  await store.put('teacher/homework/bond-02',await readFile(process.env.TEST_HOMEWORK_DRAFT,'utf8'));
+  await store.put('teacher/homework/bond-02',process.env.TEST_HOMEWORK_DRAFT_JSON);
 }
 const pagesAssets={async fetch(request){
   const path=new URL(request.url).pathname;

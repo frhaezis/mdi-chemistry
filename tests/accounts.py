@@ -12,7 +12,9 @@ from bond_checks import check_bonds, check_mobile_substance_search
 from discovery_checks import check_discoveries
 ROOT=Path(__file__).resolve().parents[1]
 assignment=json.loads((ROOT/'site/data/homework.json').read_text())['assignments'][0]
-server=subprocess.Popen(['node',str(ROOT/'reports/test-server.mjs'), *sys.argv[1:]],stdout=subprocess.PIPE,text=True)
+draft=(json.loads(Path(os.environ['TEST_HOMEWORK_DRAFT']).read_text()) if os.environ.get('TEST_HOMEWORK_DRAFT')
+       else dict(assignment,id='bond-02',number='02',title='Тестовый черновик'))
+server=subprocess.Popen(['node',str(ROOT/'reports/test-server.mjs'), *sys.argv[1:]],stdout=subprocess.PIPE,text=True,env=dict(os.environ,TEST_HOMEWORK_DRAFT_JSON=json.dumps(draft,ensure_ascii=False)))
 try:
     url=server.stdout.readline().strip()
     assert url.startswith('http://127.0.0.1:')
@@ -127,21 +129,19 @@ try:
         expect(preview.locator('.question').first).to_be_visible()
         preview.get_by_text('В кабинет учителя').click()
         expect(teacher.get_by_text('Сдали: 0.')).to_be_visible()
-        if os.environ.get('TEST_HOMEWORK_DRAFT'):
-            draft=json.loads(Path(os.environ['TEST_HOMEWORK_DRAFT']).read_text())
-            teacher.locator('#view-teacher .teacher-draft').click()
-            expect(preview.get_by_text(draft['title'],exact=True)).to_be_visible()
-            for index,part in enumerate(draft['parts']):
-                preview.locator('.route-link').nth(index).click()
-                for q in part['questions']:
-                    card=preview.locator('[data-question="'+q['id']+'"]')
-                    expect(card).to_contain_text(q['prompt'])
-                    card.locator('.preview-key summary').click()
-                    expect(card.locator('.preview-key p').first).to_contain_text(q['options'][q['answer']])
-            teacher.locator('#homework-open').click()
-            teacher.locator('#homework-drawer .teacher-draft').click()
-            expect(preview.locator('.question').first).to_be_visible()
-            preview.get_by_text('В кабинет учителя').click()
+        teacher.locator('#view-teacher .teacher-draft').click()
+        expect(preview.get_by_text(draft['title'],exact=True)).to_be_visible()
+        for index,part in enumerate(draft['parts']):
+            preview.locator('.route-link').nth(index).click()
+            for q in part['questions']:
+                card=preview.locator('[data-question="'+q['id']+'"]')
+                expect(card).to_contain_text(q['prompt'])
+                card.locator('.preview-key summary').click()
+                expect(card.locator('.preview-key p').first).to_contain_text(q['options'][q['answer']])
+        teacher.locator('#homework-open').click()
+        teacher.locator('#homework-drawer .teacher-draft').click()
+        expect(preview.locator('.question').first).to_be_visible()
+        preview.get_by_text('В кабинет учителя').click()
         assert not student_calls
         teacher.get_by_text('Добавить ученика',exact=True).click()
         def create(name,password):
