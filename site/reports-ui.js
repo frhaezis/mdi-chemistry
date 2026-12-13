@@ -159,20 +159,33 @@ export function studentAccounts(){
         const edit=subjectFields('Предметы · '+name,profile.subjects);
         const limited=el('input');limited.type='checkbox';limited.checked=profile.lesson==='systematics';
         const setting=add(el('label','login-choices'),limited,el('span','','Только первый урок ОГЭ · Систематика и критерии живого'));
+        const table=el('input');table.type='checkbox';table.checked=profile.lesson==='chemistry-table';
+        const tableSetting=add(el('label','login-choices'),table,el('span','','Только таблица, вещества и ДЗ по химии'));
+        const help=el('small','muted','Остальные предметы временно закрыты. Снимите отметку, чтобы вернуть обычный доступ.');
         function limit(){
-          edit.fieldset.disabled=limited.checked;
+          help.hidden=!table.checked;
+          edit.fieldset.disabled=limited.checked||table.checked;
           if(limited.checked)for(const box of edit.fieldset.querySelectorAll('input'))box.checked=box.value==='biology';
         }
-        limited.onchange=limit;limit();
+        limited.onchange=()=>{if(limited.checked)table.checked=false;limit()};
+        table.onchange=()=>{
+          if(table.checked){
+            if(limited.checked)for(const box of edit.fieldset.querySelectorAll('input'))box.checked=profile.subjects.includes(box.value);
+            limited.checked=false;
+            edit.fieldset.querySelector('input[value="chemistry"]').checked=true;
+          }
+          limit();
+        };
+        limit();
         const summary=el('span','student-subjects');
         const showSubjects=ids=>{
-          summary.textContent=subjects.filter(([key])=>ids.includes(key)).map(([,label])=>label).join(' · ')+(profile.lesson==='systematics'?' · Первый урок ОГЭ':'');
+          summary.textContent=profile.lesson==='chemistry-table'?'Химия · Таблица, вещества и ДЗ':subjects.filter(([key])=>ids.includes(key)).map(([,label])=>label).join(' · ')+(profile.lesson==='systematics'?' · Первый урок ОГЭ':'');
         };
         showSubjects(profile.subjects);
         const note=notice(),form=el('form','service-form'),save=submitButton('Сохранить доступ');
         changing(form,save,note,async()=>{
-          const {profile:updated}=await api('teacher/students/access',{id:profile.id,subjects:edit.values(),lesson:limited.checked?'systematics':null});
-          profile.lesson=updated.lesson;
+          const {profile:updated}=await api('teacher/students/access',{id:profile.id,subjects:edit.values(),lesson:limited.checked?'systematics':table.checked?'chemistry-table':null});
+          profile.lesson=updated.lesson;profile.subjects=updated.subjects;
           showSubjects(updated.subjects);
           note.textContent='Доступ обновлён.';
         });
@@ -197,7 +210,7 @@ export function studentAccounts(){
           }catch(e){review.textContent=e.message}
         };
         const sharing=summaryAccess(profile.id);
-        const row=add(el('details'),heading,add(form,setting,edit.fieldset,save,note),link('Посмотреть первый урок','#biology/intro'),homework,sharing,section);
+        const row=add(el('details'),heading,add(form,tableSetting,help,setting,edit.fieldset,save,note),link('Посмотреть первый урок','#biology/intro'),homework,sharing,section);
         section.ontoggle=()=>{if(!section.open){reset.reset();result.textContent=''}};
         row.ontoggle=()=>{if(!row.open){section.open=false;sharing.open=false}};
         changing(reset,confirm,result,async()=>{

@@ -1,7 +1,7 @@
 import {historyButton} from './discovery.js';
 let elementStories,updateReturn;
 import {api,loginCard,teacherReports,studentAccounts,submissionCard,accountActions} from './reports-ui.js';
-import {bindGames} from './lab-games.js';
+const tableLesson=document.body.hasAttribute('data-table-lesson');
 
 let atomFigure,atomCloudModel,orbitalExtent,nucleusModel,shapes,orbitalCloud,findSubstances,openSubstance,prettyFormula,relatedSubstanceSearch,atlasLook,atlasModes;
 const $=(s,root=document)=>root.querySelector(s);
@@ -794,6 +794,7 @@ function showTeacher(){
 async function route(){
   const version=++routing,pieces=location.hash.slice(1).split('/');
   const [raw,id,part]=pieces;
+  if(tableLesson&&!['','table','homework','archive','account','main'].includes(raw)){navigate('#table');return}
   const egeSubject=id==='ege'&&['chemistry','biology','physics'].includes(raw)?raw:null;
   let active=['biology','physics','archive','homework','teacher','login','account'].includes(raw)?raw:'table';
   if(hosted()&&subjectFor(active)&&!canStudy(subjectFor(active))){navigate('#'+firstSubject());return;}
@@ -885,7 +886,7 @@ async function route(){
   if(active==='table'){
     if(!tableMounted){
       $('#table-target').append(makeTable());
-      $('.chemistry-study-actions').prepend(historyButton(()=>['Пустые места в таблице','В 1869 году Дмитрий Менделеев расположил элементы по сходству свойств и атомной массе. Некоторые клетки он оставил пустыми. Проверить его догадку удалось в 1875 году, когда Поль Эмиль Лекок де Буабодран обнаружил галлий. Сравни положение Ga и Al в одном столбце — именно сходство с алюминием помогло предсказать свойства галлия.','Королевское химическое общество · История таблицы','https://periodic-table.rsc.org/history']));
+      if(!tableLesson)$('.chemistry-study-actions').prepend(historyButton(()=>['Пустые места в таблице','В 1869 году Дмитрий Менделеев расположил элементы по сходству свойств и атомной массе. Некоторые клетки он оставил пустыми. Проверить его догадку удалось в 1875 году, когда Поль Эмиль Лекок де Буабодран обнаружил галлий. Сравни положение Ga и Al в одном столбце — именно сходство с алюминием помогло предсказать свойства галлия.','Королевское химическое общество · История таблицы','https://periodic-table.rsc.org/history']));
       tableMounted=true;
     }
   }else if(active==='biology'){
@@ -946,7 +947,7 @@ try{
     for(const e of elements)bySymbol.set(e.s,e);
     if(elements.length!==118)throw new Error('Invalid element catalog');
   }
-  bindGames(elements);
+  if(!tableLesson)(await import('./lab-games.js')).bindGames(elements);
   if(!integrated()||(hosted()&&session.signedIn&&canStudy('chemistry'))){
     const catalog=await load('data/homework.json');
     assignments=catalog.assignments;current=assignments.find(a=>a.id===catalog.current);

@@ -1,7 +1,8 @@
 import {enterExperiment} from './chemistry-return.js';
 import {silicaViews} from './chemistry-silica.js';
 import {append,node,button} from './substance-ui.js';
-import reactions from './chemistry-lab-reactions.js';
+const reactions=globalThis.document?.body?.hasAttribute('data-table-lesson')?[]:
+  (await import('./chemistry-lab-reactions.js')).default;
 
 const link=(text,href)=>Object.assign(node('a','exam-entry',text),{href});
 export function counts(formula){
@@ -61,6 +62,7 @@ export function compoundBody(item,elements,formula){
 }
 
 export function experimentLinks(formula){
+  if(!reactions.length)return document.createDocumentFragment();
   const actions=node('div','cc-switch');
   for(const r of reactions)if(r.substances.includes(formula)){
     const a=link(r.title+' →','#chemistry/lab/'+r.id);

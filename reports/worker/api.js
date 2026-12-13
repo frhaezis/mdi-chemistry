@@ -81,7 +81,22 @@ async function readReports(bucket,assignment){
 }
 const subjects=['chemistry','biology','physics'];
 const intro=user=>user?.lesson==='systematics'&&!user.teacher;
-const subjectsOf=user=>user?.teacher?subjects:intro(user)?['biology']:user?.subjects??['chemistry'];
+const tableLesson=user=>user?.lesson==='chemistry-table'&&!user.teacher;
+// Only dependencies of the table, substance cards and chemistry homework.
+const tableAssets=new Set(`
+  icon.svg art/brand/chemistry.webp data/service.json data/elements.json data/isotopes.json
+  data/homework.json data/homework-summary.json style.css laboratory.css periodic-atlas.css
+  substances.css explorers.css discovery.css chemistry-molecules.css chemistry-ions.css
+  chemistry-salt.css chemistry-catalog.css
+  app.js reports-ui.js discovery.js models.js table-modes.js substances.js
+  substance-distance.js substance-electrons.js substance-geometry.js substance-ui.js
+  carbon-monoxide.js ethene.js sulfuric-orbitals.js chemistry-elements.js chemistry-return.js
+  chemistry-catalog.js chemistry-profiles.js chemistry-names.js chemistry-library.js
+  chemistry-silica.js chemistry-conduction.js chemistry-salt.js chemistry-solubility.js
+  chemistry-ions.js chemistry-ion-links.js chemistry-ions-data.js chemistry-ions-figure.js
+  chemistry-molecules.js chemistry-molecules-data.js chemistry-molecules-scene.js chemistry-discoveries.js
+`.trim().split(/\s+/).map(file=>'/'+file));
+const subjectsOf=user=>user?.teacher?subjects:tableLesson(user)?['chemistry']:intro(user)?['biology']:user?.subjects??['chemistry'];
 const subjectList=value=>Array.isArray(value)&&value.length>0&&value.every(id=>subjects.includes(id))
   ?subjects.filter(id=>value.includes(id)):null;
 const requiredSubject=path=>{
@@ -126,7 +141,7 @@ async function readSummary(request,env,courses){
       progress[course.prefix.split('/')[0]]=totals;
     }
   }
-  return json({firstName:pupil.firstName,subjects,lesson:intro(pupil)?'systematics':null,progress});
+  return json({firstName:pupil.firstName,subjects,lesson:tableLesson(pupil)?'chemistry-table':intro(pupil)?'systematics':null,progress});
 }
 export function application(assets,catalog){
   const assignments=new Map(catalog.assignments.map(a=>[a.id,a]));
@@ -146,6 +161,7 @@ export function application(assets,catalog){
         const home=path==='/'||path==='/index.html';
         if(!user)return home?assetResponse(assets['/gate.html'],method):fail('Сначала войдите.',401);
         const allowed=subjectsOf(user);
+        if(tableLesson(user)&&!home&&!tableAssets.has(path))return fail('Этот материал пока закрыт.',403);
         if(path==='/about'&&allowed.includes('chemistry'))return Response.redirect(new URL('/about/',url),308);
         const assetPath=home?'/index.html':path==='/about/'?'/about/index.html':path;
         const subject=requiredSubject(path==='/about'?'/about/':assetPath);
@@ -155,7 +171,10 @@ export function application(assets,catalog){
           if(intro(user))return assetResponse(assets['/biology-intro.html'],method);
           const asset=assets[assetPath];
           const labels={chemistry:"Химия",biology:"Биология",physics:"Физика"};
-          const body=asset.body.replace(/<!--subject:(chemistry|biology|physics)(:nav)?-->([\s\S]*?)<!--\/subject-->/g,
+          const template=tableLesson(user)
+            ?asset.body.replace(/<!--extended-->([\s\S]*?)<!--\/extended-->/g,'').replace('<body>','<body data-table-lesson>')
+            :asset.body;
+          const body=template.replace(/<!--subject:(chemistry|biology|physics)(:nav)?-->([\s\S]*?)<!--\/subject-->/g,
             (_,id,nav,markup)=>{
               if(allowed.includes(id))return markup;
               return nav?`<button type="button" class="subject-locked" disabled title="Доступ к предмету пока закрыт">${labels[id]}</button>`:'';
@@ -182,6 +201,7 @@ export function application(assets,catalog){
       if(path==='/api/session'&&method==='GET')return json({signedIn:!!user,teacher,profile:user&&!teacher?{firstName:user.firstName,lastName:user.lastName}:null,subjects:user?subjectsOf(user):[]});
       if(!user)return fail('Сначала войдите с индивидуальным паролем.',401);
       if(path.startsWith('/api/teacher/')&&!teacher)return fail('Этот раздел доступен только учителю.',403);
+      if(tableLesson(user)&&!['/api/student/draft','/api/student/submission'].includes(path))return fail('Этот материал пока закрыт.',403);
       const bucket=env.BUCKET;
       if(!bucket)return fail('Хранилище ещё не подключено.',503);
       const id=await keyFor(user.id);
@@ -286,8 +306,10 @@ export function application(assets,catalog){
       }
       if(path==='/api/teacher/students/access'&&method==='POST'){
         let input;try{input=await tinyJSON(request)}catch{return fail('Неверные данные.',400)}
-        const lesson=input.lesson==='systematics'?'systematics':null;
-        const allowed=lesson?['biology']:subjectList(input.subjects);
+        if(input.lesson!=null&&!['systematics','chemistry-table'].includes(input.lesson))return fail('Неизвестный режим.',400);
+        const lesson=input.lesson??null;
+        const allowed=lesson==='systematics'?['biology']:subjectList(input.subjects);
+        if(lesson==='chemistry-table'&&!allowed?.includes('chemistry'))return fail('Сначала отметьте химию.',400);
         if(!allowed||!hexText.test(input.id??''))return fail('Выберите хотя бы один предмет.',400);
         const key=studentPath(input.id);
         for(let retry=0;retry<5;retry++){
@@ -322,7 +344,7 @@ export function application(assets,catalog){
             const page=await bucket.list({prefix:'student-account/v1/',limit:250,cursor,include:['customMetadata']});
             for(const item of page.objects)if(item.customMetadata?.profile){
               const profile=JSON.parse(item.customMetadata.profile);
-              students.push({...profile,id:item.key.slice('student-account/v1/'.length),subjects:subjectsOf(profile)});
+              students.push({...profile,id:item.key.slice('student-account/v1/'.length),subjects:profile.subjects??subjectsOf(profile)});
             }
             cursor=page.truncated?page.cursor:undefined;
           }while(cursor);
