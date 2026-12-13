@@ -18,7 +18,7 @@ export function mountEge(holder,subject,online){
         if(!result.ok)throw new Error('Не удалось загрузить практикум.');
         exercises=await result.json();
       }
-      renderWorkshop(panel,back,exercises,'ЕГЭ');
+      renderWorkshop(panel,back,exercises,'ЕГЭ',null,subject);
     }
   });
 }

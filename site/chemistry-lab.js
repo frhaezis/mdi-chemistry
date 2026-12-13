@@ -1,3 +1,4 @@
+import {formulaKeys} from './formula-keys.js';
 import {transfer} from './chemistry-electron-transfer.js';
 import {carbonateRun,carbonateNotes} from './chemistry-carbonate.js';
 import {titration,measurements} from './chemistry-titration.js';
@@ -47,7 +48,7 @@ function notebook(r,s){
     ...(s.prediction===undefined?[]:[readout('Мой прогноз',e.predictions[s.prediction]+(s.progress===100?(s.prediction===e.correct?' · подтвердился':' · не подтвердился'):' · ожидает проверки'))]),
     readout('Наблюдение на выбранной стадии',r.stages[s.progress===0?0:s.progress===100?2:1]),
     eqs,readout('Продукты и вывод',r.conclusion),participants(r),...(r.id==='neutral'?[measurements(s)]:[]),
-    append(node('label','cl-entry'),node('strong','','Моя запись на время занятия'),notes));
+    append(node('label','cl-entry'),node('strong','','Моя запись на время занятия'),notes),formulaKeys(notes));
 }
 
 function balance(r,s){
@@ -212,7 +213,7 @@ function experiment(r,s){
   slider.oninput=()=>{stop();update();};
   const jump=value=>{stop();slider.value=value;update();};
   update();
-  return append(root,prediction,stage,append(node('label','cl-timeline'),node('span','','Ход опыта'),slider,output),report,
+  return append(root,stage,prediction,append(node('label','cl-timeline'),node('span','','Ход опыта'),slider,output),report,
     append(node('div','cl-actions'),play,ctl('До реакции',()=>jump(0)),ctl('Смешать',()=>jump(50)),ctl('Результат',()=>jump(100))),txt(r.reagents),txt(e.hazard));
 }
 
@@ -225,14 +226,25 @@ export function mountLab(host){
   const areas=node('div','cl-views'),content=node('section','cl-content');
   const header=append(node('header','cl-header'),append(node('label','cl-picker'),node('span','','Выбрать реакцию'),selector),
     historyButton(()=>reactions.find(r=>r.id===selector.value)?.history??['Поваренная соль и ионы','Соль использовали задолго до появления теории электролитической диссоциации. Идея Аррениуса связала электропроводность водных растворов с наличием ионов.','Nobel Prize · Chemistry 1903','https://www.nobelprize.org/prizes/chemistry/1903/summary/']));
-  const controls=views.map((title,i)=>{
-    const b=ctl(title,()=>{view=i;render();});areas.append(b);return b;
-  });
+  const prompts=[
+    'Сверь наблюдения с уравнениями и запиши свой вывод.',
+    'Подбери коэффициенты. Число атомов каждого элемента должно совпасть слева и справа.',
+    'Сравни степени окисления и выясни, был ли перенос электронов.',
+    'Проследи, какие частицы изменились и какие остались в растворе.',
+    'Сделай прогноз и проведи опыт.'
+  ];
+  const hint=txt('');hint.classList.add('cl-hint');
+  const controls=[];
+  for(const i of [4,3,2,1,0]){
+    const title=views[i];
+    const b=ctl(title,()=>{view=i;render();});areas.append(b);controls[i]=b;
+  }
   areas.setAttribute('role','group');areas.setAttribute('aria-label','Ракурс реакции');
   const carbon={active:false,saved:[]};
   function render(){
     const r=reactions.find(item=>item.id===selector.value);
-    areas.hidden=!r;
+    areas.hidden=hint.hidden=!r;
+    hint.textContent=prompts[view];
     if(!r){content.setAttribute('aria-label','Растворение соли');content.replaceChildren(txt('Растворение NaCl — физико-химический процесс. Состав и заряды ионов сохраняются при переходе из кристалла в водный раствор.'),salt??=saltModel());return;}
     if(!state.has(r.id))state.set(r.id,{note:'',coeff:[],ions:[],progress:0});
     controls.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===view)));
@@ -266,5 +278,5 @@ export function mountLab(host){
     if(linked){const next=r.id==='limewater'?'excess-co2':'limewater';content.append(ctl(next==='excess-co2'?'Сравнить с избытком CO₂':'Сравнить с ограниченной подачей CO₂',()=>{carbon.active=false;selector.value=next;render();}));}
   }
   selector.addEventListener('change',()=>{carbon.active=false;render();});
-  section.append(header,areas,content);host.replaceChildren(section);render();return section;
+  section.append(header,areas,hint,content);host.replaceChildren(section);render();return section;
 }

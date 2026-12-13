@@ -72,7 +72,7 @@ try:
    expect(modal.locator('legend')).to_contain_text('брожении')
    leave()
    p.reload()
-   button('ОГЭ · Курс').click()
+   button('Курс ОГЭ').click()
    p.locator('.oge-filters:visible input').fill('ДНК, РНК')
    expect(p.get_by_label('Изучено · ДНК, РНК и синтез белка',exact=True)).to_be_checked()
    assert not errors,errors

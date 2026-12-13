@@ -89,3 +89,14 @@
 .cl-ledger>section{padding:.8rem;background:#0d1929;border-radius:10px;align-content:start}
 .cl-ledger strong{color:#93e5d7}
 .cl-multiplication{display:flex;justify-content:space-between;gap:.45rem;flex-wrap:wrap;font-variant-numeric:tabular-nums}
+.cl-header{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end}
+.cl-header .cl-picker select{min-height:44px}
+.cl-lab .cl-hint{margin:.65rem 0 0;font-size:.95rem;line-height:1.35}
+.cl-lab .cl-views{gap:.35rem}
+@media(max-width:540px){
+  .cl-lab .cl-views{display:grid;grid-template-columns:minmax(3.2rem, .65fr) minmax(0,1.55fr) minmax(5.8rem,1fr)}
+  .cl-lab .cl-views button{font-size:.875rem;padding:.3rem .2rem}
+  .cl-lab .cl-views button:nth-child(4){grid-column:span 2}
+  .cl-lab .cl-header{margin-bottom:.55rem}
+  .cl-header .cl-picker select{width:100%;text-overflow:ellipsis}
+}

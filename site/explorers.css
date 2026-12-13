@@ -439,3 +439,13 @@ body[data-subject=physics] #view-ege{--exam-accent:#f5d49c;--exam-surface:#27233
 .eg-step label{display:grid;flex:1 1 17rem;gap:.45rem;min-width:0}
 .eg-step input{color:inherit;background:#0b1521;border:1px solid #658599;border-radius:.5rem;padding:.45rem;min-width:0;max-width:100%;font:inherit}
 .eg-response{flex-basis:100%;color:#ffdc95}.eg-response:empty{display:none}.eg-response.eg-ok{color:#9fe2cb}
+.bio-courses{display:flex;flex-wrap:wrap;gap:.45rem;align-items:center}
+.bio-courses button.exam-entry{font:inherit;cursor:pointer;background:transparent}
+.bio-courses button.exam-entry[aria-pressed=true]{background:#21453c;border-color:#80c8ab}
+.formula-keys{display:grid;gap:6px;margin:.45rem 0 .65rem;min-width:0}
+.fk-row:not([hidden]){display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.fk-row>span,.fk-more,.fk-status{font-size:.875rem;color:#c2d5e9}
+.formula-keys .fk-key{font:600 1.28rem/1 system-ui;min-width:39px;min-height:42px;width:auto;padding:0 7px;background:#1a2c43;color:#edf5ff;border:1px solid #496585;border-radius:8px;cursor:pointer;touch-action:manipulation}
+.formula-keys .fk-more{font-size:.875rem;padding:0 .7rem}
+.formula-keys .fk-key:is(:hover,:focus-visible,[aria-expanded=true]){background:#294663;border-color:#94bdff}
+.fk-status:empty{display:none}

@@ -7,7 +7,7 @@ import {processes,molecules,cellCycle} from './data/biology-processes.js';
 import {organelle,createCellLab,cellThumbnail,structurePoint} from './biology-cell.js';
 import {molecularPicture,cyclePicture} from './biology-diagrams.js';
 
-const sections=[['evolution','Эволюция жизни'],['cell','Клетка'],['molecule','Молекулярная биология'],['genetics','Генетика'],['cycle','Клеточный цикл'],['oge','ОГЭ · Курс']];
+const sections=[['evolution','Эволюция жизни'],['cell','Клетка'],['molecule','Молекулярная биология'],['genetics','Генетика'],['cycle','Клеточный цикл'],['oge','Курс ОГЭ']];
 const nodes=new Map(evolutionNodes.map(row=>[row[0],row]));
 const groups=[['all','Всё древо'],['origin','Ранние линии'],['symbiosis','Эндосимбиоз'],['eukaryotes','Эукариоты']];
 const groupNodes={origin:['fuca','luca','bacteria','archaea','host','cyano'],symbiosis:['host','bacteria','mito','euk','cyano','plastid','plants'],eukaryotes:['euk','other','fungi','animals','plastid','plants']};
@@ -328,7 +328,10 @@ export function mountBiology(root,{online=false}={}){
   for(const [id,label] of sections){
     const panel=node('section','ex-tab-panel');panel.dataset.bioPanel=id;
     panel.setAttribute('aria-label',label);
-    const b=action(label,()=>jump(id));b.dataset.bioTab=id;bar.append(b);panels.set(id,panel);tabs.set(id,b);
+    const b=id==='oge'?document.getElementById('biology-oge-entry')||node('button'):action(label,()=>jump(id));
+    if(id==='oge'){b.onclick=()=>jump(id);b.disabled=false;}
+    else bar.append(b);
+    b.dataset.bioTab=id;panels.set(id,panel);tabs.set(id,b);
   }
   const cell=createCellLab(panels.get('cell'),dialog,jump,()=>oge);cell.draw();
   const molecule=molecularLab(panels.get('molecule'),dialog),cycle=cycleLab(panels.get('cycle'),dialog);

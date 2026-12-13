@@ -17,7 +17,7 @@ with sync_playwright() as pw:
             oge=subject=='oge'
             if oge:
                 p.locator('#exam').click()
-                p.locator('[data-bio-tab=oge]').click()
+                p.locator('#oge').click()
             else:
                 p.locator('a[href="#'+subject+'"]').first.click()
                 p.locator('#exam').click()

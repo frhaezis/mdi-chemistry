@@ -1,3 +1,4 @@
+import {formulaKeys} from './formula-keys.js';
 import {guide} from './exam-reasoning.js';
 import {append,node,p,action} from './explorer-ui.js';
 
@@ -29,7 +30,7 @@ function extension(task,draft){
   return section;
 }
 
-export function renderWorkshop(holder,back,exercises,exam,graph){
+export function renderWorkshop(holder,back,exercises,exam,graph,subject){
   const title=node('h2','','Практикум по формату '+exam);title.tabIndex=-1;
   const nav=node('div','oge-case-footer'),deck=node('section','oge-case');
   holder.replaceChildren(action('← К чеклисту',back),title,p('Авторские задачи. В развёрнутых ответах сравни своё объяснение с критериями.'),nav,deck);
@@ -92,7 +93,7 @@ export function renderWorkshop(holder,back,exercises,exam,graph){
     }
     if(!ex.criteria)input.onkeydown=e=>{if(e.key==='Enter')evaluate()};
     input.oninput=()=>{draft.answer=input.value;draft.checked=false;draft.criteria=[];feedback.replaceChildren();next.replaceChildren();};
-    deck.append(prompt,guide(ex.name,draft,input),label,node('p'),action(ex.criteria?'Сравнить с критериями':'Проверить',evaluate),feedback,next);
+    deck.append(prompt,guide(ex.name,draft,input),label,...(ex.criteria&&subject==='chemistry'?[formulaKeys(input)]:[]),node('p'),action(ex.criteria?'Сравнить с критериями':'Проверить',evaluate),feedback,next);
     if(draft.checked)evaluate();
   }
   render(0);title.focus();

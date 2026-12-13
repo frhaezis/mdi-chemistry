@@ -1,3 +1,4 @@
+import {formulaKeys} from './formula-keys.js';
 import {evidence} from './investigation-evidence.js';
 import {api} from './reports-ui.js';
 import {append,node,button,svg} from './substance-ui.js';
@@ -59,7 +60,7 @@ export async function investigate(host,cases,back,subject,online){
   function select(){
     const i=picker.selectedIndex;
     states.get(host).index=i;
-    if(!panels.has(i))panels.set(i,experiment(cases[i],i,book.pages[i]??{},write,online));
+    if(!panels.has(i))panels.set(i,experiment(cases[i],i,book.pages[i]??{},write,online,subject));
     stage.replaceChildren(panels.get(i));
   }
   picker.onchange=select;
@@ -68,7 +69,8 @@ export async function investigate(host,cases,back,subject,online){
   picker.className='iv-picker';select();
 }
 
-function experiment(c,index,data,write,online){
+function experiment(c,index,data,write,online,subject){
+  const symbols=field=>subject==='chemistry'?[formulaKeys(field)]:[];
   const root=node('section','iv-study'),chart=node('div','iv-chart');
   const probe=evidence(c);
   const log=node('tbody'),table=append(node('table'),append(node('thead'),append(node('tr'),
@@ -136,7 +138,7 @@ function experiment(c,index,data,write,online){
       append(node('span','iv-row'),value,node('span','',unit))),check,feedback,explain));
   }
   const essay=node('textarea');essay.rows=3;
-  analysis.append(append(node('label'),c.challenge,essay),append(node('details'),node('summary','','Сверить аргументы'),
+  analysis.append(append(node('label'),c.challenge,essay),...symbols(essay),append(node('details'),node('summary','','Сверить аргументы'),
     ...c.criteria.map(s=>node('p','','✓ '+s)),node('p','muted small',c.limit)));
   const source=Object.assign(node('a','',c.source[0]),{href:c.source[1],target:'_blank',rel:'noopener'});
   prediction.value=data.prediction??'';prediction.maxLength=600;
@@ -174,5 +176,5 @@ function experiment(c,index,data,write,online){
   for(const control of [...series,save,curve,clear])control.addEventListener('click',()=>queue(0));
   paint();
   return append(root,footer,append(node('div','discovery-row'),node('h3','',c.title),historyButton(()=>c.history)),
-    node('p','',c.context),append(node('label'),c.predict,prediction),append(node('div','iv-grid'),study,analysis),source);
+    node('p','',c.context),append(node('label'),c.predict,prediction),...symbols(prediction),append(node('div','iv-grid'),study,analysis),source);
 }
