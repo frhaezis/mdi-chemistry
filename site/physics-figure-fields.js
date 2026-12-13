@@ -1,3 +1,4 @@
+import {fields} from './physics-apparatus-fields.js';
 import {svg} from './substance-ui.js';
 
 const gold = '#ffd183';
@@ -80,15 +81,46 @@ function proton(parent, x, y) {
     label(220, 195, 'Индукция ' + number(x) + ' мТл · радиус ' + number(y) + ' см'));
 }
 
+function resistor(root, x, y, width, tag) {
+  root.append(svg('rect',{x:x-width/2,y:y-8,width,height:16,fill:'#2b384e',stroke:gold,'stroke-width':2}));
+  if(tag)root.append(label(x,y-15,tag,gold));
+}
+function circuit(root, voltage, current, count = 1) {
+  const x1=49,lo=147,hi=75, wire='#91a5bd';
+  root.append(svg('path',{d:'M49 103V75H388V147H49V116',fill:'none',stroke:wire,'stroke-width':2.5}),
+    line(x1-13,103,x1+13,103,blue,3),line(x1-7,116,x1+7,116,blue,3),
+    label(x1+24,116,number(voltage)+' В',blue,{'text-anchor':'start'}));
+  for(let n=0;n<count;n++){
+    const step=260/count, center=89+(n+.5)*step;
+    resistor(root,center,hi,Math.min(68,step*.68),'');
+  }
+  root.append(svg('circle',{cx:265,cy:lo,r:17,stroke:blue,fill:'#152336','stroke-width':2}),
+    label(265,lo+5,'A',blue),label(210,30,count===1?'Источник, резистор и амперметр':'Последовательная цепь'),
+    label(220,192,'Амперметр: '+number(current)+' А',blue));
+}
+function parallel(root, resistance, equivalent) {
+  const common='#93aac4';
+  root.append(label(220,28,'Сопротивление между выводами A и B'),
+    line(38,109,91,109,common,2),line(91,70,91,148,common,2),
+    line(91,70,350,70,common,2),line(91,148,350,148,common,2),
+    line(350,70,350,148,common,2),line(350,109,403,109,common,2));
+  for(const cx of [91,350])root.append(svg('circle',{cx,cy:109,r:4,fill:blue}));
+  resistor(root,220,70,85,'6 Ом');resistor(root,220,148,85,number(resistance)+' Ом');
+  root.append(label(33,101,'A',blue),label(406,101,'B',blue),label(220,194,'R = '+number(equivalent)+' Ом',gold));
+}
+
 const figures = {
   'field-coulomb': coulomb,
+  'field-ohm': (root,voltage,current)=>circuit(root,voltage,current),
+  'field-series-build': (root,n,current)=>circuit(root,12,current,n),
+  'field-parallel': parallel,
   'field-capacitor-gap': capacitor,
   'field-proton-radius': proton
 };
 
 export function draw(m, x, y) {
   const paint = figures[m.id];
-  if (!paint) return null;
+  if (!paint) return fields(m,x,y);
   const diagram = svg('svg', {viewBox: '0 0 440 210', role: 'img', 'aria-label':
     m.title + '. ' + m.variable + ' ' + number(x) + ' ' + m.unit + '. ' +
     m.result + ' ' + number(y) + ' ' + m.resultUnit});

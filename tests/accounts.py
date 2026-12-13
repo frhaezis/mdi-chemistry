@@ -9,6 +9,7 @@ from game_checks import check_games
 from explorer_checks import check_explorers, check_mobile_explorers
 from atlas_checks import check_atlas
 from bond_checks import check_bonds, check_mobile_substance_search
+from discovery_checks import check_discoveries
 ROOT=Path(__file__).resolve().parents[1]
 assignment=json.loads((ROOT/'site/data/homework.json').read_text())['assignments'][0]
 server=subprocess.Popen(['node',str(ROOT/'reports/test-server.mjs'), *sys.argv[1:]],stdout=subprocess.PIPE,text=True)
@@ -24,8 +25,8 @@ try:
             p.goto(url)
             expect(p.get_by_role('button',name='Войти',exact=True)).to_be_visible()
             expect(p.locator('.element')).to_have_count(0)
-        for path in ['data/elements.json','data/biology-atlas.js','physics/carousel/v2/index.html',
-                     'physics/carousel/v2/cosmos/dawn.webp','about/','app.js']:
+        for path in ['chemistry-library.js','chemistry-discoveries.js','chemistry-names.js','chemistry-silver.js','chemistry-electron-transfer.js','physics-inverse.js','discovery.js','chemistry-lab.js','data/elements.json','data/biology-atlas.js','physics/carousel/v2/index.html',
+                     'art/cell-atlas.webp','physics/carousel/v2/cosmos/dawn.webp','about/','app.js']:
             assert student.request.get(url+path).status==401, path
         def signed_headers(page):
             return {'Cookie':'; '.join(c['name']+'='+c['value'] for c in page.context.cookies())}
@@ -40,6 +41,7 @@ try:
         check_bonds(game_page)
         check_explorers(game_page)
         check_games(game_page)
+        check_discoveries(game_page, url)
         game_page.close()
         mobile_search = browser.new_page(viewport={'width':390,'height':844},has_touch=True,is_mobile=True)
         unlock_teacher(mobile_search)
@@ -166,6 +168,8 @@ try:
         assert bio.locator('nav[data-nav], [data-nav="physics"], [data-nav="table"]').count()==0
         assert bio.request.get(url+'data/physics-atlas.js',headers=signed_headers(bio)).status==403
         assert bio.request.get(url+'physics/carousel/v2/cosmos/dawn.webp',headers=signed_headers(bio)).status==403
+        for asset in ['chemistry-library.js','chemistry-discoveries.js','chemistry-names.js','chemistry-silver.js','chemistry-electron-transfer.js','physics-inverse.js','chemistry-lab.js','chemistry-elements.js','physics-history-a.js']:
+            assert bio.request.get(url+asset,headers=signed_headers(bio)).status==403
         assert bio.request.get(url+'data/elements.json',headers=signed_headers(bio)).status==403
         assert bio.request.get(url+'data/homework.json',headers=signed_headers(bio)).status==403
         assert bio.request.get(url+'data/biology-atlas.js',headers=signed_headers(bio)).ok
@@ -175,6 +179,7 @@ try:
                 response=bio.request.get(url+f'data/{subject}-ege-{suffix}.json',headers=signed_headers(bio))
                 assert response.status==expected
             assert bio.request.get(url+f'api/{subject}/ege-progress',headers=signed_headers(bio)).status==expected
+            assert bio.request.get(url+f'api/{subject}/investigations',headers=signed_headers(bio)).status==expected
         assert bio.request.get(url+'art/animal-cell-cutaway.webp',headers=signed_headers(bio)).headers['cache-control']=='private, no-store'
         bio.reload()
         expect(bio.locator('#biology-explorer .ex-heading')).to_be_visible()

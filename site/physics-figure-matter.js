@@ -1,3 +1,4 @@
+import {matter} from './physics-apparatus-matter.js';
 import {svg} from './substance-ui.js';
 
 const ice = '#a6e2fc';
@@ -104,5 +105,5 @@ export function draw(m, x, y) {
   if (['matter-isotherm','matter-isobar','matter-molar-volume'].includes(m.id)) return piston(m,x,y);
   if (m.id==='matter-melting') return melting(y);
   if (m.id==='matter-engine-efficiency') return engine(x);
-  return null;
+  return matter(m,x,y);
 }

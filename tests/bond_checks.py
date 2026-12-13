@@ -411,7 +411,7 @@ def check_bonds(page, screenshots=None):
 
     search.fill('кал')
     choices = table.get_by_role('group', name='Найденные вещества', exact=True)
-    expect(choices.get_by_role('button')).to_have_count(2)
+    expect(choices.get_by_role('button',name='Перманганат калия · KMnO₄',exact=True)).to_be_visible()
     choices.get_by_role('button', name='Карбонат кальция · CaCO₃', exact=True).click()
     expect(action).to_be_focused()
     assert set(table.locator('.element.hit').evaluate_all('(tiles)=>tiles.map(t=>t.dataset.symbol)')) == {'Ca','C','O'}
@@ -430,7 +430,7 @@ def check_bonds(page, screenshots=None):
     combo = carbon.get_by_role('combobox', name='Вещества с этим элементом')
     expect(combo).to_have_attribute('aria-expanded','false')
     combo.click()
-    expect(carbon.get_by_role('option')).to_have_text(
+    expect(carbon.get_by_role('option')).to_contain_text(
         ['Метан · CH₄','Этен · C₂H₄','Угарный газ · CO','Фуллерен · C₆₀','Карбонат кальция · CaCO₃'])
     combo.fill('метан')
     expect(carbon.get_by_role('option')).to_have_text(['Метан · CH₄'])

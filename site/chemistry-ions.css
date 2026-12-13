@@ -1,0 +1,61 @@
+.ions-card { color:#e3eefa; min-width:0; display:grid; gap:.68rem; }
+.ions-tabs { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.4rem; }
+.ions-tabs .ions-control { min-height:2.55rem; }
+.ions-actions { display:flex; flex-wrap:wrap; align-items:center; gap:.35rem; }
+.ions-card .ions-control { min-width:0; white-space:normal; overflow-wrap:anywhere; }
+.ions-control[aria-pressed=true] { border-color:#81cfb3; color:#d5fbeb; background:#244739; }
+.ions-card { container-type:inline-size; }
+.ions-body { display:grid; grid-template-columns:minmax(0,1.58fr) minmax(0,1fr); align-items:start; gap:.7rem; }
+.ions-main,.ions-aside { min-width:0; display:grid; align-content:start; gap:.55rem; }
+.ions-aside { padding:.85rem; border:1px solid #3c5166; border-radius:.65rem; background:#142539; }
+.ions-info + .ions-info { border-top:1px solid #374b5e; padding-top:.6rem; }
+.ions-info h4,.ions-subheading,.ions-info p,.ions-caption { margin:0; }
+.ions-info h4,.ions-subheading { color:#eef3ff; font-weight:700; }
+.ions-info p,.ions-caption { font-size:.94rem; line-height:1.48; color:#bfccd9; }
+.ions-sources { display:flex; gap:.35rem 1rem; flex-wrap:wrap; font-size:.84rem; }
+.ions-space,.ions-flat { width:100%; height:auto; border:1px solid #39556b; border-radius:.65rem; background:radial-gradient(ellipse at 42% 42%,#1c344b,#0d1929 80%); }
+.ions-space { cursor:grab; touch-action:none; }
+.ions-space:active { cursor:grabbing; }
+.ions-flat [role=button] { cursor:pointer; }
+.ions-flat [role=button]:focus-visible,.ions-space:focus-visible { outline:2px solid #9aedd5; }
+.ions-cell-edge { stroke:#658097;stroke-width:1; }
+.ions-contact { stroke:#7a96a8;stroke-width:1.6;stroke-dasharray:3 4; }
+.ions-covalent { stroke:#a4b8cb;stroke-width:3; }
+.ions-marked { stroke:#91e2d0; }
+.ions-atom-label { fill:#142137;font-weight:700;pointer-events:none; }
+.ions-measure { stroke:#ffda8b;stroke-width:2.4;stroke-dasharray:5 3; }
+.ions-dimension { fill:#ffe4a3;stroke:#0b1524;stroke-width:4;paint-order:stroke;font-size:15px;font-weight:bold; }
+.ions-frame { fill:#172d40;stroke:#4e6a81; }
+.ions-active { fill:#265142;stroke:#a8ebd3; }
+.ions-lewis-line { stroke:#c5d8e9;stroke-width:2.5;stroke-linecap:round; }
+.ions-cross { fill:none;stroke:#a8caff;stroke-linecap:round;stroke-width:1.9; }
+.ions-symbol { fill:#e6edf9;font-size:22px;font-weight:bold; }
+.ions-charge,.ions-charge-small { fill:#f9d899;font-weight:700; }
+.ions-charge { font-size:22px; }.ions-charge-small { font-size:14px; }
+.ions-bracket { stroke:#8b9db6;fill:none;stroke-width:1.5; }
+.ions-picked { fill:#345346;stroke:#8cddbe;stroke-width:.9; }
+.ions-bridge { fill:#abbed0;font-size:8px; }
+.ions-orbitals { display:flex;align-items:center;gap:.45rem;flex-wrap:wrap;padding:.65rem .75rem;border-radius:.6rem;border:1px solid #36566b;background:#132639; }
+.ions-orb-group { display:grid;justify-items:center;gap:.14rem; }
+.ions-orb-boxes,.ions-configuration { display:flex;align-items:flex-end;gap:.16rem; }
+.ions-configuration { width:100%;gap:.45rem;flex-wrap:wrap; }.ions-core { align-self:center;color:#b9c9de; }
+.ions-electron-count { margin-inline-start:auto;color:#b0dacc; }
+.ions-orb-box { min-width:1.65rem;min-height:1.55rem;padding:.1rem;text-align:center;border:1px solid #65839a;border-radius:.2rem;color:#deefff; }
+@container (max-width:620px) { .ions-body { grid-template-columns:1fr; } }
+.ion-ruler{display:grid;gap:.65rem;background:#0d1929;color:#edf6ff;padding:.85rem;border:1px solid #36566b;border-radius:.7rem}
+.ion-ruler h4,.ion-ruler p{margin:0}
+.ion-ruler select{background:#1b3043;color:inherit;font:inherit;border:1px solid #7192ab;border-radius:.5rem;min-height:44px;padding:.3em}
+.radius-row{display:grid;gap:.35rem;padding:.45rem 0}
+.radius-scale{display:flex;position:relative;font-size:clamp(.8rem,3.8cqi,1rem);color:#071626;font-weight:650}
+.radius-scale span{flex-basis:0;min-width:0;background:#a6cafe;text-align:center;padding:.3rem 0;border-radius:.35rem 0 0 .35rem}
+.radius-scale span+span{background:#90e6ca;border-radius:0 .35rem .35rem 0}
+.ion-ruler small{line-height:1.45;color:#bfd0de}
+.ions-part-control{display:grid;min-width:0;gap:.45rem}
+.ions-bond-picker,.ions-orb-links,.ions-orb-links button{display:flex;align-items:center;gap:.6rem;justify-content:center}
+.ions-bond-picker select{flex:1;min-width:0;height:44px;background:#102239;border:1px solid #547593;border-radius:.5rem;padding:0 .6rem;color:#eff6ff;font:inherit}
+.ions-orb-links svg{width:32px;height:42px}
+.ions-space .ions-chosen-bond{stroke:#99fadd;stroke-width:4}
+.ions-sigma{fill:#63ecc65c;stroke:#8be8d5;stroke-width:1.6}
+.ions-pi{fill:#a796fc50;stroke:#c7bcff;stroke-width:1.4}
+.ions-flat [role=button]{cursor:pointer}
+.ions-active~.ions-lewis-line{stroke:#9bffe3}

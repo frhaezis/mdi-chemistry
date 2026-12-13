@@ -1,3 +1,5 @@
+import {moreCases} from './biology-living-cases.js';
+import {observation as figure} from './biology-observations.js';
 import {append,node,p,action} from './explorer-ui.js';
 
 const cases=[
@@ -31,19 +33,31 @@ const cases=[
   {
     title:'Пламя и живой организм',
     prompt:'Пламя растёт и для горения расходует кислород. Какие два наблюдения вместе дают гораздо более убедительное основание считать другой объект живым?',
-    observation:[],options:['Под микроскопом видны клетки.','При нагревании объект меняет цвет.','Клетки делятся, и новым клеткам передаётся наследственная информация.','Объект может перемещаться по наклонной поверхности.'],
+    reveal:'Проследить изменения',observation:['Пламя становится больше. При делении клетки образуются две дочерние клетки с наследственным материалом.'],options:['Под микроскопом видны клетки.','При нагревании объект меняет цвет.','Клетки делятся, и новым клеткам передаётся наследственная информация.','Объект может перемещаться по наклонной поверхности.'],
     many:true,answer:[0,2],hint:'Ищи сочетание признаков, связанных со строением и воспроизведением живых систем.',
     reason:'Клеточное строение и воспроизведение с передачей наследственной информации лучше отличают клеточный организм от пламени, чем движение или увеличение размера.'
+  },
+  {
+    title:'Постоянство внутренней среды',
+    prompt:'В учебной модели человек некоторое время находится в прохладной комнате. Какой вывод согласуется с показаниями двух термометров?',
+    reveal:'Охладить воздух',
+    observation:['Воздух остыл с 24 до 8 °C. Внутренняя температура тела изменилась с 36,6 до 36,5 °C. Данные условны.'],
+    options:['Организм не обменивается теплом со средой.','Температура тела всегда точно равна 36,6 °C.','Температура тела регулируется и может немного колебаться.'],
+    answer:2,hint:'Сравни изменение температуры воздуха с изменением температуры тела. Различай постоянство и полную неизменность.',
+    reason:'Воздух остыл на 16 °C, а тело лишь на 0,1 °C. Сохранение параметров внутренней среды в узких пределах — проявление гомеостаза.'
   }
-];
+,...moreCases];
 
 export function livingExercise(holder,back){
   const heading=node('h2','','Свойства живых систем');heading.tabIndex=-1;
   const deck=node('div','oge-case');
   const nav=node('div','oge-case-footer');
-  const answered=new Set();
+  const answered=new Set(),seen=new Set(),drafts=new Map();
+  const picker=node('select','living-picker');
+  picker.setAttribute('aria-label','Выбрать ситуацию');
+  picker.onchange=()=>{index=Number(picker.value);paint(true)};
   let index=0;
-  holder.replaceChildren(action('← К чеклисту',back),heading,p('Сравни наблюдения и реши, какие из них действительно говорят о свойствах живого.'),deck,nav);
+  holder.replaceChildren(action('← К чеклисту',back),heading,p('Сравни наблюдения и реши, какие из них действительно говорят о свойствах живого.'),picker,deck,nav);
   function paint(moveFocus=false){
     const c=cases[index];
     const title=node('h3','',c.title);title.tabIndex=-1;
@@ -52,16 +66,20 @@ export function livingExercise(holder,back){
     const label=node('legend','',c.prompt);
     const group=append(node('fieldset','oge-answers'),label);
     const observation=append(node('ul','oge-observations'),...c.observation.map(text=>node('li','',text)));
-    observation.hidden=true;
-    const reveal=c.reveal?action(c.reveal,()=>{
-      observation.hidden=false;reveal.remove();
+    observation.hidden=!seen.has(index);
+    const picture=figure(index,seen.has(index),c.reveal,()=>{
+      seen.add(index);observation.hidden=false;
       verify.disabled=false;
       for(const field of fields)field.disabled=false;
-      fields[0].focus();
-    }):null;
+    });
     const fields=c.options.map((text,i)=>{
       const input=node('input');input.type=c.many?'checkbox':'radio';input.name='oge-answer';input.value=i;
-      input.disabled=Boolean(reveal);
+      input.disabled=!seen.has(index);
+      input.checked=drafts.get(index)?.includes(i)??false;
+      input.onchange=()=>{
+        drafts.set(index,fields.flatMap((f,k)=>f.checked?[k]:[]));
+        message.textContent='';delete message.dataset.result;
+      };
       group.append(append(node('label'),input,node('span','',text)));
       return input;
     });
@@ -78,14 +96,23 @@ export function livingExercise(holder,back){
       message.dataset.result=correct?'correct':'retry';
       if(correct){answered.add(index);refreshNav();}
     });
-    verify.disabled=Boolean(reveal);
+    if(answered.has(index)){
+      const expected=c.many?c.answer:[c.answer];
+      if(expected.every(i=>fields[i].checked)&&fields.filter(f=>f.checked).length===expected.length){
+        message.textContent='Верно. '+c.reason;
+        message.dataset.result='correct';
+      }
+    }
+    verify.disabled=!seen.has(index);
     if(c.many)group.append(p('Выбери два ответа.'));
     deck.replaceChildren(p('Ситуация '+(index+1)+' из '+cases.length),title,
-      ...(reveal?[reveal,observation]:[]),group,verify,message);
+      picture,observation,group,verify,message);
     if(moveFocus)title.focus();
     refreshNav();
   }
   function refreshNav(){
+    picker.replaceChildren(...cases.map((c,i)=>new Option((answered.has(i)?'✓ ':'')+(i+1)+'. '+c.title,i)));
+    picker.value=index;
     const prev=action('← Предыдущая',()=>{index--;paint(true);});
     const next=action('Следующая →',()=>{index++;paint(true);});
     prev.disabled=index===0;next.disabled=index===cases.length-1;

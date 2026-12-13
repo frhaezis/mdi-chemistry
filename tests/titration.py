@@ -1,0 +1,67 @@
+"""Atom totals and spectator ions on the real authenticated Pages build."""
+import os,pathlib,subprocess,tempfile
+from playwright.sync_api import sync_playwright,expect
+out=pathlib.Path(os.environ.get('REVIEW_DIR') or tempfile.mkdtemp())
+out.mkdir(exist_ok=True,parents=True)
+server=subprocess.Popen(['node','reports/test-server.mjs','--pages'],stdout=subprocess.PIPE,text=True)
+try:
+ url=server.stdout.readline().strip()
+ with sync_playwright() as pw:
+  browser=pw.chromium.launch(executable_path=os.getenv('CHROMIUM','/usr/bin/chromium'),args=['--no-sandbox'])
+  for width in [1440,390]:
+   p=browser.new_page(viewport={'width':width,'height':870},is_mobile=width==390,has_touch=width==390)
+   p.set_default_timeout(3500)
+   errors=[]
+   p.on('pageerror',lambda e:errors.append(str(e)))
+   assert p.request.post(url+'api/auth/login',headers={'Origin':url.rstrip('/')},data={'role':'teacher','password':'teacher-test-90'}).ok
+   p.goto(url+'#chemistry/lab')
+   lab=p.locator('.cl-lab')
+   def tab(name):lab.locator('.cl-views').get_by_text(name,exact=True).click()
+   sel=lab.locator('select')
+   sel.wait_for()
+   sel.select_option('neutral')
+   def click(label):lab.get_by_role('button',name=label,exact=True).click()
+   click('Титрование по каплям')
+   scene=lab.locator('.cl-titrate')
+   for c,eq in [('0,05',3000),('0,20',750),('0,10',1500)]:
+    click(c+' моль/л')
+    click('До скачка')
+    output=scene.locator('output')
+    expect(output).to_contain_text('OH⁻')
+    click('В тетрадь')
+    click('+ капля')
+    expect(output).to_contain_text('pH 7,00')
+    expect(scene.locator('input[type=range]')).to_have_value(str(eq))
+    click('В тетрадь')
+    click('+ капля')
+    expect(output).to_contain_text('H₃O⁺')
+    click('В тетрадь')
+   tab('Тетрадь')
+   expect(lab).to_contain_text('pH 10,22')
+   expect(lab).to_contain_text('pH 3,78')
+   tab('Опыт')
+   expect(scene.locator('input[type=range]')).to_have_value('1505')
+   click('− капля')
+   scene.locator('.cl-titrate-stage').evaluate("a=>a.scrollIntoView({block:'start'})")
+   p.wait_for_timeout(300)
+   p.screenshot(path=out/f'titration{width}.png')
+   assert scene.evaluate('a=>a.scrollWidth<=a.clientWidth+1')
+   scene.locator('.cl-unknown summary').click()
+   form=scene.locator('.cl-unknown')
+   def solve(a,b,text):
+    form.get_by_label('Нижняя граница').fill(a)
+    form.get_by_label('Верхняя граница').fill(b)
+    click('Проверить границы')
+    expect(form.locator('[role=status]')).to_contain_text(text)
+   solve('1,83','1.835','ммоль')
+   solve('0.15250','0,15292','Верно!')
+   form.screenshot(path=out/f'interval{width}.png')
+   for a,b in [('0.11875','0.119'),('0.0658','0.066'),('0.1155','0.116')]:
+    click('Другой образец')
+    solve(a,b,'Верно!')
+   click('Вернуться к демонстрации')
+   expect(lab.locator('.cl-timeline input')).to_have_value('0')
+   assert not errors,errors
+   print(width,'OK')
+   p.close()
+finally:server.terminate()

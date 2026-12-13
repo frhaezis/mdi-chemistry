@@ -1,3 +1,4 @@
+import {quantum} from './physics-apparatus-quantum.js';
 import {svg} from './substance-ui.js';
 
 const ink = '#e5e9f4';
@@ -109,7 +110,7 @@ const figures = {
 
 export function draw(m, x, y) {
   const render = figures[m.id];
-  if (!render) return null;
+  if (!render) return quantum(m,x,y);
   const root = svg('svg', {viewBox: '0 0 440 210', role: 'img', 'aria-label': m.title+', '+x+' '+m.unit,
     width: '100%', preserveAspectRatio: 'xMidYMid meet'});
   root.append(svg('title', {}, m.title));

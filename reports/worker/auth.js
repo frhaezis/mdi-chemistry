@@ -167,7 +167,13 @@ async function securityAction(request,env,path,input){
       return await state.save()?neutral():conflict();
     }
   }
-  const next=input.newPassword;
+  const error=await rotatePassword(bucket,key,role,id,state,input.newPassword);
+  if(error)return error;
+  return decorated(neutral(),'',0);
+}
+
+async function rotatePassword(bucket,key,role,id,state,next){
+  const data=state.value,teacher=role===teacherRole;
   if(!passwordOK(next)||next.length<10)return fail('Нужны 10–64 символа без пробелов по краям.',400);
   const credential=await credentialId(key,role,next);
   if(equal(credential,data.credential))return fail('Новый пароль должен отличаться от текущего.',400);
@@ -179,6 +185,20 @@ async function securityAction(request,env,path,input){
   }
   data.credential=credential;data.version=crypto.randomUUID();
   delete data.binding;delete data.recovery;
-  if(!await state.save())return conflict();
-  return decorated(neutral(),'',0);
+  if(!await state.save())return fail('Данные изменились. Повторите действие.',409);
+  return null;
+}
+async function assignStudentPassword(env,teacher,input){
+  const key=await signer(env),bucket=env.BUCKET;
+  if(!await bump(bucket,'auth/teacher-confirm/'+Math.floor(seconds()/900),16))return fail('Повторите через 15 минут.',429);
+  if(!passwordOK(input.password)||!equal(await credentialId(key,teacherRole,input.password),teacher.security.value.credential)){
+    return fail('Проверьте пароль учителя.',400);
+  }
+  if(typeof input.id!=='string'||!hexText.test(input.id))return fail('Выберите ученика.',400);
+  const account=await readObject(bucket,studentPath(input.id));
+  if(!account||account.value.alias)return fail('Ученик не найден.',404);
+  if(equal(input.newPassword,input.password)||equal(input.newPassword,configuredTeacherPassword(env)))return fail('Выберите другой пароль для ученика.',400);
+  const state=await securityState(env,studentRole,input.id);
+  const error=await rotatePassword(bucket,key,studentRole,input.id,state,input.newPassword);
+  return error||json({ok:true});
 }

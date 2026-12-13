@@ -11,6 +11,15 @@
   <link rel="stylesheet" href="periodic-atlas.css">
   <link rel="stylesheet" href="substances.css">
   <link rel="stylesheet" href="explorers.css">
+  <link rel="stylesheet" href="discovery.css">
+  <link rel="stylesheet" href="investigation.css">
+  <!--subject:biology--><link rel="stylesheet" href="biology-energy.css"><!--/subject-->
+  <!--subject:physics--><link rel="stylesheet" href="physics-experiment.css"><!--/subject-->
+  <!--subject:chemistry--><link rel="stylesheet" href="chemistry-molecules.css">
+  <link rel="stylesheet" href="chemistry-ions.css">
+  <link rel="stylesheet" href="chemistry-lab.css">
+  <link rel="stylesheet" href="chemistry-salt.css">
+  <link rel="stylesheet" href="chemistry-catalog.css"><!--/subject-->
   <script type="module" src="app.js"></script>
 </head>
 <body>
@@ -36,6 +45,7 @@
       ДЗ
     </button>
     <!--subject:chemistry-->
+    <section id="view-chemistry-lab" hidden></section>
     <section id="view-table" hidden>
       <header class="chemistry-heading">
         <div>
@@ -43,6 +53,7 @@
           <h1>Периодическая система химических элементов <span>Д.И. Менделеева</span></h1>
         </div>
         <div class="chemistry-study-actions">
+          <a class="exam-entry" href="#chemistry/lab">Лаборатория</a>
           <a class="exam-entry" href="#chemistry/ege">Курс ЕГЭ</a>
           <button class="lab-launch" type="button" data-game="chemistry">
           <span class="lab-mini-icon" aria-hidden="true">?</span>

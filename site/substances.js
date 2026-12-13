@@ -1,3 +1,10 @@
+import {alternateNames} from './chemistry-names.js';
+import library from './chemistry-library.js';
+import {counts,compoundBody,experimentLinks} from './chemistry-catalog.js';
+let elements;
+export function setElements(records){elements=records}
+import {historyButton} from './discovery.js';
+import {profile,facts} from './chemistry-profiles.js';
 import {acidGeometrySource,etheneGeometrySource,fullereneGeometrySource,sulfuricGeometry,crystalMeasures,distanceControls,projectedDistance} from './substance-distance.js';
 import {acidPairs,bondConfigurations,bondConfigHelp,electronMark,methaneLewis,methanePairs,resonanceViews} from './substance-electrons.js';
 import {fullereneC60,permanganateCell,permanganateSource,calciteCell,calciteSource} from './substance-geometry.js';
@@ -7,7 +14,7 @@ import {carbonMonoxideViews} from './carbon-monoxide.js';
 import {etheneViews,etheneSource} from './ethene.js';
 import {sulfuricBondClouds,sulfuricOrbitalScheme} from './sulfuric-orbitals.js';
 
-const substances=[
+export const substances=[
   {id:'acid',name:'Серная кислота',formula:'H2SO4',symbols:['H','S','O'],aliases:['кислота серная'],cid:1118},
   {id:'permanganate',name:'Перманганат калия',formula:'KMnO4',symbols:['K','Mn','O'],aliases:['марганцовка','калий марганцовокислый'],cid:516875,
     kind:'Ионное соединение',ion:'K⁺',group:'MnO₄⁻'},
@@ -30,9 +37,19 @@ const substances=[
     note:'Ca²⁺ и CO₃²⁻ — ионы. Показан отдельный карбонат-ион, а не кристаллическая решётка карбоната кальция.'}
 ];
 
-const normalized=text=>text.normalize('NFKC').trim().toLowerCase().replaceAll('ё','е').replace(/\s+/g,' ');
-const formulaKey=text=>normalized(text).replaceAll(' ','');
-export const prettyFormula=formula=>formula.replace(/\d/g,n=>'₀₁₂₃₄₅₆₇₈₉'[n]);
+const modelFormulas=new Set(substances.map(item=>item.formula));
+for(const item of library){
+  if(modelFormulas.has(item.formula))continue;
+  substances.push({...item,id:'compound-'+item.formula,aliases:item.aliases??[],symbols:Object.keys(counts(item.formula))});
+}
+
+for(const item of substances){
+  item.aliases=[...new Set([...item.aliases,...(alternateNames[item.formula]??[])])];
+}
+const normalized=text=>text.normalize('NFKC').trim().toLowerCase().replaceAll('ё','е').replace(/\s+\(/g,'(').replace(/\s+/g,' ');
+const formulaKey=text=>normalized(text).replaceAll(' ','').replaceAll('·','.');
+export const prettyFormula=formula=>formula.split('.').map(part=>
+  part.replace(/^(\d*)(.*)$/,(_,k,f)=>k+f.replace(/\d/g,n=>'₀₁₂₃₄₅₆₇₈₉'[n]))).join('·');
 export const substancesFor=symbol=>substances.filter(item=>item.symbols.includes(symbol));
 function matchesSubstances(query,catalog){
   const q=normalized(query);
@@ -62,13 +79,19 @@ export function relatedSubstanceSearch(symbol){
   const empty=node('p','muted small related-empty','Подходящих веществ пока нет.');empty.hidden=true;
   input.setAttribute('role','combobox');input.setAttribute('aria-controls',list.id);
   input.setAttribute('aria-autocomplete','list');input.setAttribute('aria-expanded','false');
-  let matches=[],active=-1;
+  let matches=[],active=-1,viewing=false;
   function hide(){
     list.hidden=true;empty.hidden=true;input.setAttribute('aria-expanded','false');input.removeAttribute('aria-activedescendant');
   }
   function choose(item){
     input.value=prettyFormula(item.formula);hide();
-    openSubstance(item,input,{restoreFocus:()=>{input.focus({preventScroll:true});hide()}});
+    // Native dialog focus restoration precedes the asynchronous close event.
+    // Keep suggestions closed so a second Escape reaches the element card.
+    viewing=true;
+    openSubstance(item,input,{restoreFocus:()=>{
+      if(!input.closest('dialog:not([open])'))input.focus({preventScroll:true});
+      hide();viewing=false;
+    }});
   }
   function highlight(index){
     active=index;
@@ -88,7 +111,7 @@ export function relatedSubstanceSearch(symbol){
     list.hidden=!matches.length;empty.hidden=Boolean(matches.length);
     input.setAttribute('aria-expanded',String(Boolean(matches.length)));input.removeAttribute('aria-activedescendant');
   }
-  input.addEventListener('input',render);input.addEventListener('focus',render);
+  input.addEventListener('input',render);input.addEventListener('focus',()=>{if(!viewing)render()});
   input.addEventListener('click',()=>{if(list.hidden)render()});
   input.addEventListener('blur',hide);
   input.addEventListener('keydown',event=>{
@@ -692,6 +715,11 @@ function standardCard(item,onClose){
   const card=node('article','substance-card compound-dialog');
   const formula=prettyFormula(item.formula),title=node('h2','',item.name+' '+formula);
   const close=button('×',onClose,'icon close');close.setAttribute('aria-label','Закрыть вещество');
+  if(item.history){
+    append(card,append(node('div','dialog-body'),close,node('p','eyebrow',item.kind),title,
+      compoundBody(item,elements,formula),facts(item)));
+    return {card,title,close};
+  }
   const source=node('a','','Карточка вещества в PubChem');
   source.href='https://pubchem.ncbi.nlm.nih.gov/compound/'+item.cid;source.target='_blank';source.rel='noopener';
   const detailTitle=node('h3','',item.shape), description=node('p','muted small',item.detail);
@@ -740,14 +768,31 @@ export function openSubstance(item,opener=document.activeElement,{restoreFocus}=
   const comparisonTitle=node('h2','','Сравнение веществ');
   comparisonTitle.id=dialogId+'-compare';
   const exit=button('Закрыть сравнение',()=>dialog.close(),'tool-btn');
-  const header=append(node('header','substance-compare-header'),comparisonTitle,exit);
+  const jumps=node('div','substance-jumps');
+  const header=append(node('header','substance-compare-header'),comparisonTitle,jumps,exit);
+  // Only the outer dialog moves. Both scroll containers keep their own reading position.
+  function reveal(entry){
+    if(!jumps.offsetWidth)return;
+    const top=header.getBoundingClientRect().bottom+8;
+    dialog.scrollTop+=entry.card.getBoundingClientRect().top-top;
+    entry.card.focus({preventScroll:true});
+  }
+  function markNearest(){
+    if(!jumps.offsetWidth||entries.length!==2)return;
+    const middle=(header.getBoundingClientRect().bottom+dialog.getBoundingClientRect().bottom)/2;
+    const nearest=entries[1].card.getBoundingClientRect().top<=middle?1:0;
+    Array.from(jumps.children).forEach((b,i)=>b.setAttribute('aria-current',String(i===nearest)));
+  }
+  dialog.addEventListener('scroll',markNearest);
   const picker=node('section','substance-compare-picker');
   const pickerTitle=node('h3');
   pickerTitle.id=dialogId+'-picker';
   picker.setAttribute('aria-labelledby',pickerTitle.id);
+  const search=node('input');search.placeholder='Название или формула';
+  search.setAttribute('aria-label','Поиск вещества для сравнения');
   const choices=node('div','substance-compare-choices');
   const cancel=button('Отмена',()=>dismissPicker(),'tool-btn');
-  append(picker,append(node('div','substance-picker-heading'),pickerTitle,cancel),choices);
+  append(picker,append(node('div','substance-picker-heading'),pickerTitle,cancel),search,choices);
   const panels=node('div','substance-compare-panels');
   append(dialog,header,picker,panels);
   let entries=[],nextCard=0,pickedFrom=null;
@@ -762,7 +807,10 @@ export function openSubstance(item,opener=document.activeElement,{restoreFocus}=
     entry.title.id=dialogId+'-card-'+ ++nextCard;
     entry.card.setAttribute('aria-labelledby',entry.title.id);
     entry.card.setAttribute('role','region');
-    entry.card.firstElementChild.append(append(node('div','substance-card-actions'),compareButton));
+    const data=selected.history?selected:profile(selected);
+    const more=append(node('details','cc-more'),node('summary','','Получение, реакции и применение'),facts(data));
+    if(!selected.history)entry.card.firstElementChild.append(more,experimentLinks(prettyFormula(selected.formula)));
+    entry.card.firstElementChild.append(append(node('div','substance-card-actions'),historyButton(()=>data.history),compareButton));
     return entry;
   }
   picker.id=dialogId+'-picker-panel';
@@ -771,6 +819,12 @@ export function openSubstance(item,opener=document.activeElement,{restoreFocus}=
     const comparing=entries.length===2;
     dialog.classList.toggle('is-comparing',comparing);
     header.hidden=!comparing;
+    jumps.replaceChildren(...(comparing?entries.map(e=>{
+      const b=button(prettyFormula(e.item.formula),()=>{dismissPicker(false);reveal(e);},'tool-btn');
+      b.setAttribute('aria-label','Перейти к карточке · '+substanceName(e.item));
+      e.card.tabIndex=-1;
+      return b;
+    }):[]));
     dialog.setAttribute('aria-labelledby',comparing?comparisonTitle.id:entries[0].title.id);
     for(const entry of entries){
       entry.compare.textContent=comparing?'Сравнить с другим веществом':'Сравнить';
@@ -785,10 +839,18 @@ export function openSubstance(item,opener=document.activeElement,{restoreFocus}=
     pickerTitle.textContent='С чем сравнить «'+substanceName(entry.item)+'»?';
     entry.compare.setAttribute('aria-expanded','true');
     const other=entries.find(candidate=>candidate!==entry);
-    choices.replaceChildren(...substances.filter(candidate=>candidate!==entry.item&&candidate!==other?.item)
-      .map(candidate=>button(substanceName(candidate),()=>choosePeer(entry,candidate))));
+    const candidates=substances.filter(candidate=>candidate!==entry.item&&candidate!==other?.item);
+    search.value='';
+    function renderChoices(){
+      choices.replaceChildren(...matchesSubstances(search.value,candidates)
+        .map(candidate=>button(substanceName(candidate),()=>choosePeer(entry,candidate))));
+      if(!choices.childElementCount)choices.textContent='Подходящих веществ пока нет.';
+      choices.scrollTop=0;
+    }
+    search.oninput=renderChoices;
+    renderChoices();
     picker.hidden=false;
-    choices.firstElementChild.focus({preventScroll:true});
+    search.focus({preventScroll:true});
     picker.scrollIntoView({block:'nearest'});
   }
   function dismissPicker(focus=true){
@@ -806,7 +868,9 @@ export function openSubstance(item,opener=document.activeElement,{restoreFocus}=
       entries[1-index].card.replaceWith(peer.card);
       entries[1-index]=peer;
     }
-    update();dialog.scrollTop=0;peer.close.focus({preventScroll:true});
+    update();dialog.scrollTop=0;
+    if(jumps.offsetWidth){reveal(peer);markNearest();}
+    else peer.close.focus({preventScroll:true});
   }
   function removeCard(entry){
     if(entries.length===1){dialog.close();return}
@@ -822,7 +886,11 @@ export function openSubstance(item,opener=document.activeElement,{restoreFocus}=
   dialog.addEventListener('cancel',event=>{
     if(pickedFrom){event.preventDefault();dismissPicker()}
   });
-  dialog.addEventListener('close',()=>{dialog.remove();if(opener?.isConnected){if(restoreFocus)restoreFocus();else opener.focus({preventScroll:true})}},{once:true});
+  dialog.addEventListener('close',()=>{
+    if(dialog.dataset.suspended||dialog.open)return;
+    dialog.remove();
+    if(opener?.isConnected){if(restoreFocus)restoreFocus();else opener.focus({preventScroll:true})}
+  });
   document.body.append(dialog);dialog.showModal();
   initial.close.focus();
 }

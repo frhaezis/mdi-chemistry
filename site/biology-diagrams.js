@@ -16,34 +16,42 @@ export function molecularPicture(process,i,highlight,onPick){
     g.classList.toggle('is-chosen',id===highlight);
     v.append(hot(g,molecules[id][0],()=>onPick(id)));return g;
   }
-  function helix(a,b,y,key='DNA',color=C.old){
-    const track=(sign)=>Array.from({length:41},(_,j)=>(j?'L':'M')+(a+(b-a)*j/40)+' '+(y+sign*20*Math.sin(j/3))).join(' ');
+  function helix(a,b,y,key='DNA',color=C.old,other=color){
+    const offset=f=>20*(process==='replication'&&i===0?Math.cos(4*Math.PI*f):Math.sin(4*Math.PI*f));
+    const track=(sign)=>Array.from({length:81},(_,j)=>(j?'L':'M')+(a+(b-a)*j/80)+' '+(y+sign*offset(j/80))).join(' ');
     const rungs=Array.from({length:14},(_,j)=>{
-      const x=a+(b-a)*j/14,dy=20*Math.sin(j*40/42);return path('M'+x+' '+(y-dy)+' V'+(y+dy),C.warm,{'stroke-width':1.7});
+      const x=a+(b-a)*j/14,dy=offset(j/14);return path('M'+x+' '+(y-dy)+' V'+(y+dy),C.warm,{'stroke-width':1.7});
     });
-    entity(key,...rungs,path(track(-1),color),path(track(1),color));
+    entity(key,...rungs,path(track(-1),color),path(track(1),other));
   }
   if(process==='replication'){
-    caption(v,320,34,'НАПРАВЛЕНИЕ СИНТЕЗА 5′ → 3′');
-    if(i===0){helix(87,555,138);entity('direction',text(52,106,'5′'),text(565,106,'3′'),text(52,183,'3′'),text(565,183,'5′'))}
+    v.classList.add('bio-replication');
+    if(i<4)caption(v,320,31,'Синтез 5′ → 3′');
+    if(i===0){helix(87,555,138);entity('direction',text(52,106,'3′'),text(565,106,'5′'),text(52,183,'5′'),text(565,183,'3′'))}
     else if(i===4){
-      helix(89,552,94,'DNA');helix(89,552,196,'DNA',C.new);
+      helix(89,552,94,'DNA',C.old,C.new);helix(89,552,196,'DNA',C.new,C.old);
+      for(const [x,color,name] of [[85,C.old,'Исходная цепь'],[353,C.new,'Новая цепь']]){
+        v.append(path('M'+x+' 57 h36',color,{'stroke-width':5}),text(x+47,62,name));
+      }
       entity('ligase',rect(286,174,55,42,'#735d36',C.warm),text(302,202,'Л'));
-      caption(v,320,257,'ДВЕ ДВОЙНЫЕ ЦЕПИ');
+      caption(v,320,257,'В каждой копии одна исходная цепь');
     }else{
       helix(396,551,139);
-      entity('helicase',oval(389,138,29,25,'#4b3b64',C.violet),text(380,144,'Х'));
-      entity('direction',path('M93 60 H321 M309 55 L321 60 L309 65',C.warm),text(59,64,'5′'),text(326,65,'3′'));
+      entity('helicase',oval(377,138,29,25,'#4b3b64',C.violet),text(369,145,'Х'));
+      entity('direction',text(56,106,'3′'),text(56,196,'5′'),
+        ...(i>=2?[path('M93 65 H321 M309 60 L321 65 L309 70',C.warm),text(59,69,'5′'),text(326,69,'3′')]:[]));
       entity('DNA',path('M87 102 H302 Q360 102 396 138'),path('M87 192 H302 Q360 192 396 138'));
       if(i>=2){
-        entity('primer',path('M106 119 H155',C.pink,{'stroke-width':8}));
+        entity('primer',path('M106 119 H155',C.pink,{'stroke-width':8}),
+          ...(i===3?[152,224,302].map(x=>path('M'+x+' 177 h10',C.pink,{'stroke-width':8})):[]));
         entity('leading',path('M155 119 H'+(i===2?243:345),C.new,{'stroke-width':6}));
         entity('polymerase',oval(i===2?237:339,119,24,17,'#3b5974',C.new),text(i===2?228:330,124,'П'));
       }
       if(i===3){
-        entity('lagging',path('M80 224 H331',C.warm,{'stroke-width':1.2,'stroke-dasharray':'5 5'}));
+        entity('lagging',text(59,223,'3′'),text(326,223,'5′'),...[96,170,245].map(x=>
+          path('M'+(x+54)+' 219 h-54 m10 -5 l-10 5 10 5',C.warm)));
         entity('okazaki',...[[96,152],[170,224],[245,302]].map(([a,b])=>path('M'+a+' 177 H'+b,C.new,{'stroke-width':6})));
-        caption(v,209,249,'КОРОТКИЕ УЧАСТКИ СИНТЕЗА');
+        caption(v,209,261,'Фрагменты Оказаки');
       }
     }
   }else if(process==='transcription'){

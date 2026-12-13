@@ -1,3 +1,4 @@
+import {mechanics} from './physics-apparatus-mechanics.js';
 import {svg} from './substance-ui.js';
 
 const ink = '#e9e9ff';
@@ -71,10 +72,51 @@ function projectile(root, height, distance) {
   label(root,420,24,'Дальность '+fmt(distance)+' м',gold,'end');
 }
 
-const renderers = {'mech-travel': travel, 'mech-lever': lever, 'mech-projectile': projectile};
+function floating(root,density,percentage){
+  const water=102,side=74,y=water-side*(1-percentage/100);
+  root.append(svg('rect',{x:40,y:water,width:360,height:186-water,fill:'#244b65'}));
+  line(root,40,water,400,water,blue,2);
+  root.append(svg('rect',{x:165,y,width:side,height:side,fill:'#805f4d',stroke:gold,'stroke-width':2}),
+    svg('rect',{x:166,y:water,width:side-2,height:Math.max(0,y+side-water-1),fill:'#457289',opacity:.8}));
+  const marker=261;line(root,marker,water,marker,y+side,gold,2);
+  for(const yy of [water,y+side])line(root,marker-4,yy,marker+4,yy,gold);
+  label(root,275,(water+y+side)/2+4,fmt(percentage)+' %',gold);
+  label(root,20,24,'Плотность бруска '+fmt(density)+' кг/м³');
+  label(root,220,204,'Тёмная часть погружена в воду',blue,'middle');
+}
+function collision(root,incoming,finalVelocity){
+  const car=(x,y,w,fill)=>{root.append(svg('rect',{x:x-w/2,y:y-14,width:w,height:13,fill,rx:3,stroke:ink}));
+    for(const dx of [-w/3,w/3])root.append(svg('circle',{cx:x+dx,cy:y,r:3.5,fill:ink}));};
+  function velocity(x,y,v){
+    if(Math.abs(v)<.00001){label(root,x,y,'v = 0',blue,'middle');return;}
+    const end=x+v*5,dir=Math.sign(v);
+    line(root,x,y,end,y,blue,2);root.append(svg('path',{d:'M'+(end-4*dir)+' '+(y-3)+' l'+(4*dir)+' 3 l'+(-4*dir)+' 3',stroke:blue,fill:'none'}));
+  }
+  label(root,15,28,'До удара');label(root,425,28,'Ось направлена вправо →',ink,'end');
+  line(root,28,82,412,82,'#616d84',2);
+  car(118,78,48,'#886645');car(310,78,32,'#61578d');velocity(118,46,3);velocity(310,46,incoming);
+  label(root,118,101,'2 кг · +3 м/с',gold,'middle');label(root,310,101,'1 кг · '+fmt(incoming)+' м/с',violet,'middle');
+  label(root,15,134,'После сцепления');
+  line(root,28,167,412,167,'#616d84',2);car(212,162,48,'#886645');car(252,162,32,'#61578d');velocity(246,131,finalVelocity);
+  label(root,220,199,'Общая скорость '+fmt(finalVelocity)+' м/с',blue,'middle');
+}
+function energy(root,height,speed){
+  const left=45,bottom=162,y=bottom-height*23,x=left+(5-height)*41;
+  line(root,left,47,250,bottom,'#a59bb0',3);line(root,left,bottom,251,bottom,'#73849c');
+  root.append(svg('circle',{cx:x,cy:y-7,r:7,fill:gold,stroke:'#ffe4b9'}));
+  label(root,15,23,'Спуск без трения');
+  label(root,15,193,'h = '+fmt(height)+' м · v = '+fmt(speed)+' м/с',gold);
+  const total=99,gravitational=total*height/5;
+  root.append(svg('rect',{x:330,y:44,width:32,height:total,fill:'#9b83d0'}),
+    svg('rect',{x:330,y:44,width:32,height:total-gravitational,fill:'#70bfd3'}));
+  label(root,295,175,'Eₖ',blue);label(root,330,175,'+');label(root,350,175,'Eₚ',violet);
+  label(root,342,198,'100 %',ink,'middle');
+}
+
+const renderers = {'mech-float':floating,'mech-stick-collision':collision,'mech-energy-descent':energy,'mech-travel': travel, 'mech-lever': lever, 'mech-projectile': projectile};
 export function draw(m, x, y) {
   const render = renderers[m.id];
-  if (!render) return null;
+  if (!render) return mechanics(m,x,y);
   const root = svg('svg', {viewBox:'0 0 440 210', role:'img', 'aria-label':m.title + '. ' + m.result + ' ' + fmt(y) + ' ' + m.resultUnit});
   render(root,x,y);
   return root;

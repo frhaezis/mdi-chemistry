@@ -85,8 +85,8 @@ const subjectList=value=>Array.isArray(value)&&value.length>0&&value.every(id=>s
   ?subjects.filter(id=>value.includes(id)):null;
 const requiredSubject=path=>{
   if(/^\/(?:physics[/-]|data\/physics-|art\/(?:lever\.svg|brand\/physics\.webp))/.test(path))return 'physics';
-  if(/^\/(?:biology-|data\/biology-|art\/(?:animal-cell-cutaway\.webp|cell\.svg|brand\/biology\.webp))/.test(path))return 'biology';
-  if(path.startsWith('/data/chemistry-ege-'))return 'chemistry';
+  if(/^\/(?:biology-|data\/biology-|art\/(?:animal-cell-cutaway\.webp|cell-atlas\.webp|cell\.svg|brand\/biology\.webp))/.test(path))return 'biology';
+  if(path.startsWith('/chemistry-')||path.startsWith('/data/chemistry-ege-'))return 'chemistry';
   if(/^\/(?:data\/(?:elements|isotopes|homework(?:-summary)?)\.json|data\/LICENSE-periodic\.md|(?:models|table-modes|substances|carbon-monoxide|ethene|sulfuric-orbitals|substance-(?:distance|electrons|geometry))\.js|art\/brand\/chemistry\.webp|about\/)/.test(path))return 'chemistry';
   return null;
 };
@@ -124,7 +124,7 @@ export function application(assets,catalog){
         }
         const asset=assets[assetPath];
         if(asset)return assetResponse(asset,method);
-        if(env.ASSETS && /^\/physics\/carousel\/(?:v2\/(?:cosmos\/)?)?[a-z0-9-]+\.webp$/.test(path)){
+        if(env.ASSETS && /^\/physics\/carousel\/(?:(?:v2\/(?:cosmos\/)?)?[a-z0-9-]+\.webp|v3\/[a-z0-9-]+\.(?:webp|jpg))$/.test(path)){
           const response=await env.ASSETS.fetch(request);
           const headers=new Headers(response.headers);
           headers.set('Cache-Control','private, no-store');
@@ -145,6 +145,32 @@ export function application(assets,catalog){
       const bucket=env.BUCKET;
       if(!bucket)return fail('Хранилище ещё не подключено.',503);
       const id=await keyFor(user.id);
+      const journal=path.match(/^\/api\/(biology|chemistry|physics)\/investigations$/);
+      if(journal){
+        const subject=journal[1];
+        if(!subjectsOf(user).includes(subject))return fail('Доступ к предмету не открыт.',403);
+        const key='investigations/v1/'+subject+'/'+id;
+        if(method==='GET')return json(await record(bucket,key)??{index:0,pages:{}});
+        if(method!=='POST')return fail('Метод недоступен.',405);
+        let input;try{input=await tinyJSON(request)}catch{return fail('Неверные данные.',400)}
+        const {index,revision,x,k,fit,points,prediction,essay,answers}=input;
+        const series=n=>n===0||n===1;
+        const short=(s,n)=>typeof s==='string'&&s.length<=n;
+        if(![0,1,2].includes(index)||!Number.isSafeInteger(revision)||revision<0||
+          !Number.isFinite(x)||!series(k)||typeof fit!=='boolean'||!short(prediction,600)||!short(essay,1600)||
+          !Array.isArray(answers)||answers.length>6||!answers.every(v=>short(v,48))||
+          !Array.isArray(points)||points.length>202||!points.every(p=>Array.isArray(p)&&p.length===2&&series(p[0])&&Number.isFinite(p[1]))){
+          return fail('Некорректная запись журнала.',400);
+        }
+        for(let retry=0;retry<5;retry++){
+          const existing=await readObject(bucket,key);
+          const pages=existing?.value.pages??{};
+          if((pages[index]?.revision??0)!==revision)return fail('Этот опыт изменён на другом устройстве. Скопируй свои ответы и обнови страницу.',409);
+          pages[index]={revision:revision+1,x,k,fit,points,prediction,essay,answers};
+          if(await bucket.put(key,JSON.stringify({pages,index}),{onlyIf:headersFor(existing)}))return json({revision:revision+1});
+        }
+        return fail('Повтори сохранение.',409);
+      }
       const course=courses.get(path);
       if(course){
         if(!subjectsOf(user).includes(course.subject))return fail('Доступ к предмету не открыт.',403);
@@ -169,6 +195,11 @@ export function application(assets,catalog){
       if(path.startsWith('/api/student/')){
         if(teacher)return fail('Войдите как ученик.',403);
         if(!subjectsOf(user).includes('chemistry'))return fail('Доступ к химии не открыт.',403);
+      }
+      if(path==='/api/teacher/students/password'&&method==='POST'){
+        let input;try{input=await tinyJSON(request)}catch{return fail('Неверные данные.',400)}
+        if(!input||typeof input!=='object')return fail('Неверные данные.',400);
+        return assignStudentPassword(env,user,input);
       }
       if(path==='/api/teacher/students/access'&&method==='POST'){
         let input;try{input=await tinyJSON(request)}catch{return fail('Неверные данные.',400)}

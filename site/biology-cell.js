@@ -1,7 +1,12 @@
+import {attachPractice} from './biology-cell-practice.js';
+import {dnaFragment} from './biology-dna.js';
+import {cellEnergy} from './biology-energy.js';
+import {bioHistory} from './biology-history.js';
 import {append,node,svg,text,canvas,hot,action,pressed,p,link,readout,controls} from './explorer-ui.js';
 import {cellTypes,structures,biologySources} from './data/biology-atlas.js';
 import {cellDelivery} from './biology-delivery.js';
-import {platePaint,paintCellTissue,detailedOrganelle} from './biology-plates.js';
+import {cutaway,plates,stagePoint} from './biology-cutaways.js';
+import {platePaint,detailedOrganelle} from './biology-plates.js';
 
 const palette={wall:'#bbe698',membrane:'#83e1a8',cytoplasm:'#75c8a9',ribosome:'#e9ca83',nucleoid:'#c3aeff',plasmid:'#f0a3b6',flagellum:'#8fe3be',archaellum:'#e0d19a',nucleus:'#d6b7ff',envelope:'#d6b7ff',pore:'#f5d889',nucleolus:'#f2a6d8',chromatin:'#c1d9ff',chromosome:'#d6b7ff',dna:'#a8d7ff',mitochondrion:'#ffb38a',er:'#8fd6f3',golgi:'#ed9dbb',cytoskeleton:'#a3dfc5',vesicle:'#d8eb98',chloroplast:'#c1f180',vacuole:'#9fddc4',lysosome:'#f0ce84'};
 const line=(d,attrs={})=>svg('path',{d,fill:'none','stroke-width':2,'stroke-linecap':'round','stroke-linejoin':'round',...attrs});
@@ -62,30 +67,6 @@ export function organelle(id){
   return g;
 }
 
-const euk=[
-  ['nucleus',298,183,0,1.5],['envelope',252,169],['pore',297,144],['nucleolus',313,189],['chromatin',282,192],
-  ['mitochondrion',490,139],['mitochondrion',285,312,-20],['er',415,270],['golgi',515,215],
-  ['ribosome',403,320],['ribosome',464,83],['cytoskeleton',319,82],['vesicle',544,291]
-];
-const layouts={
-  bacterium:[['nucleoid',349,201,0,1.5],['plasmid',477,176],['ribosome',280,250],['ribosome',415,258],['ribosome',438,148],['flagellum',605,211,0,1.5]],
-  archaeon:[['nucleoid',340,199,0,1.3],['plasmid',465,235],['ribosome',273,253],['ribosome',419,151],['ribosome',433,278],['archaellum',584,192,-19,1.3]],
-  animal:[...euk,['lysosome',465,343]],
-  plant:[['vacuole',425,223,-4,2.38],['nucleus',245,213,-5,1.62],['envelope',188,201],['pore',239,165],
-    ['nucleolus',265,218],['chromatin',228,232],['er',262,282,-2,1.25],['golgi',557,273,16,1.18],
-    ['mitochondrion',311,118,-19,1.15],['mitochondrion',524,335,12],['chloroplast',196,128,-23,1.05],
-    ['chloroplast',588,137,19,1.15],['chloroplast',288,344,6,1.02],['ribosome',219,307],['ribosome',409,105],
-    ['vesicle',598,297],['cytoskeleton',478,111]],
-  fungus:[...euk,['vacuole',397,169,0,.84]]
-};
-const boundaries={
-  bacterium:'M172 188 Q172 106 265 106 H483 Q569 106 569 196 Q569 277 483 293 H269 Q172 289 172 188Z',
-  archaeon:'M188 160 Q199 123 278 101 Q364 72 445 111 Q536 109 555 159 Q584 224 530 277 Q477 318 388 302 Q300 329 227 276 Q177 229 188 160Z',
-  animal:'M142 184 Q144 95 264 64 Q378 30 460 69 Q565 76 596 150 Q653 218 589 298 Q552 377 427 369 Q327 398 238 358 Q130 326 142 184Z',
-  plant:'M139 84 Q147 56 181 59 L610 61 Q646 61 646 96 V340 Q645 372 609 375 L177 374 Q139 372 139 337Z',
-  fungus:'M143 189 C143 101 224 66 367 65 C495 54 597 101 606 197 C614 277 563 351 444 364 C257 398 147 310 143 189Z'
-};
-
 // Coordinates refer to the unlabelled source plate and remain fixed between interactions.
 const animalArt='art/animal-cell-cutaway.webp';
 const animalSites={
@@ -111,25 +92,82 @@ function animalPlate(select){
   return g;
 }
 
-export function cellPicture(type,small=false){
-  const g=svg('g');
-  const kit=platePaint(g);
-  g.append(paintCellTissue(type,boundaries[type],kit,!small));
-  for(const [id,x,y,r=0,s=1] of layouts[type].filter(([id])=>!['pore','envelope','nucleolus','chromatin'].includes(id))){
-    const n=detailedOrganelle(id,kit.ink)??organelle(id);n.setAttribute('transform','translate('+x+' '+y+') rotate('+r+') scale('+s+')');g.append(n);
-  }
-  return g;
+export function structurePoint(type,id,instance){
+  if(type==='animal')return platePoint(animalSites[id]);
+  const sites=plates[type].sites;
+  const entry=sites[instance]?.[0]===id?sites[instance]:sites.find(([part])=>part===id);
+  return stagePoint(type,entry.slice(1,3));
 }
 export function cellThumbnail(type){
-  const s=canvas('122 48 552 340',cellTypes[type].name,'bio-thumbnail');s.append(cellPicture(type,true));return s;
+  const animal=type==='animal';
+  const s=canvas(animal?'0 0 760 520':'0 0 760 425',cellTypes[type].name,'bio-thumbnail');
+  s.append(animal?svg('image',{href:animalArt,x:34,width:692,height:519}):cutaway(type));
+  return s;
 }
-export function createCellLab(modelHost,dialog,jump){
+// The map follows the five specific specimens shown here, not all lineages.
+const contrasts=[
+  ['Где ДНК?',[
+    ['nucleoid','ДНК в нуклеоиде без ядерной оболочки.'],
+    ['nucleoid','ДНК в нуклеоиде. У многих архей с ней связаны гистоны.'],
+    ['nucleus','Основная часть ДНК в ядре. Своя ДНК есть и у митохондрий.'],
+    ['nucleus','Основная часть ДНК в ядре. Своя ДНК есть у митохондрий и хлоропластов.'],
+    ['nucleus','Основная часть ДНК в ядре. У митохондрий есть свой геном.']
+  ]],
+  ['Оболочки',[
+    ['wall','Снаружи от мембраны видна стенка с пептидогликаном.'],
+    ['wall','Показан поверхностный слой из белков. Бактериального пептидогликана нет.'],
+    ['membrane','Наружная граница — плазматическая мембрана. Стенки нет.'],
+    ['wall','Снаружи от мембраны находится стенка с волокнами целлюлозы.'],
+    ['wall','Стенка содержит глюканы и хитин.']
+  ]],
+  ['Дыхательная цепь',[
+    ['membrane','В плазматической мембране. Митохондрий нет.'],
+    ['membrane','В мембране этой аэробной археи. Митохондрий нет.'],
+    ['mitochondrion','На складках внутренней мембраны митохондрии.'],
+    ['mitochondrion','Внутренняя мембрана митохондрии. Хлоропласты выполняют другую работу.'],
+    ['mitochondrion','При аэробном дыхании — на внутренней мембране митохондрии.']
+  ]],
+  ['Синтез белка',[
+    ['ribosome','Рибосомы 70S в цитоплазме. Трансляция может начаться ещё во время транскрипции.'],
+    ['ribosome','Рибосомы 70S. Некоторые компоненты сходны с эукариотическими.'],
+    ['ribosome','Рибосомы 80S в цитозоле, в том числе на шероховатой ЭПР.'],
+    ['ribosome','Рибосомы 80S в цитозоле. В хлоропластах и митохондриях есть собственные рибосомы.'],
+    ['ribosome','Рибосомы 80S в цитозоле. Как и в других клетках с ядром, мРНК выходит через поры.']
+  ]]
+];
+function compareCells(dialog,visit){
+  dialog.open({title:'Сравнение клеток',kicker:'ПЯТЬ ПРИМЕРОВ · МАСШТАБЫ РАЗЛИЧАЮТСЯ',content(){
+    const grid=node('div','bio-contrasts');
+    const ids=['bacterium','archaeon','animal','plant','fungus'];
+    const buttons=contrasts.map(([name],i)=>action(name,()=>paint(i)));
+    function paint(index){
+      buttons.forEach((b,i)=>pressed(b,i===index));
+      grid.replaceChildren(...ids.map((type,i)=>{
+        const [part,description]=contrasts[index][1][i];
+        const image=cellThumbnail(type);
+        const [cx,cy]=structurePoint(type,part);
+        image.append(circle(cx,cy,32,{fill:'none',stroke:'#132222','stroke-width':12}),
+          circle(cx,cy,32,{fill:'none',stroke:'#ffed93','stroke-width':6}));
+        const open=action(cellTypes[type].label,()=>{dialog.close();visit(type,part)});
+        image.setAttribute('aria-hidden','true');
+        open.prepend(image);
+        return append(node('div'),open,node('strong','',structures[part][0]),p(description));
+      }));
+    }
+    paint(0);
+    return [controls('Признак сравнения',...buttons),grid,link(...biologySources.cells),link(...biologySources.prok)];
+  }});
+}
+
+export function createCellLab(modelHost,dialog,jump,course){
   let type='animal',selected=null,zoom=1,selectedTool,scene,stageSVG;
-  const delivery=cellDelivery();
+  const delivery=cellDelivery(),energy=cellEnergy();
+  if(course)attachPractice(dialog,course,delivery,energy);
+  let requestedProcess=null;
   let focusLayer=null, engaged=null, opener=null;
-  const layout=()=>layouts[type];
-  const nuclearParts=['envelope','pore','nucleolus','chromatin'];
-  const visibleIDs=()=>['membrane','cytoplasm',...(type==='animal'?[]:['wall']),...new Set(layout().map(x=>x[0]))];
+  let selectedInstance;
+  const visibleIDs=()=>type==='animal'?['membrane','cytoplasm',...Object.keys(animalSites).filter(id=>!['membrane','cytoplasm'].includes(id))]:
+    [...new Set(plates[type].sites.map(([id])=>id))];
   function openStructure(which){
     const [title,structure,job,limit]=structures[which];
     dialog.open({title,kicker:'КЛЕТКА · '+cellTypes[type].name,content(){
@@ -138,30 +176,41 @@ export function createCellLab(modelHost,dialog,jump){
       const drawing=detailedOrganelle(which,kit.ink)??organelle(which);
       drawing.setAttribute('transform',isNucleus?'translate(303 142) scale(3.12)':'translate(180 79) scale(2.4)');if(!isChromatin)box.append(drawing);
       if(isNucleus){
-        for(const [part,x,y,tx,ty] of [['envelope',192,88,21,46],['pore',316,54,462,46],['nucleolus',338,156,473,223],['chromatin',263,153,24,237]]){
+        box.setAttribute('viewBox','0 -53 620 392');
+        for(const [part,x,y,tx,ty] of [['envelope',192,88,24,-6],['pore',316,54,430,-6],['nucleolus',338,156,461,311],['chromatin',263,153,24,311]]){
           const item=hot(svg('g',{'data-nuclear-structure':part}),structures[part][0],()=>openStructure(part));
-          const left=tx<303,end=left?tx+133:tx-10,anchor=text(tx,ty,structures[part][0],'bio-cut-label');
+          const left=tx<303,end=left?tx+(part==='envelope'?214:134):tx-10,anchor=text(tx,ty,structures[part][0],'bio-cut-label');
           item.append(line('M'+x+' '+y+' L'+(left?x-23:x+23)+' '+(ty-5)+' H'+end,{stroke:'#dbb9e8','stroke-width':1}),
             circle(x,y,13,{fill:'transparent'}),circle(x,y,4,{fill:palette[part],stroke:'#f7edff','stroke-width':1.2}),
-            svg('rect',{x:tx-6,y:ty-17,width:145,height:25,rx:4,fill:'transparent'}),anchor);
+            svg('rect',{x:tx-6,y:ty-39,width:left?213:157,height:61,rx:4,fill:'transparent'}),anchor);
           box.append(item);
         }
       }
       if(isChromatin){
-        const thread=line('M51 135 C80 115 110 169 143 149 S194 112 225 145 S273 164 305 142',{'stroke':'#b9dbe9','stroke-width':4});
-        box.append(thread,line('M304 144 C336 148 341 202 394 202 H550',{'stroke':'#e0ca91','stroke-width':1.4,'stroke-dasharray':'4 5'}));
-        for(const [x,y] of [[109,145],[165,137],[218,143],[270,150]]){
-          box.append(circle(x,y,16,{fill:kit.ink('nucleo'),stroke:'#e6abcc','stroke-width':1.15}),
-            line('M'+(x-18)+' '+(y+6)+' q-4 -14 14 -14 t15 14 q-6 10-19 6',{'stroke':'#bbdfed','stroke-width':1.8}));
+        box.setAttribute('viewBox','0 0 430 262');
+        box.classList.add('bio-thread');
+        const strand='#acdffa';
+        box.append(text(18,26,'ДНК вокруг гистонов','bio-cut-label'));
+        const centers=[[55,80],[156,68],[262,87],[365,68]];
+        let last=[12,94];
+        for(const [x,y] of centers){
+          box.append(line('M'+last.join(' ')+' Q'+(x-43)+' '+(y-12)+' '+(x-27)+' '+y,{stroke:strand,'stroke-width':3}));
+          const core=svg('g',{transform:'translate('+x+' '+y+') rotate(-17)'});
+          for(const d of [-5,5])core.append(ellipse(0,d,28,13,{stroke:strand,fill:'none','stroke-width':3}));
+          for(const [i,[a,b]] of [[-13,-8],[0,-11],[13,-8],[-14,6],[0,9],[14,6],[-6,-1],[7,1]].entries()){
+            core.append(circle(a,b,10,{fill:kit.ink('nucleo'),stroke:i<6?'#c986ac':'#f1bbcf','stroke-width':1}));
+          }
+          for(const d of [-5,5])core.append(line('M-28 '+d+' C-28 '+(d+18)+' 28 '+(d+18)+' 28 '+d,{stroke:strand,'stroke-width':3}));
+          box.append(core);last=[x+26,y-7];
         }
-        box.append(text(75,84,'ДНК, намотанная на белки','bio-cut-label'),text(116,204,'Нуклеосомы','bio-cut-label'),
-          line('M167 187 V158',{'stroke':'#e0ca91','stroke-width':1}));
-        const target=hot(svg('g',{transform:'translate(470 135)','data-chromatin-dna':''}),'Развернуть участок ДНК',()=>openStructure('dna'));
-        const dna=organelle('dna');dna.setAttribute('transform','scale(2.15)');
-        target.append(svg('rect',{x:-91,y:-42,width:182,height:82,rx:11,fill:'#132927',stroke:'#c7c893'}),dna);
-        box.append(target,text(425,84,'Участок ДНК','bio-cut-label'),text(395,238,'Нажми, чтобы развернуть','bio-cut-label'));
+        box.append(line('M391 61 Q418 46 414 103 Q411 127 351 127 H286 V149',{stroke:strand,'stroke-width':3}),
+          line('M55 108 V126 H66',{stroke:'#ffe4ad','stroke-width':1.4}),text(73,132,'Нуклеосома','bio-cut-label'));
+        const target=hot(svg('g',{'data-chromatin-dna':''}),'Развернуть участок ДНК',()=>openStructure('dna'));
+        const dna=organelle('dna');dna.setAttribute('transform','translate(288 192) scale(2.6)');
+        target.append(svg('rect',{x:174,y:151,width:228,height:82,rx:14,fill:'#132927',stroke:'#c7c893'}),dna);
+        box.append(target,text(18,183,'Участок ДНК','bio-cut-label'),text(18,211,'Развернуть →','bio-cut-label'));
       }
-      const content=[box,readout('СТРОЕНИЕ','Из чего состоит',structure),readout('ФУНКЦИЯ','Что делает',job),p(limit)];
+      const content=[box,readout('СТРОЕНИЕ','Из чего состоит',structure),readout('ФУНКЦИЯ','Что делает',job),p(limit),bioHistory(()=>which==='wall'&&type!=='plant'?[type,which]:which)];
       if(which==='wall'&&cellTypes[type].wall)content.splice(2,0,p('В выбранном примере: '+cellTypes[type].wall+'.'));
       const related={
         nucleus:['chromatin','chromosome','dna','envelope','pore','nucleolus'],
@@ -169,28 +218,9 @@ export function createCellLab(modelHost,dialog,jump){
         chromosome:['dna','chromatin'],nucleoid:['dna'],plasmid:['dna']
       }[which]??[];
       const buttons=related.map(id=>action(structures[id][0],()=>openStructure(id)));
-      if(['nucleus','chromatin','chromosome','dna','nucleoid'].includes(which))buttons.push(action('К ДНК и репликации →',()=>{dialog.close();jump('molecule','replication')}));
-      if(which==='ribosome')buttons.push(action('К трансляции →',()=>{dialog.close();jump('molecule','translation')}));
-      if(which==='dna'){
-        const slider=node('input');slider.type='range';slider.min='1';slider.max='4';slider.value='1';slider.setAttribute('aria-label','Развернуть фрагмент ДНК');
-        const status=p('Короткий фрагмент');status.setAttribute('role','status');
-        const reveal=()=>{
-          const count=Number(slider.value),pairs=3+count*2,sequence='АТГЦАГТЦАГЦ',comp={А:'Т',Т:'А',Г:'Ц',Ц:'Г'};
-          const a=180-(pairs-1)*11,b=180+(pairs-1)*11;
-          box.replaceChildren(line('M'+(a-8)+' 54 H'+(b+8),{stroke:'#a8d7ff','stroke-width':3}),
-            line('M'+(a-8)+' 103 H'+(b+8),{stroke:'#bfdb94','stroke-width':3}),
-            text(a-29,58,'5′'),text(a-29,107,'3′'),text(b+19,58,'3′'),text(b+19,107,'5′'));
-          for(let index=0;index<pairs;index++){
-            const x=a+index*22,base=sequence[index];
-            const letters=[text(x,51,base),text(x,120,comp[base])];
-            for(const t of letters)t.setAttribute('text-anchor','middle');
-            box.append(line('M'+x+' 61 V96',{stroke:'#f9dbaa','stroke-width':1.4,'stroke-dasharray':base==='Г'||base==='Ц'?'2 3':'5 4'}),...letters);
-          }
-          status.textContent=pairs+' пар оснований · '+count+' из 4';
-        };
-        slider.addEventListener('input',reveal);reveal();
-        content.push(append(node('label','ex-slider'),node('span','','Развернуть фрагмент двойной цепи'),slider),status);
-      }
+      if(['nucleus','chromatin','chromosome','dna','nucleoid'].includes(which))buttons.push(action('К ДНК и репликации →',()=>{jump('molecule','replication',dialog.suspend())}));
+      if(which==='ribosome')buttons.push(action('К трансляции →',()=>{jump('molecule','translation',dialog.suspend())}));
+      if(which==='dna')content.splice(1,0,...dnaFragment(box));
       if(buttons.length)content.push(controls('Связанные структуры и процессы',...buttons));
       content.push(link(...biologySources[which==='dna'?'dna':['nucleoid','plasmid','archaellum','flagellum'].includes(which)?'prok':'cells']));
       return content;
@@ -207,11 +237,12 @@ export function createCellLab(modelHost,dialog,jump){
       event.preventDefault();event.stopPropagation();closeReadout(true);
     }
   });
-  function select(id,open=true){
+  function select(id,open=true,instance){
+    if(open||!id)selectedInstance=instance;
     if(open&&id!==selected)opener=document.activeElement;
     selected=id;
     for(const n of modelHost.querySelectorAll('[data-structure]')){
-      const active=n.dataset.structure===id;n.classList.toggle('is-chosen',active);pressed(n,active);
+      const active=n.dataset.structure===id&&(selectedInstance==null||!n.hasAttribute("data-instance")||Number(n.dataset.instance)===selectedInstance);n.classList.toggle('is-chosen',active);pressed(n,active);
     }
     if(selectedTool){
       selectedTool.hidden=!id;
@@ -223,11 +254,8 @@ export function createCellLab(modelHost,dialog,jump){
       }else selectedTool.replaceChildren();
     }
     if(id&&focusLayer&&!(type==='animal'&&['pore','cytoskeleton'].includes(id))){
-      const ids=layout();
-      const index=ids.findIndex(e=>e[0]===id);
-      const entry=index<0?null:ids[index];
       const animal=type==='animal',center=animal?260:212;
-      const [sx,sy]=animal?platePoint(animalSites[id]):entry?entry.slice(1,3):id==='wall'?[148,118]:id==='membrane'?[147,186]:[404,226];
+      const [sx,sy]=structurePoint(type,id,selectedInstance);
       const x=380+(sx-380)*zoom,y=center+(sy-center)*zoom;
       const left=x<385,tx=left?16:744,tip=left?75:685,knee=left?124:639,ty=Math.max(68,Math.min(animal?454:354,y+25));
       const mark=text(tx,ty-6,structures[id][0],'bio-cut-label');mark.setAttribute('text-anchor',left?'start':'end');
@@ -249,23 +277,10 @@ export function createCellLab(modelHost,dialog,jump){
       scene.append(plate);
     }
     else{
-      const bound=boundaries[type],kit=platePaint(svgModel);
-      const shape=svg('path',{d:bound,fill:'transparent',stroke:'none'});
-      const cyt=hot(svg('g',{'data-structure':'cytoplasm'}),structures.cytoplasm[0],()=>select('cytoplasm'));
-      cyt.append(shape);
-      scene.append(paintCellTissue(type,bound,kit),cyt);
-      for(const id of ['wall','membrane']){
-        const edge=hot(svg('g',{'data-structure':id}),structures[id][0],()=>select(id));
-        edge.append(svg('path',{d:bound,fill:'none',stroke:'transparent','stroke-width':id==='wall'?9:5,
-          transform:id==='wall'?'translate(-13 -7) scale(1.035)':'',class:'bio-cell-edge'}));scene.append(edge);
-      }
-      layout().forEach(([id,x,y,r=0,s=1],i)=>{
-        const g=svg('g',{'data-structure':id,'data-instance':i,class:'bio-organelle',transform:'translate('+x+' '+y+') rotate('+r+') scale('+s+')'});
-        if(nuclearParts.includes(id))g.append(circle(0,0,12,{fill:'transparent'}),circle(0,0,3.8,{fill:palette[id],stroke:'#f5e5ff','stroke-width':1}));
-        else g.append(svg('rect',{x:-18,y:-16,width:36,height:32,rx:13,fill:'transparent',stroke:'none'}),detailedOrganelle(id,kit.ink)??organelle(id));
-        scene.append(hot(g,structures[id][0],()=>select(id)));
-      });
+      svgModel.classList.add('bio-atlas-plate');
+      scene.append(cutaway(type,select));
     }
+    scene.append(energy.layer);
     focusLayer=svg('g',{'aria-hidden':'true','pointer-events':'none'});
 
     const plateTitle=text(23,29,config.name.toUpperCase(),'bio-plate-caption');
@@ -287,23 +302,53 @@ export function createCellLab(modelHost,dialog,jump){
     }));
     selectedTool=node('aside','ex-readout bio-cell-overlay');selectedTool.setAttribute('aria-label','Выбранная структура');
     const stage=append(node('div','bio-cell-stage'),svgModel,selectedTool);
-    const toolbar=append(node('div','bio-cell-toolbar'),controls('Тип клетки',...types),
+    const compare=action('Сравнить клетки',()=>{
+      energy.pause();delivery.pause();
+      compareCells(dialog,(next,part)=>{
+        choose(next);selectedInstance=undefined;select(part);
+      });
+    });
+    const toolbar=append(node('div','bio-cell-toolbar'),controls('Тип клетки',...types),compare,
       controls('Масштаб разреза',action('− Отдалить',()=>setZoom(-.2)),zoomStatus,action('+ Приблизить',()=>setZoom(.2)),
         action('Сброс масштаба',()=>setZoom(1-zoom))));
-    const routeToggle=action('Синтез и доставка фермента',()=>{
-      const opening=delivery.panel.hidden;
-      if(opening){closeReadout();delivery.open();}
-      else delivery.close();
-      pressed(routeToggle,opening);
-    });
-    if(animal)toolbar.append(controls('Процессы клетки',routeToggle));
+    const alternative=node('section','bio-process-alternative');alternative.hidden=true;
+    const deliveryButton=action('Синтез и доставка фермента',()=>setProcess(requestedProcess==='delivery'?null:'delivery'));
+    const energyButton=action('Энергетический обмен',()=>setProcess(requestedProcess==='energy'?null:'energy'));
+    function setProcess(next){
+      modelHost.classList.toggle('bio-route-active',animal&&next==='delivery');
+      delivery.close();energy.close();alternative.hidden=true;closeReadout();requestedProcess=next;
+      if(next==='energy')energy.open(type);
+      if(next==='delivery'){
+        if(animal){
+          delivery.open();
+          requestAnimationFrame(()=>{if(!delivery.panel.hidden)modelHost.scrollIntoView({block:'start'});});
+        }
+        else{
+          const euk=type==='fungus'||type==='plant';
+          const explanation=euk?'У этой клетки есть ядро, ЭПР и аппарат Гольджи. Многие расщепляющие ферменты доставляются в вакуоль. У таких грузов иные сигналы сортировки; показанный для животной клетки маршрут с маннозо-6-фосфатом сюда переносить нельзя.':'У этой клетки нет ядра, аппарата Гольджи и лизосом. Синтез белков идёт на рибосомах в цитоплазме. Здесь можно рассмотреть рибосому, а полный маршрут фермента проследить в животной клетке.';
+          alternative.replaceChildren(node('h3','',euk?'Литическая вакуоль':'Белок без лизосомного маршрута'),p(explanation),
+            controls('Сравнить маршруты',action(euk?'Рассмотреть вакуоль':'Рассмотреть рибосому',()=>openStructure(euk?'vacuole':'ribosome')),
+              action('Проследить путь в животной клетке',()=>{requestedProcess='delivery';choose('animal')})));
+          alternative.hidden=false;
+        }
+      }
+      pressed(energyButton,next==='energy');pressed(deliveryButton,next==='delivery');
+    }
+    delivery.panel.querySelector('.bio-delivery-footer .bio-route-exit')?.remove();
+    const exitRoute=action('Закрыть маршрут',()=>{setProcess(null);deliveryButton.focus()});
+    exitRoute.classList.add('bio-route-exit');delivery.panel.querySelector('.bio-delivery-footer').append(exitRoute);
+    toolbar.append(controls('Процессы клетки',energyButton,deliveryButton));
     const index=append(node('details','bio-cell-index'),node('summary','','Указатель структур'),strip);
-    const hint=p('Нажми на структуру, чтобы рассмотреть её. Размеры условны.');
-    modelHost.replaceChildren(stage,toolbar,...(animal?[delivery.panel]:[]),append(node('div','bio-cell-footnote'),hint,index));
+    const history=bioHistory(()=>selected?[selected,type]:type);
+    const hint=p((plates[type]?.caption??'')+' Нажми на структуру, чтобы рассмотреть её. Размеры условны.');
+    modelHost.classList.remove("bio-route-active");
+    modelHost.replaceChildren(stage,toolbar,energy.panel,...(animal?[delivery.panel]:[alternative]),append(node('div','bio-cell-footnote'),hint,history,index));
+    if(requestedProcess)setProcess(requestedProcess);
+    else{pressed(energyButton,false);pressed(deliveryButton,false);}
     select(selected,false);
   }
   function choose(id){
-    if(type!==id||!stageSVG){delivery.close();type=id;zoom=1;engaged=null;selected=null;opener=null;draw()}
+    if(type!==id||!stageSVG){delivery.close();energy.close();type=id;zoom=1;engaged=null;selected=null;opener=null;draw()}
   }
-  return {choose,draw,openStructure,pause:delivery.pause};
+  return {choose,draw,openStructure,pause(){delivery.pause();energy.pause()}};
 }

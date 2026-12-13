@@ -40,19 +40,41 @@ export function explorerDialog(cls=''){
   let start,stack=[];
   dialog.setAttribute('aria-labelledby',id);
   dialog.addEventListener('click',event=>{if(event.target===dialog)dialog.close()});
-  dialog.addEventListener('close',()=>{stack=[];if(start?.isConnected)start.focus({preventScroll:true})});
+  dialog.addEventListener('close',()=>{if(dialog.open)return;stack=[];if(start?.isConnected)start.focus({preventScroll:true})});
   const body=node('div','ex-dialog-body');
   dialog.append(body);document.body.append(dialog);
+  function remember(){
+    const current=stack.at(-1);
+    current.scroll=dialog.scrollTop;
+    current.focus=document.activeElement;
+  }
   function paint(){
     const current=stack.at(-1),title=node('h3','',current.title);title.id=id;
     const close=action('×',()=>dialog.close());close.classList.add('ex-dialog-close');close.setAttribute('aria-label','Закрыть карточку');
+    if(cls==='bio-explorer-dialog')current.nodes??=current.content();
+    else current.nodes=current.content();
+    const path=stack.slice(0,-1).map(s=>s.title);
+    const trail=cls==='bio-explorer-dialog'&&path.length?' · '+path.slice(-3).join(' → '):'';
     body.replaceChildren(close,...(stack.length>1?[action('← Назад',()=>{stack.pop();paint()})]:[]),
-      node('p','ex-kicker',current.kicker),title,...current.content());
-    close.focus({preventScroll:true});dialog.scrollTop=0;
+      node('p','ex-kicker',current.kicker+trail),title,...current.nodes);
+    (current.focus?.isConnected?current.focus:close).focus({preventScroll:true});
+    dialog.scrollTop=current.scroll??0;
   }
   return {open(make){
-    if(!dialog.open){start=document.activeElement;stack=[make];dialog.showModal()}else stack.push(make);
+    if(!dialog.open){start=document.activeElement;stack=[make];dialog.showModal()}else {
+      remember();
+      stack.push(make);
+    }
     paint();
+  },suspend(){
+    remember();
+    const saved=stack,origin=start,top=window.scrollY;
+    dialog.close();
+    return {title:saved.at(-1).title,restore(){
+      stack=saved;start=origin;
+      window.scrollTo({top,behavior:'instant'});
+      dialog.showModal();paint();
+    }};
   },close(){if(dialog.open)dialog.close()}};
 }
 export function stepper(read,write,count,redraw,delay=1250){

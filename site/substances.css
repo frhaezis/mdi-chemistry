@@ -199,9 +199,18 @@
 @media(max-width:1120px){
   .is-comparing .bond-result-layout{grid-template-columns:minmax(0,1fr)}
 }
+.substance-jumps{display:none}
 @media(max-width:640px){
+  .is-comparing .substance-compare-header{position:sticky;top:0;z-index:5;background:var(--panel,#151f31);padding:7px;gap:6px}
+  .is-comparing .substance-compare-header h2{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+  .is-comparing .substance-jumps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;flex:1;min-width:0}
+  .is-comparing .substance-compare-header button{font-size:.88rem;padding:.38rem;min-height:44px;min-width:0}
+  .is-comparing .substance-compare-header>button{max-width:36%}
+  .substance-jumps button{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .substance-jumps button[aria-current=true]{border-color:#85dbc0;background:#234b40;color:#e6fff6}
+  .is-comparing{scroll-padding-top:72px}
   .is-comparing .substance-compare-panels{grid-template-columns:minmax(0,1fr)}
-  .is-comparing .substance-card{max-height:65dvh}
+  .is-comparing .substance-card{max-height:min(80dvh,calc(100dvh - 144px))}
 }
 
 .substance-views .substance-mode-tabs{

@@ -1,0 +1,30 @@
+.iv-picker,.iv-study input:not([type=range]),.iv-study textarea{border:1px solid #426080;color:#f1f6ff;background:#0a1728;border-radius:9px;padding:.65rem;font:inherit;min-width:0;max-width:100%}
+.iv-picker{margin:12px 0;width:min(100%,36rem)}
+.iv-study{display:grid;gap:12px;min-width:0}
+.iv-study *{box-sizing:border-box}
+.iv-study textarea,.iv-study input[type=range]{display:block;width:100%;margin-top:7px;accent-color:#96ebdf}
+.iv-study input[type=range]{min-height:32px}
+.iv-study input:not([type=range]){width:9rem}
+.iv-grid{display:grid;grid-template-columns:1.13fr 1fr;align-items:start;gap:1rem}
+.iv-analysis,.iv-instrument{display:grid;gap:.8rem;min-width:0;border:1px solid #354c65;border-radius:16px;padding:clamp(10px,1.4vw,20px);background:#101f33}
+.iv-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.iv-study .tool-btn[aria-pressed=true]{color:#70ead6;border-color:currentColor;background:#153736}
+.iv-instrument>.iv-row:first-child button:nth-child(2)[aria-pressed=true]{color:#ffbf72;background:#392822}
+.iv-study output{font-size:1.07rem;font-variant-numeric:tabular-nums;font-weight:650}
+.iv-chart svg{width:100%;display:block;background:radial-gradient(ellipse at 42% 0%,#152e42,#081121);border-radius:12px}
+.iv-log{max-height:210px;overflow:auto}
+.iv-log table{width:100%;font-size:.87rem;text-align:left;border-spacing:5px}
+.iv-study summary{color:#afd3ff;cursor:pointer;padding:6px 0}
+.iv-analysis section{border-block-start:1px solid #354c65;padding-top:1rem;display:grid;gap:.6rem;justify-items:start}
+.iv-analysis label{line-height:1.45}
+.iv-analysis label .iv-row{margin-top:8px}
+.iv-feedback{color:#ffd697}.iv-feedback[data-ok=true]{color:#8fe7c5}
+.iv-study p{margin:0;line-height:1.5}
+@media(max-width:840px){.iv-grid{grid-template-columns:minmax(0,1fr)}.iv-study{grid-template-columns:minmax(0,1fr)}}
+.iv-evidence[open]{background:#09172a;border:1px solid #335775;border-radius:12px;padding:12px}
+.iv-evidence[open],.iv-evidence>div:not(.iv-row){display:grid;gap:12px;min-width:0}
+.iv-evidence svg{display:block;width:100%;max-width:560px}
+.iv-evidence summary{font-weight:650}
+.iv-evidence .iv-feedback:empty{display:none}
+.iv-evidence[open]>p,.iv-evidence[open]>.iv-row,.iv-evidence[open]>div{margin-top:10px}
+.iv-evidence .tool-btn{min-height:44px}

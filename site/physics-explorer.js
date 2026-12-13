@@ -1,3 +1,6 @@
+import {cosmosStories} from './physics-cosmos-stories.js';
+import {historyButton} from './discovery.js';
+import stories from './physics-history-c.js';
 import {append,node,p,svg,text,canvas,hot,action,pressed,controls,readout,link,explorerDialog} from './explorer-ui.js';
 import {epochs,cosmos,physicsSources} from './data/physics-atlas.js';
 import {cosmosArt,cosmoBackdrop,cosmosCardArt} from './physics-scenes.js';
@@ -14,6 +17,7 @@ export function mountPhysics(root){
   const scenes=node('div','physics-carousel-scenes');
   const variants=[
     {label:'Версия 2',path:'./physics/carousel/v2/index.html'},
+    {label:'Версия 3 · От берега к Вселенной',path:'./physics/carousel/v3/index.html'},
     {label:'Версия 1',path:'./physics/carousel/index.html'}
   ];
   function showVersion(active){
@@ -34,6 +38,7 @@ export function mountPhysics(root){
     version.button=action(version.label,()=>showVersion(version));
     versions.append(version.button);
   }
+  versions.append(historyButton(()=>stories.universe));
   root.before(versions,scenes);
   showVersion(variants[0]);
   const dialog=explorerDialog('physics-explorer-dialog');
@@ -53,6 +58,7 @@ export function mountPhysics(root){
       const currentEpoch=epochs.find(e=>e.id===selected);
       return [cosmosCardArt(c.art,key=>{recombinationPick=key;open(key,false)},id,recombinationPick),
         ...(id==='recombination'&&recombinationPick?[p('На схеме выделен объект «'+cosmos[recombinationPick].title+'».')]:[]),
+        historyButton(()=>cosmosStories[id]),
         readout('ЧТО ПРОИСХОДИТ',c.title,c.description),
         readout('ОРИЕНТИР','Свойства и величины',c.fact),
         ...(currentEpoch?[p('Открыто из эпохи «'+currentEpoch.label+'».')]:[]),related,
@@ -153,7 +159,7 @@ export function mountPhysics(root){
   });
   const all=action('Вся хронология',reset),out=action('− Отдалить',zoomOut),inBtn=action('+ Приблизить',zoom);
   const position=node('output','ex-scale');
-  tools.append(all,out,position,inBtn);
+  tools.append(all,out,position,inBtn,historyButton(()=>cosmosStories[object]??cosmosStories[selected]??stories.universe));
   function paint(){
     const epoch=epochs.find(e=>e.id===selected);
     for(const [id,b] of filterButtons)pressed(b,id===selected);

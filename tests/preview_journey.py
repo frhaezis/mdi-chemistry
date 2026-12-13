@@ -1,0 +1,62 @@
+from playwright.sync_api import sync_playwright,expect
+from pathlib import Path
+import tempfile,os
+root=Path(__file__).resolve().parents[2]
+out=Path(os.environ.get('REVIEW_DIR') or tempfile.mkdtemp())
+out.mkdir(exist_ok=True,parents=True)
+with sync_playwright() as pw:
+ b=pw.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox','--enable-unsafe-swiftshader'])
+ for width in [1440,390]:
+  p=b.new_page(viewport={'width':width,'height':870},is_mobile=width==390,has_touch=width==390)
+  p.set_default_timeout(6200)
+  failures=[]
+  p.on('pageerror',lambda e:failures.append(str(e)[:160]))
+  p.on('console',lambda msg:print(msg.text[:170]) if msg.type=='error' else None)
+  p.route('**/*',lambda r:r.fulfill(body=(root/'science_labs.html').read_text(),content_type='text/html') if r.request.url=='https://local.test/' else r.abort())
+  p.goto('https://local.test/#physics/journey')
+  f=p.locator('#coast').element_handle().content_frame()
+  def el(id):return f.locator('#'+id)
+  p.wait_for_timeout(1200)
+  print(width,failures,el('title').text_content(),flush=True)
+  def chapter(i):
+   el('chapter').select_option(index=i)
+   p.wait_for_timeout(250)
+  def shot(name):
+   p.wait_for_timeout(420)
+   p.locator('#coast').screenshot(path=out/(name+str(width)+'.png'))
+  for j in [1,2,3]:
+   el('position').fill(str(j*200-1))
+   p.wait_for_timeout(160)
+   a=el('overlay').evaluate("e=>getComputedStyle(e).transform")
+   el('position').fill(str(j*200))
+   p.wait_for_timeout(160)
+   z=el('base').evaluate("e=>getComputedStyle(e).transform")
+   assert abs(float(a.split('(')[1].split(',')[0])-1)<0.001 and z.startswith('matrix(1,')
+  chapter(4)
+  el('past').click()
+  chapter(2)
+  shot('theia')
+  el('sky').click()
+  chapter(2)
+  shot('m31')
+  chapter(3)
+  el('options').get_by_text('Орбиты звёзд').click()
+  expect(el('speed')).to_contain_text('3,73')
+  el('phase').fill('500')
+  expect(el('speed')).to_contain_text('0,27')
+  el('phase').fill('45')
+  shot('orbit-time')
+  el('universe').click()
+  for i in range(13):chapter(i)
+  chapter(6)
+  el('options').get_by_text('Ранняя шкала').click()
+  el('micro').fill('300')
+  shot('microzoom')
+  p.keyboard.press('Escape')
+  p.locator('#journey').click()
+  p.locator('.pa-slider input').wait_for()
+  p.locator('#journey').click()
+  expect(el('chapter')).to_have_value('6')
+  print(failures,flush=True)
+  assert not failures
+  p.close()

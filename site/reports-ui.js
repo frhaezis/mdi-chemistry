@@ -125,7 +125,7 @@ export function studentAccounts(){
   async function refresh(){
     try{
       const {students}=await api('teacher/students');
-      listStatus.textContent=students.length?'':'Пока нет учеников.';
+      listStatus.textContent=students.length?'Всего учеников · '+students.length:'Пока нет учеников.';
       roster.replaceChildren(...students.map(profile=>{
         const name=profile.firstName+' '+profile.lastName;
         const edit=subjectFields('Предметы · '+name,profile.subjects);
@@ -141,7 +141,23 @@ export function studentAccounts(){
           note.textContent='Доступ обновлён.';
         });
         const heading=add(el('summary','student-row'),el('strong','',name),summary);
-        return add(el('li'),add(el('details'),heading,add(form,edit.fieldset,save,note)));
+        const reset=el('form','service-form'),result=notice(),confirm=submitButton('Сохранить новый пароль');
+        const [currentLabel,current]=inputPair('Ваш пароль учителя','password','current-password');
+        const [newLabel,next]=inputPair('Новый пароль ученика, 10–64 символа','password','new-password');
+        const [repeatLabel,repeat]=inputPair('Повторите пароль ученика','password','new-password');
+        next.minLength=10;next.maxLength=repeat.maxLength=64;
+        reset.append(el('p','muted small',name+' выйдет из аккаунта на всех устройствах. Почта, предметы и прогресс сохранятся. Передайте новый пароль лично.'),currentLabel,newLabel,repeatLabel,confirm,result);
+        const section=add(el('details','student-create'),el('summary','','Назначить новый пароль'),reset);
+        const row=add(el('details'),heading,add(form,edit.fieldset,save,note),section);
+        section.ontoggle=()=>{if(!section.open){reset.reset();result.textContent=''}};
+        row.ontoggle=()=>{if(!row.open)section.open=false};
+        changing(reset,confirm,result,async()=>{
+          if(next.value!==repeat.value)throw Error('Пароли ученика не совпадают.');
+          try{await api('teacher/students/password',{id:profile.id,password:current.value,newPassword:next.value})}
+          finally{current.value=''}
+          reset.reset();result.textContent='Пароль изменён. '+name+' может войти с новым паролем.';
+        });
+        return add(el('li'),row);
       }));
     }catch(error){listStatus.textContent='Не удалось загрузить список. '+error.message;}
   }

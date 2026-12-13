@@ -1,3 +1,4 @@
+import {guide} from './exam-guide.js';
 import {append,node,p,action,link} from './explorer-ui.js';
 import {api} from './reports-ui.js';
 import {courseLesson,sectionTest} from './exam-lesson.js';
@@ -18,6 +19,29 @@ export function mountExamChecklist(holder,{online=false,topics,subject,exam,titl
   }
   const summary=append(node('section','oge-summary'),node('h2','',title),
     p('Открой урок по любой теме или проверь себя на заданиях из разных разделов.'));
+  const archive={biology:'bi',chemistry:'hi',physics:'fi'}[subject]+'_'+(exam==='oge'?9:11)+'_2027.zip';
+  const official='https://doc.fipi.ru/'+exam+'/demoversii-specifikacii-kodifikatory/2027/'+archive;
+  const provenance=append(node('details','oge-origin'),node('summary','','Авторские задания и материалы ФИПИ'),
+    p(credit),p('Структура экзамена и выбранные линии сверены с комплектом ФИПИ 2027 года. Для полной формулировки критериев смотри демоверсию в архиве.'),
+    link('ФИПИ 2027 · '+{biology:'Биология',chemistry:'Химия',physics:'Физика'}[subject]+' · '+(exam==='oge'?'ОГЭ':'ЕГЭ')+' (ZIP)',official),
+    document.createElement('br'),link('Демоверсии, спецификации и кодификаторы','https://fipi.ru/'+exam+'/demoversii-specifikacii-kodifikatory'),
+    document.createElement('br'),link('Открытый банк ФИПИ','https://fipi.ru/'+exam+'/otkrytyy-bank-zadaniy-'+exam));
+  summary.append(provenance);
+  const guidance=node('div');
+  summary.append(guidance);
+  async function loadGuide(){
+    try{
+      const response=await fetch('./data/'+prefix+'-guide.json');
+      if(!response.ok)throw Error();
+      const data=await response.json();
+      guidance.replaceChildren(guide(data,official,id=>{
+        const trigger=list.querySelector('[data-topic-link="'+id+'"]');
+        if(!trigger)return;
+        guideReturn=document.activeElement;
+        trigger.click();
+      }));
+    }catch{guidance.replaceChildren(action('Загрузить требования экзамена заново',loadGuide))}
+  }
   const meters=append(node('div','oge-meters'),...fields.map(([id,label])=>{
     const bar=progressBar(label),value=node('strong');
     return append(node('div','oge-meter'),append(node('div','oge-meter-heading'),node('span','',label),value),bar);
@@ -29,11 +53,10 @@ export function mountExamChecklist(holder,{online=false,topics,subject,exam,titl
   const filters=append(node('div','oge-filters'),search,filter);
   const exercise=node('section','oge-exercise');exercise.hidden=true;
   const checklist=append(node('div','oge-checklist'),summary,filters,status,list,p(
-    credit+' '+(online?'Отметки сохраняются в аккаунте.':'Отметки сохраняются в этом браузере.')
-  ),link('Открытый банк ФИПИ','https://fipi.ru/'+exam+'/otkrytyy-bank-zadaniy-'+exam));
-  if(exam==='ege')checklist.append(document.createElement('br'),link('Демоверсии и кодификаторы ФИПИ','https://fipi.ru/ege/demoversii-specifikacii-kodifikatory'));
+    online?'Отметки сохраняются в аккаунте.':'Отметки сохраняются в этом браузере.'
+  ));
   holder.replaceChildren(checklist,exercise);
-  let rows=[],marks={},busy=false,ready=false,taskButton,groups=[],lessons;
+  let guideReturn,rows=[],marks={},busy=false,ready=false,taskButton,groups=[],lessons;
   const obtainLessons=async()=>{
     if(!lessons){
       const response=await fetch('./data/'+prefix+'-lessons.json');
@@ -58,8 +81,21 @@ export function mountExamChecklist(holder,{online=false,topics,subject,exam,titl
     taskButton=workshop;checklist.hidden=true;exercise.hidden=false;try{await openWorkshop(exercise,closeExercise);}
     catch{closeExercise();status.textContent='Не удалось загрузить практикум. Попробуй ещё раз.';}
   });
+  const study=action('Олимпиадная лаборатория',async()=>{
+    study.disabled=true;
+    try{
+      const [{investigate},{default:cases}]=await Promise.all([
+        import('./investigation.js'),import('./'+subject+'-investigations.js')
+      ]);
+      taskButton=study;
+      await investigate(exercise,cases,closeExercise,subject,online);
+      checklist.hidden=true;exercise.hidden=false;
+      exercise.querySelector('h2').focus();
+    }catch(error){closeExercise();status.textContent='Не удалось открыть лабораторию. Попробуй ещё раз.';}
+    finally{study.disabled=false;}
+  });
   mixed.disabled=true;
-  summary.append(append(node('div','oge-case-footer'),mixed,workshop));
+  summary.append(append(node('div','oge-case-footer'),mixed,workshop,...(exam==="ege"?[study]:[])));
   const openExercise=()=>{
     taskButton=document.activeElement;special.render(exercise,closeExercise);
     checklist.hidden=true;exercise.hidden=false;
@@ -67,7 +103,7 @@ export function mountExamChecklist(holder,{online=false,topics,subject,exam,titl
   };
   function closeExercise(){
     exercise.hidden=true;checklist.hidden=false;
-    taskButton?.focus();
+    (guideReturn || taskButton)?.focus();guideReturn=null;
   }
   function showMarks(){
     for(const [id] of fields){
@@ -92,13 +128,23 @@ export function mountExamChecklist(holder,{online=false,topics,subject,exam,titl
     }
     status.textContent=count?'Тем в списке: '+count:'Подходящих тем нет.';
   }
+  function localMarks(){
+    try{return JSON.parse(localStorage.getItem(storageKey))??{};}catch{return {};}
+  }
+  if(!online){
+    const refresh=()=>{if(ready){marks=localMarks();showMarks();}};
+    window.addEventListener(storageKey,refresh);
+    window.addEventListener('storage',e=>{if(e.key===storageKey)refresh();});
+  }
   async function saveMark(id,key,value){
     if(online){
       const result=await api(endpoint,{topic:id,mark:key,value});
       marks[id]=result.topic;
     }else{
-      const next={...marks,[id]:{...marks[id],[key]:value}};
-      localStorage.setItem(storageKey,JSON.stringify(next));marks=next;
+      const stored=localMarks();
+      const next={...stored,[id]:{...stored[id],[key]:value}};
+      localStorage.setItem(storageKey,JSON.stringify(next));
+      window.dispatchEvent(new Event(storageKey));return;
     }
     showMarks();
   }
@@ -126,7 +172,7 @@ export function mountExamChecklist(holder,{online=false,topics,subject,exam,titl
         const button=action(title,()=>launch(button,data=>courseLesson(exercise,{
           title,lesson:data[id],questions:data[id].tasks,back:closeExercise,onStudy:()=>saveMark(id,'studied',true)
         })));
-        button.classList.add('oge-topic-link');
+        button.classList.add('oge-topic-link');button.dataset.topicLink=id;
         const info=append(node('div','oge-topic-title'),button);
         if(id===special?.id){
           info.append(action('Открыть упражнение',openExercise));
@@ -154,14 +200,23 @@ export function mountExamChecklist(holder,{online=false,topics,subject,exam,titl
       });
       if(online)marks=(await api(endpoint)).marks;
       else{
-        try{marks=JSON.parse(localStorage.getItem(storageKey))??{};}catch{marks={};}
+        marks=localMarks();
       }
-      groups=data;renderGroups(data);ready=true;mixed.disabled=false;showMarks();
+      groups=data;renderGroups(data);if(!guidance.childElementCount)loadGuide();ready=true;mixed.disabled=false;showMarks();
     }catch(error){
       status.textContent=error.message;
       list.replaceChildren(action('Попробовать ещё раз',load));
     }finally{busy=false;}
   }
   search.oninput=filter.onchange=()=>{if(ready)showMarks();};
-  return {load};
+  async function lessonFor(id){
+    const lesson=(await obtainLessons())[id];
+    if(!lesson)throw Error('Тема не найдена.');
+    return {lesson,mark:async()=>{
+      if(!ready)await load();
+      if(!ready)throw Error('Чеклист недоступен. Повтори сохранение.');
+      await saveMark(id,'studied',true);
+    }};
+  }
+  return {load,lessonFor};
 }

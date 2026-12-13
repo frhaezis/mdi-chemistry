@@ -1,3 +1,4 @@
+import {cosmos} from './physics-apparatus-cosmos.js';
 import {svg} from './substance-ui.js';
 
 const gold='#f5cb79', blue='#98d9ef', ink='#e1e9fa', dim='#a4b4ce', grid='#425570';
@@ -74,7 +75,7 @@ function telescope(group,diameter,limit){
 const scenes={'cosmos-clock':clocks,'cosmos-length':lengths,'cosmos-telescope':telescope};
 export function draw(m,x,y){
   const render=scenes[m.id];
-  if(!render)return null;
+  if(!render)return cosmos(m,x,y);
   const group=svg('svg',{viewBox:'0 0 440 210',width:'100%',role:'img','aria-label':m.title+' · '+m.result+' '+number(y)+' '+m.resultUnit});
   render(group,x,y);
   return group;

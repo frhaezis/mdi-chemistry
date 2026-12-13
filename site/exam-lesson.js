@@ -10,15 +10,19 @@ function shuffled(items){
 }
 
 export function sectionTest(groups,lessons){
-  return groups.flatMap(({topics})=>shuffled(topics).slice(0,2).map(([id,title])=>({
-    ...shuffled(lessons[id].tasks)[0],topic:title,context:lessons[id].example
-  })));
+  return groups.flatMap(({topics})=>shuffled(topics).slice(0,2).map(([id,title])=>{
+    const [main,other]=shuffled(lessons[id].tasks);
+    const context=lessons[id].example;
+    return {...main,topic:title,context,other:other&&{...other,topic:title,context}};
+  }));
 }
 
-export function courseLesson(holder,{title,lesson,questions,back,onStudy}){
+let serial=0;
+export function courseLesson(holder,{title,lesson,questions,back,onStudy,reviewing=false,returnLabel}){
+  const radioGroup='oge-course-answer-'+(++serial);
   const heading=node('h2','',title);
   heading.tabIndex=-1;
-  holder.replaceChildren(action('← К чеклисту',back),heading);
+  holder.replaceChildren(action(reviewing?'← К первому результату':returnLabel?'← '+returnLabel:'← К чеклисту',back),heading);
   if(lesson){
     holder.append(node('p','oge-theory',lesson.theory),
       append(node('aside','oge-example'),node('strong','','Пример'),node('p','',lesson.example)));
@@ -35,7 +39,7 @@ export function courseLesson(holder,{title,lesson,questions,back,onStudy}){
     message.setAttribute('role','status');
     let checkedOnce=false;
     const fields=shuffled(task.options.map((text,i)=>({text,i}))).map(({text,i})=>{
-      const input=node('input');input.type='radio';input.name='oge-course-answer';input.value=i;
+      const input=node('input');input.type='radio';input.name=radioGroup;input.value=i;
       group.append(append(node('label'),input,node('span','',text)));
       return input;
     });
@@ -45,7 +49,7 @@ export function courseLesson(holder,{title,lesson,questions,back,onStudy}){
       const correct=Number(answer.value)===task.correct;
       if(!checkedOnce){
         if(correct)firstTry++;
-        else mistakes.push({q:task.q,topic:task.topic||title,answer:task.options[task.correct],why:task.why});
+        else mistakes.push({task,chosen:task.options[Number(answer.value)]});
         checkedOnce=true;
       }
       message.dataset.result=correct?'correct':'retry';
@@ -72,7 +76,18 @@ export function courseLesson(holder,{title,lesson,questions,back,onStudy}){
     deck.replaceChildren(result,node('p','','Верно с первой попытки: '+firstTry+' из '+questions.length+'.'));
     if(mistakes.length){
       const recap=node('ul','oge-recap');
-      for(const entry of mistakes)recap.append(append(node('li'),node('strong','',entry.topic),p(entry.q),p(entry.answer+'. '+entry.why)));
+      for(const {task,chosen} of mistakes){
+        recap.append(append(node('li'),node('strong','',task.topic||title),p(task.q),
+          p('Первый ответ — '+chosen),p('Верный ответ — '+task.options[task.correct]),p(task.why)));
+      }
+      const alternate=mistakes.every(({task})=>task.other);
+      const review=action(alternate?'Другие задачи по этим темам':'Повторить ошибки',()=>{
+        const original=[...holder.childNodes];
+        const selection=shuffled(mistakes.map(({task})=>task.other??task));
+        courseLesson(holder,{title:'Работа над ошибками',questions:selection,reviewing:true,
+          back:()=>{holder.replaceChildren(...original);result.focus()}});
+      });
+      if(!reviewing)deck.append(review);
       deck.append(node('h4','','Что повторить'),recap);
     }
     if(onStudy){
@@ -84,7 +99,7 @@ export function courseLesson(holder,{title,lesson,questions,back,onStudy}){
       });
       info.setAttribute('role','status');deck.append(mark,info);
     }
-    deck.append(action('Вернуться к темам',back));result.focus();
+    deck.append(action(reviewing?'Вернуться к первому результату':returnLabel||'Вернуться к темам',back));result.focus();
   }
   render();heading.focus();
 }

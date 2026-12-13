@@ -1,0 +1,10 @@
+.discovery-row{display:flex;align-items:center;justify-content:space-between;gap:.6rem}
+button.discovery-trigger,.discovery-sheet .discovery-close{display:inline-grid;place-items:center;vertical-align:middle;flex:none;width:44px;height:44px;padding:0;border:1px solid #977749;border-radius:12px;background:#282431;color:#ffd795;cursor:pointer}
+button.discovery-trigger:hover,.discovery-sheet .discovery-close:hover{background:#453444;color:#fff4d8}
+dialog.discovery-sheet{box-sizing:border-box;width:min(35rem,94vw);max-height:86dvh;overflow:auto;overscroll-behavior:contain;color:#fff4da;background:radial-gradient(ellipse at top left,#30283b,transparent 65%),#121a29;border:1px solid #997a54;border-radius:18px;padding:clamp(18px,4vw,36px);margin:auto;box-shadow:0 25px 100px #0009}
+.discovery-sheet::backdrop{background:#030915b8}
+.discovery-sheet header{display:flex;gap:12px;align-items:center;color:#ffda99;font-size:.8rem;text-transform:uppercase;letter-spacing:.1em;border-bottom:1px solid #ffd49040;padding-bottom:14px}
+.discovery-sheet .discovery-close{margin-left:auto;font-size:1.55rem}
+.discovery-sheet h2{font:600 clamp(1.45rem,4vw,2rem)/1.16 Georgia,serif;margin:1.1rem 0;text-wrap:balance}
+.discovery-sheet p{font-size:1.06rem;line-height:1.65;color:#e4e6f4;margin:.8rem 0}
+.discovery-sheet a{display:block;color:#ffdb9c;margin-top:1.3rem;overflow-wrap:anywhere}

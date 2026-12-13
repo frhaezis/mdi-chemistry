@@ -1,3 +1,4 @@
+import {waves} from './physics-apparatus-waves.js';
 import {svg} from './substance-ui.js';
 
 const palette = {
@@ -83,7 +84,7 @@ const figures = {
 
 export function draw(m, x, y) {
   const render = figures[m.id];
-  if (!render) return null;
+  if (!render) return waves(m,x,y);
   const canvas = svg('svg', {viewBox: '0 0 440 210', role: 'img',
     'aria-label': m.title+'. '+m.variable+' '+fmt(x)+' '+m.unit+
       '. '+m.result+' '+fmt(y)+' '+m.resultUnit});

@@ -1,8 +1,10 @@
+import {inheritance} from './biology-inheritance.js';
+import {bioHistory} from './biology-history.js';
 import {mountOge} from './biology-oge.js';
 import {append,node,p,svg,text,canvas,hot,action,pressed,controls,choices,readout,link,explorerDialog,stepper} from './explorer-ui.js';
 import {cellTypes,evolutionNodes,structures,biologySources} from './data/biology-atlas.js';
 import {processes,molecules,cellCycle} from './data/biology-processes.js';
-import {createCellLab,cellThumbnail} from './biology-cell.js';
+import {organelle,createCellLab,cellThumbnail,structurePoint} from './biology-cell.js';
 import {molecularPicture,cyclePicture} from './biology-diagrams.js';
 
 const sections=[['evolution','Эволюция жизни'],['cell','Клетка'],['molecule','Молекулярная биология'],['genetics','Генетика'],['cycle','Клеточный цикл'],['oge','ОГЭ · Курс']];
@@ -19,23 +21,19 @@ function renderEvolution(holder,state,dialog,jump,structuresOpen){
     state.selected=id;mark();
     const [,title,kicker,description,type,part]=nodes.get(id);
     dialog.open({title,kicker,content(){
-      const items=[p(description)];
+      const items=[p(description),bioHistory(()=>id)];
       if(type){
         const thumb=cellThumbnail(type);
         const ids=['membrane',type==='plant'?'chloroplast':type==='animal'||type==='fungus'?'mitochondrion':'nucleoid',type==='plant'||type==='fungus'?'wall':'ribosome'];
         const highlights=svg('g');thumb.append(highlights);
-        const miniature={
-          membrane:[type==='plant'?145:190,135],chloroplast:[207,299],mitochondrion:[490,139],
-          nucleoid:[345,200],wall:[type==='plant'?146:179,185],ribosome:type==='animal'?[403,320]:[419,151]
-        };
         for(const [i,s] of ids.entries()){
           const b=hot(svg('g',{'data-mini-structure':s}),structures[s][0],()=>structuresOpen(s,type));
-          const [x,y]=miniature[s];
+          const [x,y]=structurePoint(type,s);
           b.append(svg('circle',{cx:x,cy:y,r:19,fill:'#143c33',stroke:'#c3efb2','stroke-width':3}),text(x,y+5,String(i+1),'ex-mini-num'));
           highlights.append(b);
         }
         items.push(thumb,controls('Структуры на схеме',...ids.map((s,i)=>action((i+1)+' · '+structures[s][0],()=>structuresOpen(s,type)))),
-          action('Открыть в лаборатории →',()=>{dialog.close();jump('cell',type)}));
+          action('Открыть в лаборатории →',()=>{jump('cell',type,dialog.suspend())}));
       }
       if(part&&!type)items.push(action('Рассмотреть: '+structures[part][0],()=>structuresOpen(part,part==='chloroplast'?'plant':'animal')));
       if(id==='luca')items.push(controls('Связанные линии',action('Бактерии →',()=>show('bacteria')),action('Археи →',()=>show('archaea'))));
@@ -59,7 +57,7 @@ function renderEvolution(holder,state,dialog,jump,structuresOpen){
     const path=svg('path',{d,fill:'none',class:'bio-line '+kind});links.push([a,b,path]);art.append(path);
   }
   edge('fuca','luca','is-hypothesis');
-  edge('luca','bacteria','',362);edge('luca','archaea','',365);edge('luca','host','',369);
+  edge('luca','bacteria','',362);edge('luca','archaea','',365);branch('luca','host','M365 222 H390 V353 H418');
   branch('bacteria','cyano','M399 99 V39 Q399 33 405 33 H665 V61');
   branch('bacteria','mito','M399 99 V296 Q399 305 408 305 H571 Q580 305 580 314 V345 Q580 353 588 353 H605','is-endo');
   edge('host','mito');
@@ -77,6 +75,10 @@ function renderEvolution(holder,state,dialog,jump,structuresOpen){
       miniature.setAttribute('x','-39');miniature.setAttribute('y','-30');miniature.setAttribute('width','78');miniature.setAttribute('height','39');
       miniature.removeAttribute('role');miniature.removeAttribute('aria-label');miniature.setAttribute('aria-hidden','true');
       miniature.setAttribute('class','bio-tree-icon');n.append(miniature);
+    }else if(['mito','plastid','euk'].includes(id)){
+      const sample=organelle({mito:'mitochondrion',plastid:'chloroplast',euk:'nucleus'}[id]);
+      sample.setAttribute('transform','translate(0 -11) scale('+(id==='euk'?.68:1.04)+')');
+      n.append(sample);
     }else{
       n.append(svg('circle',{cx:0,cy:-12,r:12,fill:'none',stroke:'#dbce86','stroke-width':1.7,'stroke-dasharray':id==='fuca'?'2 3':'none'}));
       n.append(svg('circle',{cx:0,cy:-12,r:3.5,fill:'#dbce86'}));
@@ -85,6 +87,45 @@ function renderEvolution(holder,state,dialog,jump,structuresOpen){
     art.append(hot(n,title,()=>show(id)));visuals.push([id,n]);
     const b=action(title,()=>show(id));b.title=kicker;chips.push([id,b]);
   }
+  // Preserve the actual nodes and keyboard targets on rotation. Only their layout changes.
+  const portrait={
+    fuca:[84,48],luca:[276,48],bacteria:[84,181],archaea:[276,181],
+    cyano:[84,302],host:[276,302],mito:[276,412],euk:[180,516],
+    plastid:[84,631],other:[276,631],plants:[64,769],fungi:[180,769],animals:[296,769]
+  };
+  const branchPaths={
+    'fuca-luca':'M150 48 H210',
+    'luca-bacteria':'M276 85 V100 H84 V144',
+    'luca-archaea':'M276 85 V144',
+    'luca-host':'M276 114 H180 V302 H204',
+    'bacteria-cyano':'M84 124 H12 V302 H24',
+    'bacteria-mito':'M12 247 H169 V412 H210',
+    'host-mito':'M276 339 V375',
+    'mito-euk':'M276 449 V464 H180 V479',
+    'euk-plastid':'M180 553 V572 H84 V594',
+    'cyano-plastid':'M84 339 V544 Q84 556 72 556 H61 V594',
+    'euk-other':'M180 553 V572 H276 V594',
+    'euk-fungi':'M180 553 V732',
+    'euk-animals':'M180 687 H296 V732',
+    'plastid-plants':'M84 668 V702 H64 V732'
+  };
+  const desktopPaths=links.map(([,,path])=>path.getAttribute('d'));
+  const compact=matchMedia('(max-width:760px)');
+  function layout(){
+    const vertical=compact.matches;
+    art.classList.toggle('bio-tree-portrait',vertical);
+    art.setAttribute('viewBox',vertical?'0 0 360 820':'0 0 1256 560');
+    ancestry.setAttribute('visibility',vertical?'hidden':'visible');
+    links.forEach(([a,b,path],i)=>path.setAttribute('d',vertical?branchPaths[a+'-'+b]:desktopPaths[i]));
+    for(const [id,n] of visuals){
+      const xy=(vertical?portrait:evolutionLayout)[id];
+      n.setAttribute('transform','translate('+xy.join(' ')+')');
+      const width=vertical?(['plants','animals','fungi'].includes(id)?108:['euk','other'].includes(id)?162:138):124;
+      const rect=n.firstElementChild;
+      rect.setAttribute('x',-width/2);rect.setAttribute('width',width);
+    }
+  }
+  compact.addEventListener('change',layout);layout();
   const groupButtons=groups.map(([id,label])=>{
     const b=action(label,()=>{state.group=id;mark()});controlsRow.append(b);return [id,b];
   });
@@ -102,7 +143,7 @@ function renderEvolution(holder,state,dialog,jump,structuresOpen){
   }
   holder.replaceChildren(controlsRow,append(node('div','ex-pan bio-tree-pan'),art),
     append(node('div','ex-legend'),node('span','bio-key','Ветвление линий'),node('span','bio-key is-endo','Эндосимбиоз'),node('span','bio-key is-hypothesis','Гипотетическая связь')),
-    controls('Узлы древа',...chips.map(([,b])=>b)),selectedNote,
+    append(node('details','bio-tree-index'),node('summary','','Указатель ветвей'),controls('Узлы древа',...chips.map(([,b])=>b))),selectedNote,bioHistory(()=>state.selected??(state.group==='symbiosis'?'symbiosis':'tree')),
     p('Упрощённое древо. Длина линии не обозначает время. Современные ветви не показаны как прямые предки друг друга.'));
   mark();
 }
@@ -111,9 +152,10 @@ function molecularLab(holder,dialog){
   let process='replication',i=0,highlight=null;
   const notes=node('div','ex-side-stack'),view=node('div','ex-visual'),caption=node('div','ex-panel'),phases=node('div','ex-steps');
   const playback=stepper(()=>i,v=>{i=v;highlight=null},()=>processes[process].steps.length,show);
+  const proof=inheritance(playback.stop);
   function open(id){
     highlight=id;syncHighlight();
-    dialog.open({title:molecules[id][0],kicker:processes[process].title.toUpperCase(),content:()=>[p(molecules[id][1]),link(...biologySources[process==='folding'?'folding':process==='replication'?'dna':'expression'])]});
+    dialog.open({title:molecules[id][0],kicker:processes[process].title.toUpperCase(),content:()=>[p(molecules[id][1]),bioHistory(()=>[id,process]),link(...biologySources[process==='folding'?'folding':process==='replication'?'dna':'expression'])]});
   }
   function syncHighlight(){
     for(const x of holder.querySelectorAll('[data-molecular-entity],[data-entity-choice]')){
@@ -139,6 +181,7 @@ function molecularLab(holder,dialog){
     selectors.append(b);
   });
   function show(){
+    proof.hidden=process!=='replication';
     const current=processes[process],step=current.steps[i];
     for(const b of selectors.children)pressed(b,b.dataset.process===process);
     view.replaceChildren(molecularPicture(process,i,highlight,open),p('Схема событий. Формы и расстояния условны, время между шагами не в масштабе.'));
@@ -153,7 +196,7 @@ function molecularLab(holder,dialog){
     }));
     syncHighlight();
   }
-  holder.replaceChildren(selectors,caption,playback.row(),append(node('div','ex-stage-row'),view,notes),phases);
+  holder.replaceChildren(selectors,caption,playback.row(),bioHistory(()=>{playback.stop();return [highlight,...processes[process].steps[i][2],process]}),append(node('div','ex-stage-row'),view,notes),phases,proof);
   show();return {select,stop:playback.stop};
 }
 
@@ -209,7 +252,7 @@ function geneticsLab(holder){
     const legend=readout('ЗАКОНЫ МЕНДЕЛЯ',laws[activeLaw][0],laws[activeLaw][1]);
     legend.append(controls('Законы Менделя',...laws.map(([title],index)=>{
       const b=action(String(index+1)+' · '+title,()=>chooseLaw(index));b.dataset.mendelLaw=index;pressed(b,activeLaw===index);return b;
-    })),link(...biologySources.genetics));
+    })),bioHistory(()=>di||activeLaw===2?'independent':'mendel'),link(...biologySources.genetics));
     holder.replaceChildren(mode,examples,append(node('div','ex-stage-row'),append(node('div','ex-visual ex-panel'),
       controls('Родительские генотипы',...parentControls),p('Гаметы 1: '+data.rows.join(', ')+' · Гаметы 2: '+data.cols.join(', ')),grid,
       focus?p('Выделен генотип '+focus+'. Фенотип: '+phenotype(focus)+'.'):p('Выбери ячейку, чтобы подсветить совпадающие генотипы.')),legend),
@@ -229,7 +272,7 @@ function cycleLab(holder,dialog){
       const blocks=[['Митоз','Одно деление','2 диплоидные клетки · 2n = 4, 2C','two'],
         ['Мейоз','Два деления после одной репликации','4 гаплоидных набора · n = 2, 1C','four']];
       return [append(node('div','ex-dual'),...blocks.map(([title,div,out,stage])=>append(node('section','ex-readout'),
-        node('h4','',title),p(div),cyclePicture(title,stage),p(out)))),p('n обозначает набор хромосом, C — количество ДНК. На примере показана исходная диплоидная клетка с двумя парами хромосом.'),link(...biologySources.meiosis)];
+        node('h4','',title),p(div),cyclePicture(title,stage),p(out)))),p('n обозначает набор хромосом, C — количество ДНК. На примере показана исходная диплоидная клетка с двумя парами хромосом.'),bioHistory(()=>'meiosis'),link(...biologySources.meiosis)];
     }});
   }
   for(const [key,{title}] of Object.entries(cellCycle)){
@@ -249,7 +292,7 @@ function cycleLab(holder,dialog){
       pressed(b,index===i);return b;
     }));
   }
-  holder.replaceChildren(modes,playback.row(),append(node('div','ex-tools'),size),append(node('div','ex-stage-row'),graphic,explain),timeline);
+  holder.replaceChildren(modes,playback.row(),append(node('div','ex-tools'),size,bioHistory(()=>{playback.stop();return kind})),append(node('div','ex-stage-row'),graphic,explain),timeline);
   show();return {stop:playback.stop};
 }
 
@@ -257,7 +300,20 @@ export function mountBiology(root,{online=false}={}){
   const dialog=explorerDialog('bio-explorer-dialog'),bar=controls('Вкладки биологии'),panels=new Map();
   const state={group:'all',selected:null},tabs=new Map();
   let active='evolution';
-  function jump(key,detail){
+  const trails=new Map();
+  const back=action('',()=>{
+    const entry=trails.get(active);
+    if(!entry)return;
+    trails.delete(active);
+    jump(entry.previous);
+    entry.saved.restore();
+  });
+  bar.append(back);
+  function jump(key,detail,saved){
+    if(saved)trails.set(key,{previous:active,saved});
+    const trail=trails.get(key);
+    back.hidden=!trail;
+    if(trail)back.textContent='← '+trail.saved.title;
     if(key!=='cell')cell.pause();
     if(key!=='molecule')molecule.stop();
     if(key!=='cycle')cycle.stop();
@@ -267,13 +323,14 @@ export function mountBiology(root,{online=false}={}){
     if(key==='cell'&&detail)cell.choose(detail);
     if(key==='molecule'&&detail)molecule.select(detail);
     for(const [id,panel] of panels){panel.hidden=id!==active;pressed(tabs.get(id),id===active)}
+    if(saved){bar.scrollLeft=0;back.focus({preventScroll:true});bar.scrollIntoView({block:'start',behavior:'instant'});}
   }
   for(const [id,label] of sections){
     const panel=node('section','ex-tab-panel');panel.dataset.bioPanel=id;
     panel.setAttribute('aria-label',label);
     const b=action(label,()=>jump(id));b.dataset.bioTab=id;bar.append(b);panels.set(id,panel);tabs.set(id,b);
   }
-  const cell=createCellLab(panels.get('cell'),dialog,jump);cell.draw();
+  const cell=createCellLab(panels.get('cell'),dialog,jump,()=>oge);cell.draw();
   const molecule=molecularLab(panels.get('molecule'),dialog),cycle=cycleLab(panels.get('cycle'),dialog);
   geneticsLab(panels.get('genetics'));
   renderEvolution(panels.get('evolution'),state,dialog,jump,(id,type)=>{cell.choose(type);cell.openStructure(id)});

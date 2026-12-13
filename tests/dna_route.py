@@ -1,0 +1,77 @@
+"""Run after node reports/build.mjs --pages. Set REVIEW_DIR to keep browser captures."""
+from playwright.sync_api import sync_playwright,expect
+import subprocess,pathlib,os,tempfile
+out=pathlib.Path(os.environ.get('REVIEW_DIR') or tempfile.mkdtemp())
+out.mkdir(exist_ok=True,parents=True)
+s=subprocess.Popen(['node','reports/test-server.mjs','--pages'],stdout=subprocess.PIPE,text=True)
+try:
+ url=s.stdout.readline().strip()
+ with sync_playwright() as pw:
+  b=pw.chromium.launch(executable_path=os.environ.get('CHROMIUM'),args=['--no-sandbox','--enable-unsafe-swiftshader'])
+  for width in [1440,390]:
+   p=b.new_page(viewport={'width':width,'height':940 if width>400 else 844},has_touch=width<400,is_mobile=width<400)
+   p.set_default_timeout(6000)
+   failures=[]
+   p.on('pageerror',lambda e:failures.append(str(e)))
+   p.on('response',lambda r:failures.append((r.status,r.url)) if r.status>=400 else None)
+   assert p.request.post(url+'api/auth/login',headers={'Origin':url.rstrip('/')},data={'role':'teacher','password':'teacher-test-90'}).ok
+   def go(route):p.goto(url+'#'+route);p.wait_for_timeout(240)
+   def btn(name):return p.get_by_role('button',name=name,exact=True).first
+   def shot(name,selector=None):
+    p.wait_for_timeout(180)
+    if selector:p.locator(selector).first.screenshot(path=out/(name+str(width)+'.png'))
+    else:p.screenshot(path=out/(name+str(width)+'.png'))
+    assert p.evaluate('document.body.scrollWidth')<=width, (name,width)
+   go('biology')
+   tree=p.locator('[data-bio-panel=evolution]')
+   animals=tree.locator('[data-lineage=animals]')
+   animals.scroll_into_view_if_needed()
+   p.wait_for_timeout(200)
+   shot('lineage','.bio-tree-pan')
+   x=tree.locator('.bio-tree-pan').evaluate('e=>e.scrollLeft')
+   animals.press('Enter')
+   dialog=p.locator('dialog.bio-explorer-dialog[open]')
+   dialog.get_by_role('button',name='Открыть в лаборатории →').click()
+   cell=p.locator('[data-bio-panel=cell]')
+   cell.get_by_text('Указатель структур',exact=True).click()
+   cell.get_by_role('group',name='Структуры клетки').get_by_role('button',name='Ядро',exact=True).click()
+   cell.get_by_role('button',name='Открыть карточку →',exact=True).click()
+   shot('nucleus','dialog.bio-explorer-dialog')
+   dialog.locator('[data-nuclear-structure=chromatin]').press('Enter')
+   shot('chromatin','dialog.bio-explorer-dialog')
+   dialog.locator('[data-chromatin-dna]').press('Enter')
+   slider=dialog.get_by_role('slider')
+   slider.press('End')
+   dialog.locator('[data-dna-index="6"]').click()
+   btn('Подобрать основание').click()
+   dialog.get_by_role('button',name='Т',exact=True).click()
+   expect(dialog.locator('.bio-dna-info')).to_contain_text('Копировать')
+   dialog.get_by_role('button',name='А',exact=True).click()
+   expect(dialog.locator('.bio-dna-info')).to_contain_text('Верно')
+   dialog.evaluate('e=>e.scrollTop=0')
+   shot('dna','dialog.bio-explorer-dialog')
+   btn('К ДНК и репликации →').click()
+   expect(p.locator('[data-bio-panel=molecule]')).to_be_visible()
+   proof=p.locator('.bio-inherit')
+   proof.locator('summary').click()
+   proof.get_by_role('group',name='Число удвоений').get_by_role('button',name='2').click()
+   proof.get_by_role('group',name='Гипотеза').get_by_text('По цепи',exact=True).click()
+   expect(proof.locator('[data-strand=original]')).to_have_count(2)
+   expect(proof.locator('[data-strand=new]')).to_have_count(6)
+   btn('← ДНК').click()
+   expect(slider).to_have_value('4')
+   expect(dialog.locator('.bio-dna-info')).to_contain_text('Верно')
+   for title in ['Хроматин','Ядро']:
+    dialog.get_by_role('button',name='← Назад').click()
+    expect(dialog.locator('h3').first).to_have_text(title)
+   p.keyboard.press('Escape')
+   expect(cell.locator('.bio-cell-overlay')).to_be_visible()
+   btn('← Животные').click()
+   expect(dialog.locator('h3').first).to_have_text('Животные')
+   p.keyboard.press('Escape')
+   expect(animals).to_have_attribute('aria-pressed','true')
+   assert abs(tree.locator('.bio-tree-pan').evaluate('e=>e.scrollLeft')-x)<2
+   assert not failures,failures
+   p.close()
+finally:
+ s.terminate()

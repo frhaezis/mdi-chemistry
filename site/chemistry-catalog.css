@@ -1,0 +1,63 @@
+.cc-body,.cc-composition{display:grid;min-width:0;gap:.8rem;margin-block:1rem}
+.cc-body>div:empty{display:none}
+.cc-composition{border:1px solid #354c65;border-radius:12px;padding:14px}
+.substance-matches,.substance-compare-choices{max-height:min(28vh,14rem);overflow:auto;overscroll-behavior:contain}
+.substance-compare-picker input{width:100%;margin-top:8px;padding:10px;color:inherit;background:#091425;border:1px solid #415573;border-radius:9px}
+.substance-card h2{overflow-wrap:anywhere}
+.cc-switch{display:flex;flex-wrap:wrap;gap:.45rem;align-items:center}
+.cc-switch:empty{display:none}
+.cc-switch .exam-entry{margin:0}
+.cc-composition{background:#0b1729}
+.cc-line{display:grid;grid-template-columns:2rem 1fr 5.2rem;align-items:center;text-align:right;gap:1rem;min-height:32px;font-variant-numeric:tabular-nums}
+.cc-track{background:#22334b;border-radius:8px;overflow:hidden}
+.cc-bar{display:block;height:11px;background:linear-gradient(90deg,#709cfc,#84ecd9);border-radius:8px}
+.cc-facts{margin:0;line-height:1.55;overflow-wrap:anywhere}
+.cc-facts dt{color:#93bbf2;font-weight:700;margin:.65rem 0 .1rem}
+.cc-facts dd{margin:0}
+.cc-more{margin-top:12px}
+.cc-more summary{cursor:pointer;color:#a8cdfc}
+.substance-card-actions{gap:.55rem;flex-wrap:wrap}
+.element-heading .discovery-trigger{margin-left:auto}
+.cc-body :is(.cm-tabs,.ions-tabs){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:1fr;gap:5px;margin:9px 0;align-items:stretch}
+.cc-body :is(.cm-tabs,.ions-tabs) button{min-width:0;min-height:50px;white-space:normal;line-height:1.2;overflow-wrap:anywhere}
+.cc-body>div,.cc-body .cm-molecule{min-width:0;container-type:inline-size}
+@container(max-width:620px){.cc-body .cm-layout{grid-template-columns:minmax(0,1fr)}}
+.cc-balance{margin:.4rem 0;color:#d4e4ff}
+.cc-balance summary{cursor:pointer;color:#a6d6ff;width:fit-content}
+.cc-balance[open]{background:#0b182a;padding:.7rem;border-radius:.7rem}
+.cc-balance p{font-size:.92em;margin:.55rem 0}
+.cc-terms,.cc-terms label{display:flex;flex-wrap:wrap;align-items:center;gap:.45rem;min-width:0}
+.cc-terms label{flex-wrap:nowrap;gap:.2rem;font-weight:650}
+.cc-terms input{box-sizing:border-box;width:4rem;min-height:44px;background:#1a304a;border:1px solid #6392b9;color:white;font:inherit;border-radius:.4rem;padding:.3rem}
+.cc-count{display:grid;grid-template-columns:1fr 3.5em 1fr;align-items:end;text-align:center;margin-top:.7rem;font-size:.92em;color:#ffca91}
+.cc-count.equal{color:#8ce5cd}
+.cc-count span:after{content:'';display:block;width:var(--ratio);height:5px;border-radius:4px;background:currentColor}
+.cc-count span:first-child:after{margin-left:auto}
+.cc-facts dd:has(.cc-balance[open])>.cc-solution{display:none}
+.cc-solubility{container-type:inline-size;margin:.45rem 0;color:#d9e7fa}
+.cc-solubility summary{color:#ffdc94;cursor:pointer;font-weight:650}
+.cc-solubility[open]{background:#0b182a;padding:.7rem;border-radius:.7rem}
+.cc-sol-grid{display:grid;grid-template-columns:1fr 1.1fr;gap:1rem;margin:.75rem 0}
+.cc-phase{display:block;width:100%;margin:auto;max-width:440px}
+.cc-sol-grid label{display:grid;grid-template-columns:auto 1fr;gap:0 .6rem;align-items:center}
+.cc-sol-grid label span{text-align:right;font-size:.95em}
+.cc-sol-grid input{grid-column:1/-1;width:100%;margin:0;min-height:38px;accent-color:#ffc77b}
+.cc-sol-result{margin-top:.7rem}
+.cc-solubility p{font-size:.94em;margin:.4rem 0}
+.cc-solubility small{color:#b5c9de;line-height:1.35}
+.cc-sol-bars>div{display:grid;grid-template-columns:3.5em 1fr 5em;align-items:center;font-size:.95em}
+.cc-sol-bars span:first-of-type{background:#1b5261;border-radius:4px;overflow:hidden}
+.cc-sol-bars i{display:block;height:9px}
+.cc-sol-bars span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+@container(max-width:600px){.cc-sol-grid{grid-template-columns:minmax(0,1fr)}}
+.cc-phase{touch-action:none;cursor:crosshair;user-select:none}
+.cc-sol-grid .tool-btn{font-size:.92em}
+.cc-sol-grid .tool-btn:disabled{opacity:.6;cursor:default}
+.cc-dilution{color:#ffdc94}
+@container(max-width:420px){
+  .cc-sol-grid{gap:.4rem;line-height:1.35}
+  .cc-sol-grid .cc-terms{gap:.28rem}
+  .cc-sol-grid .tool-btn{font-size:.84em;padding:.35rem .43rem;min-height:44px}
+  .cc-sol-grid label input{min-height:34px}
+  .cc-sol-result{margin-top:.45rem}
+}

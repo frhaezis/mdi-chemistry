@@ -1,0 +1,23 @@
+.bio-energy-panel,.bio-process-alternative{background:var(--panel,#142927);border:1px solid #41635c;border-radius:12px;padding:clamp(12px,2vw,24px);margin-block:12px;color:inherit}
+.bio-energy-panel[hidden],.bio-process-alternative[hidden]{display:none}
+.bio-energy-panel>.ex-tools,.bio-energy-foot{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.bio-energy-zoom{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);align-items:start;gap:16px;margin-block:15px}
+.bio-energy-art{border:1px solid #54766e;border-radius:10px;overflow:hidden;background:#173333}
+.bio-energy-art svg{display:block;width:100%;height:auto;font-family:inherit}
+.bio-energy-step h3{margin:.25rem 0}.bio-energy-step p,.bio-energy-panel>p{line-height:1.55}
+.bio-energy-foot{margin-top:12px;justify-content:space-between}
+.bio-energy-quiz{margin-top:12px}.bio-energy-quiz summary{cursor:pointer;color:inherit;font-weight:650}
+.bio-energy-panel input[type=range]{width:clamp(90px,18vw,220px);accent-color:#98d7b6}
+@media(max-width:710px){.bio-energy-zoom{grid-template-columns:1fr;gap:8px}.bio-energy-panel .ex-tools{gap:4px}.bio-energy-quiz button{white-space:normal}}
+.bio-delivery-caption{display:block;color:#cadad9;font-size:.81rem;line-height:1.35;margin-top:.24rem;text-align:center}
+.bio-delivery-notes .bio-energy-quiz{grid-column:1 / -1}
+.bio-energy-panel>[hidden]{display:none}
+.bio-coupling{container-type:inline-size}
+.bio-coupling h3{margin:.5rem 0;flex:1}
+.bio-coupling .ex-tools{display:flex;flex-wrap:wrap;gap:.45rem;align-items:center}
+.bc-grid{display:grid;grid-template-columns:1fr 1fr;gap:1em;align-items:center;background:#0e202e;border-radius:.9em;margin:1em 0;overflow:hidden;padding:.6em}
+.bc-grid svg{display:block;width:100%;height:auto;border-radius:.6em}
+.bc-indicators{display:flex;justify-content:space-around;font-size:.88em;text-align:center;flex-wrap:wrap}
+.bc-indicators b{display:block;font-size:1.16em;font-variant-numeric:tabular-nums}
+.bc-grid input[type=range]{flex:1;min-width:80px;min-height:40px}
+@container(max-width:680px){.bc-grid{grid-template-columns:minmax(0,1fr);gap:.6em}.bc-indicators{font-size:.79em}}

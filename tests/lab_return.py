@@ -1,0 +1,51 @@
+"""Return from the lab to the original pair of substances and selected element."""
+import os,pathlib,subprocess,tempfile
+from playwright.sync_api import sync_playwright,expect
+out=pathlib.Path(os.environ.get('REVIEW_DIR') or tempfile.mkdtemp())
+out.mkdir(exist_ok=True,parents=True)
+server=subprocess.Popen(['node','reports/test-server.mjs','--pages'],stdout=subprocess.PIPE,text=True)
+try:
+ url=server.stdout.readline().strip()
+ with sync_playwright() as pw:
+  browser=pw.chromium.launch(executable_path=os.getenv('CHROMIUM','/usr/bin/chromium'),args=['--no-sandbox'])
+  for width in [1440,390]:
+   p=browser.new_page(viewport={'width':width,'height':870},is_mobile=width==390,has_touch=width==390)
+   p.set_default_timeout(3500)
+   errors=[]
+   p.on('pageerror',lambda e:errors.append(str(e)))
+   assert p.request.post(url+'api/auth/login',headers={'Origin':url.rstrip('/')},data={'role':'teacher','password':'teacher-test-90'}).ok
+   p.goto(url+'#table')
+   p.locator('#table-target .element[data-symbol="Na"]').click()
+   element=p.locator('#element-dialog')
+   combo=element.get_by_role('combobox')
+   combo.fill('NaCl')
+   element.get_by_role('option').first.click()
+   card=p.locator('.bond-dialog')
+   slider=card.locator('.salt-range')
+   slider.fill('77')
+   card.get_by_role('button',name='Сравнить',exact=True).click()
+   box=card.locator('.substance-compare-picker input')
+   box.fill('H₂SO₄')
+   card.get_by_role('button',name='Серная кислота H₂SO₄',exact=True).click()
+   expect(card.locator('.substance-card')).to_have_count(2)
+   card.locator('a[href="#chemistry/lab/chalk"]').first.click()
+   expect(p.locator('.cl-picker select')).to_have_value('chalk')
+   expect(p.locator('dialog[open]')).to_have_count(0)
+   p.locator('.cl-timeline input').fill('69')
+   if width==390:p.go_back()
+   else:p.locator('.cl-restore').click()
+   expect(card).to_be_visible()
+   expect(slider).to_have_value('77')
+   expect(card.locator('.substance-card')).to_have_count(2)
+   expect(element).to_be_visible()
+   card.get_by_role('button',name='Закрыть сравнение').click()
+   expect(combo).to_be_focused()
+   expect(card).to_have_count(0)
+   element.locator('.close').click()
+   p.goto(url+'#chemistry/lab')
+   expect(p.locator('.cl-timeline input')).to_have_value('69')
+   expect(p.locator('.cl-restore')).to_have_count(0)
+   print(width,errors,flush=True)
+   assert not errors,errors
+   p.close()
+finally:server.terminate()

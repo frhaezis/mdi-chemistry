@@ -1,3 +1,5 @@
+import {historyButton} from './discovery.js';
+let elementStories,updateReturn;
 import {api,loginCard,teacherReports,studentAccounts,submissionCard,accountActions} from './reports-ui.js';
 import {bindGames} from './lab-games.js';
 
@@ -393,6 +395,7 @@ function showElement(e,which='atom',startOrbit){
   const orbitTab=btn('Электронная конфигурация',()=>switchTo('orbit'));
   const nucleusTab=btn('Ядро',()=>switchTo('nucleus'));
   append(tabs,atomTab,nucleusTab,orbitTab);
+  heading.append(historyButton(()=>elementStories[e.s]));
   const shellMap=new Map();
   for(const [n,,k] of e.orbitals)shellMap.set(n,(shellMap.get(n)||0)+k);
   const shells=[...shellMap.values()];
@@ -818,7 +821,8 @@ async function route(){
       navigate(session.teacher?'#teacher':'#account');return;
     }else if(active==='login'&&id==='teacher')wantedRole='teacher';
   }
-  homeworkButton.hidden=Boolean(egeSubject)||!['table','homework','archive'].includes(active);
+  const chem=raw==='chemistry'&&id==='lab';
+  homeworkButton.hidden=chem||Boolean(egeSubject)||!['table','homework','archive'].includes(active);
   const subject=active==='biology'||active==='physics'?active:'chemistry';
   const brandSubject=canStudy(subject)?subject:subjectFor(firstSubject());
   document.body.dataset.subject=brandSubject??'biology';
@@ -833,9 +837,26 @@ async function route(){
   $('#mode-student').setAttribute('aria-pressed',String(!teacher));
   $('#mode-teacher').setAttribute('aria-pressed',String(teacher));
   const atlas=active==='physics'&&id==='atlas';
-  const view=atlas?'physics-atlas':egeSubject?'ege':active;
-  for(const name of ['physics-atlas','ege','table','biology','physics','homework','archive','teacher','login','account'])$('#view-'+name)?.toggleAttribute('hidden',name!==view);
+  const view=chem?'chemistry-'+id:atlas?'physics-atlas':egeSubject?'ege':active;
+  for(const name of ['chemistry-lab','physics-atlas','ege','table','biology','physics','homework','archive','teacher','login','account'])$('#view-'+name)?.toggleAttribute('hidden',name!==view);
   document.querySelectorAll('[data-nav]').forEach(n=>{if(n.dataset.nav===active||(n.dataset.nav==='table'&&['homework','archive'].includes(active)))n.setAttribute('aria-current','page');else n.removeAttribute('aria-current')});
+  if(!chem)updateReturn?.(view);
+  if(chem){
+    const host=$('#view-'+view);
+    if(!host.hasChildNodes()){
+      const {mountLab}=await import('./chemistry-lab.js');
+      if(version===routing)mountLab(host);
+    }
+    if(version===routing){
+      updateReturn(view);
+      const selector=host.querySelector('.cl-picker select');
+      if([...selector.options].some(o=>o.value===part)){
+        selector.value=part;selector.dispatchEvent(new Event('change'));
+      }
+      if(!host.querySelector('nav'))host.prepend(append(el('nav','discovery-row'),el('h1','','Лаборатория'),link('К таблице →','#table','exam-entry')));
+    }
+    return;
+  }
   if(atlas){
     const {mountSchoolPhysics}=await import('./physics-school.js');
     if(version!==routing)return;
@@ -859,6 +880,7 @@ async function route(){
   if(active==='table'){
     if(!tableMounted){
       $('#table-target').append(makeTable());
+      $('.chemistry-study-actions').prepend(historyButton(()=>['Пустые места в таблице','В 1869 году Дмитрий Менделеев расположил элементы по сходству свойств и атомной массе. Некоторые клетки он оставил пустыми. Проверить его догадку удалось в 1875 году, когда Поль Эмиль Лекок де Буабодран обнаружил галлий. Сравни положение Ga и Al в одном столбце — именно сходство с алюминием помогло предсказать свойства галлия.','Королевское химическое общество · История таблицы','https://periodic-table.rsc.org/history']));
       tableMounted=true;
     }
   }else if(active==='biology'){
@@ -906,12 +928,16 @@ try{
   }
   if(canStudy('chemistry')){
     ({atomFigure,atomCloudModel,orbitalExtent,nucleusModel,shapes,orbitalCloud}=await import('./models.js'));
-    ({findSubstances,openSubstance,prettyFormula,relatedSubstanceSearch}=await import('./substances.js'));
+    elementStories=(await import('./chemistry-elements.js')).default;
+    ({updateReturn}=await import('./chemistry-return.js'));
+    const chemistry=await import('./substances.js');
+    ({findSubstances,openSubstance,prettyFormula,relatedSubstanceSearch}=chemistry);
     ({atlasLook,atlasModes}=await import('./table-modes.js'));
     const [records,isotopeRecords,preview]=await Promise.all([
       load('data/elements.json'),load('data/isotopes.json'),load('data/homework-summary.json').catch(()=>null)
     ]);
     homeworkPreview=preview;isotopes=isotopeRecords;elements=records;
+    chemistry.setElements(elements);
     for(const e of elements)bySymbol.set(e.s,e);
     if(elements.length!==118)throw new Error('Invalid element catalog');
   }
