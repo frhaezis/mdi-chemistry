@@ -43,6 +43,33 @@ try:
   t.get_by_text('Сохранить тему',exact=True).click()
   expect(t.get_by_text('Тема сохранена.')).to_be_visible()
   assert get(t,'api/teacher/jobs?id='+uid).json()['topic']=='Химическая связь'
+  def comment(index,number,text):
+   panel=t.locator('.review-panel:visible').nth(index)
+   if not panel.evaluate('p=>p.open'):panel.locator('summary').first.click()
+   item=panel.locator('.review-item').nth(number)
+   if not item.evaluate('p=>p.open'):item.locator('summary').click()
+   item.locator('textarea').fill(text)
+   item.get_by_text('Сохранить комментарий').click()
+   expect(item.locator('.service-status')).to_have_text('Комментарий сохранён.' if text else 'Комментарий удалён.')
+   assert t.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
+   return item
+  q1=source['parts'][0]['questions'][0]
+  wrong=(q1['answer']+1)%len(q1['options'])
+  for n,v in enumerate([wrong,wrong,q1['answer']],1):
+   assert post(a,'student/draft',dict(assignment=source['id'],question=q1['id'],
+       answer=dict(choice=v,attempts=n,firstChoice=wrong))).ok
+  item=comment(0,0,'Повтори строение атома')
+  expect(item.locator('.review-response')).to_have_count(3)
+  expect(item.locator('[data-result=wrong]')).to_have_count(2)
+  expect(item.locator('[data-result=right]')).to_have_count(1)
+  assert get(bob,'api/teacher/review?id='+uid+'&job=atom-01').status==403
+  assert get(bob,'api/student/draft?assignment=atom-01').json()['comments']=={}
+  a.goto(url+'#homework/atom-01/1')
+  expect(a.locator('.question .teacher-note')).to_contain_text('Повтори строение атома')
+  comment(0,0,'')
+  a.reload()
+  expect(a.locator('.question').first).to_be_visible()
+  expect(a.locator('.question .teacher-note')).to_have_count(0)
   toggle(1,True)
   assert get(a,'data/homework.json').json()['current']=='bond-02'
   assert 'bond-02' not in get(bob,'data/homework.json').text()
@@ -67,6 +94,7 @@ try:
   assert post(a,'student/draft',packet).status==404
   toggle(0,False)
   a.goto(url+'#homework')
+  a.reload()
   expect(a.locator('#view-homework')).to_contain_text('Открытых работ пока нет')
   toggle(1,True)
   assert get(a,'api/student/draft?assignment=bond-02').json()['answers'][q['id']]['correct']
@@ -78,6 +106,15 @@ try:
   expect(t.locator('.tx-hero')).to_be_visible()
   t.locator('.pupil-view a').click()
   roster()
+  assert post(a,'biology/first-lesson',dict(answers=[[1],[],[],[],[]],submit=False,explanation='Мул растёт')).ok
+  comment(0,0,'Хорошее наблюдение')
+  item=comment(0,5,'Приведи второй пример')
+  expect(item).to_contain_text('Мул растёт')
+  a.goto(url+'?bio#biology')
+  a.get_by_text('Домашка · Критерии живого').click()
+  expect(a.locator('.teacher-note')).to_contain_text('Хорошее наблюдение')
+  a.locator('.tx-steps button').last.click()
+  expect(a.locator('.teacher-note')).to_contain_text('Приведи второй пример')
   toggle(0,False)
   assert get(a,'api/biology/first-lesson').status==403
   a.goto(url+'#biology')

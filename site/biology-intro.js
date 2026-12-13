@@ -1,4 +1,4 @@
-import {api,accountActions,viewing,deadline,showViewer} from './reports-ui.js';
+import {teacherNote,api,accountActions,viewing,deadline,showViewer} from './reports-ui.js';
 import {cases} from './biology-oge-living.js';
 import {observation} from './biology-observations.js';
 import {node as n,append as add,button} from './substance-ui.js';
@@ -31,8 +31,8 @@ export function mountIntro(host,preview=false,living){
 }
 async function assignment(host,preview){
  host.textContent='Загружаем работу…';
- let saved;
- try{saved=preview?null:(await api(path)).work}
+ let saved,comments={};
+ try{if(!preview)({work:saved,comments={}}=await api(path))}
  catch(e){host.replaceChildren(n('p','',e.message),btn('Загрузить снова',()=>assignment(host,preview)));return}
  const answers=saved?.answers??taskSet.map(()=>[]),seen=new Set(),draft=n('textarea'),deck=n('div','oge-case'),bar=n('div','tx-steps'),status=n('p','tx-status');
  draft.maxLength=800;draft.rows=5;draft.value=saved?.explanation||'';draft.placeholder='Объясни своими словами…';
@@ -41,6 +41,7 @@ async function assignment(host,preview){
  const title=n('h2','',check?'Работа отправлена':'Критерии живого');
  const intro=n('p','',check?'Верно '+saved.rows.filter(r=>r.correct).length+' из 5. Объяснение проверит преподаватель.':'Сначала посмотри, что изменилось. Ответь на пять вопросов и объясни последний пример своими словами.');
  host.replaceChildren(add(n('div','tx-work'),title,intro,bar,deck,status));
+ if(Object.keys(comments).length)intro.append(n('strong','',' Задания с комментарием учителя отмечены ✎.'));
  let index=0,queue=Promise.resolve(),timer,pending=false;
  function save(submit=false){
    clearTimeout(timer);
@@ -64,7 +65,7 @@ async function assignment(host,preview){
    index=i;
    bar.replaceChildren(...[...taskSet.map(c=>c.title),'Мул'].map((title,j)=>{
      const done=j===5?draft.value.trim():answers[j].length===[].concat(taskSet[j].answer).length;
-     const b=btn((done?'✓ ':'')+(j+1),()=>draw(j));b.title=title;
+     const b=btn((comments[j]?'✎ ':'')+(done?'✓ ':'')+(j+1),()=>draw(j));b.title=title;
      b.setAttribute('aria-label',(j+1)+'. '+title);b.setAttribute('aria-pressed',String(j===i));return b;
    }));
    deck.replaceChildren();
@@ -92,7 +93,7 @@ async function assignment(host,preview){
           f.checked=false;status.textContent='Уже выбрано два ответа. Сними одну отметку, чтобы заменить ответ.';return;
         }
         answers[i]=fields.flatMap((v,k)=>v.checked?[k]:[]);save();
-        bar.children[i].textContent=(answers[i].length===[].concat(q.answer).length?'✓ ':'')+(i+1);
+        bar.children[i].textContent=(comments[i]?'✎ ':'')+(answers[i].length===[].concat(q.answer).length?'✓ ':'')+(i+1);
        };
        group.append(add(n('label'),f,n('span','',label)));return f;
      });
@@ -101,6 +102,7 @@ async function assignment(host,preview){
      if(check)deck.append(n('p','tx-note',(saved.rows[i].correct?'Верно. ':'Разберём ошибку. ')+q.reason));
      nav.append(btn('Дальше →',()=>draw(i+1)));
    }
+   if(comments[i])deck.append(teacherNote(comments[i]));
    deck.append(nav);
    if(viewing)deck.querySelectorAll('input,textarea,button[type=submit]').forEach(x=>x.disabled=true);
  }

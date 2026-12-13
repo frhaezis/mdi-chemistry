@@ -149,6 +149,73 @@ function summaryAccess(id){
   panel.ontoggle=()=>{if(panel.open)update('status');else{revision++;output.replaceChildren()}};
   return panel;
 }
+export function teacherNote(text){
+  return add(el('aside','teacher-note'),el('strong','','Комментарий учителя'),el('p','',text));
+}
+function reviewPanel(profile,job){
+  const panel=el('details','review-panel'),body=el('div','review-list');
+  const biology=job.key==='living';
+  add(panel,el('summary','','Проверить работу'),body);
+  let loaded=false;
+  async function load(){
+    if(!panel.open||loaded)return;
+    loaded=true;body.replaceChildren(notice('Загружаем ответы…'));
+    try{
+      const {questions,comments}=await api('teacher/review?id='+profile.id+'&job='+encodeURIComponent(job.key));
+      const filter=el('input');filter.type='checkbox';
+      body.replaceChildren(el('p','small muted',biology?'Здесь видны изменения выбора. Автосохранение не означает сдачу работы.':'После неверного ответа сайт показывает подсказку. Прочитал ли её ученик, неизвестно.'),
+        add(el('label','job-open'),filter,el('span','','Только с ошибками')));
+      const empty=notice('Ошибок пока нет.');
+      let errors=0;
+      const items=questions.map((q,i)=>{
+        const rows=q.rows??[],last=rows.at(-1),written=q.explanation!==undefined;
+        const missed=rows.some(r=>!r.correct&&(!biology||r.complete))||(!biology&&q.attempts>1);
+        if(missed)errors++;
+        const state=written?(q.explanation?'На проверку':'Нет ответа'):!last?'Нет ответа':q.partial?'Не завершено':
+          last.correct?(missed?'Исправлено':'Верно'):'Ошибка';
+        const item=el('details','review-item'),badge=el('small','',state);
+        badge.dataset.status=state;
+        const title=add(el('summary'),badge,el('strong','',(i+1)+'. '+q.title));
+        const marker=el('small','review-mark','С комментарием');
+        marker.hidden=!comments[q.id];title.append(marker);
+        add(item,title,el('p','',q.prompt));
+        if(written)item.append(el('p','review-response',q.explanation||'Ученик ещё не написал объяснение.'));
+        else{
+          if(!biology)item.append(el('strong','small','Попыток · '+q.attempts));
+          if(q.limited)item.append(el('p','small muted','Сохранена только часть истории.'));
+          for(const row of rows){
+            const partial=biology&&!row.complete;
+            const label=biology?'Выбор':'Попытка '+row.n;
+            const line=el('p','review-response',label+' · '+(partial?'Неполный ответ':row.correct?'Верно':'Ошибка')+'\n'+(row.answer||'Выбор снят'));
+            line.dataset.result=partial?'partial':row.correct?'right':'wrong';
+            item.append(line);
+          }
+          item.append(el('p','','Правильный ответ — '+q.key),el('p','small muted',q.reason));
+          if(missed&&q.hint)item.append(el('p','small','Подсказка ученику — '+q.hint));
+        }
+        const form=el('form','review-form'),field=el('textarea'),status=notice(),save=submitButton('Сохранить комментарий');
+        field.maxLength=1200;field.rows=3;field.value=comments[q.id]??'';
+        field.placeholder='Что получилось и что стоит повторить';
+        add(form,add(el('label','service-field'),el('span','','Комментарий ученику'),field),save,
+          el('small','muted','Чтобы удалить комментарий, очистите поле и сохраните.'),status);
+        changing(form,save,status,async()=>{
+          const {text}=await api('teacher/review',{id:profile.id,job:job.key,question:q.id,text:field.value,previous:comments[q.id]??''});
+          comments[q.id]=text;marker.hidden=!text;
+          status.textContent=text?'Комментарий сохранён.':'Комментарий удалён.';
+        });
+        item.append(form);body.append(item);
+        return {item,missed};
+      });
+      empty.hidden=true;body.append(empty);
+      filter.onchange=()=>{
+        for(const {item,missed} of items)item.hidden=filter.checked&&!missed;
+        empty.hidden=!errors&&filter.checked;
+      };
+    }catch(error){loaded=false;body.replaceChildren(notice(error.message),button('Повторить',load))}
+  }
+  panel.ontoggle=load;
+  return panel;
+}
 function assignmentControls(profile,job){
   const card=el('form','job-card'),status=notice(),save=submitButton('Сохранить ДЗ');
   const due=el('input');due.type='date';due.value=job.due;
@@ -172,7 +239,7 @@ function assignmentControls(profile,job){
     job.open=change.open;job.due=change.due;state();
     status.textContent=job.open?'Работа открыта. '+deadline(job.due):'Работа закрыта. Ответы сохранены.';
   });
-  return card;
+  return add(el('section','job-wrap'),card,reviewPanel(profile,job));
 }
 export function studentAccounts(){
   const form=el('form','service-form'),host=el('section','archive-card account-card');

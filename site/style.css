@@ -196,3 +196,19 @@ dialog{color:var(--text);background:var(--panel);border:1px solid #466185;border
 .job-open input{width:18px;height:18px;accent-color:#a6cafe}
 .job-badge{font-size:.82rem;border-radius:20px;padding:3px 11px;background:#323d51;color:#d4deed}
 .job-badge[data-open=true]{background:#143f3c;color:#93efd1}
+.job-wrap,.review-list,.review-form{min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.review-panel,.teacher-note{padding:12px 14px;border:1px solid #416386;border-radius:12px;background:#15273d;overflow-wrap:anywhere}
+.review-panel summary,.teacher-note summary{cursor:pointer;font-weight:700;color:#c5defc}
+.review-panel[open]>summary{margin-bottom:14px}
+.review-item{border-top:1px solid var(--line);padding:11px 0}
+.review-item summary small{display:block;color:#aabed8;font-weight:600}
+.review-item summary small[data-status="Ошибка"]{color:#ffb59c}
+.review-item summary small:is([data-status="Верно"],[data-status="Исправлено"]){color:#84e4bf}
+.review-item summary .review-mark{color:#f6cb84}
+.review-item p,.teacher-note p{margin:8px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.review-response{padding:9px 12px;border-left:3px solid #809fc4;background:#0e1c2d}
+.review-response[data-result=wrong]{border-color:#fa987b}
+.review-response[data-result=right]{border-color:#7edeb5}
+.review-form textarea{width:100%;max-width:100%;min-width:0;resize:vertical;font:inherit;color:inherit;background:#0c192b;border:1px solid #597598;border-radius:9px;padding:10px}
+.review-form .service-field{min-width:0;width:100%}
+.teacher-note{margin:14px 0;color:#e4f1ff;border-left:4px solid #8cc9ff}

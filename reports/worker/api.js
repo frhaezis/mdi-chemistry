@@ -176,6 +176,15 @@ async function readSummary(request,env,courses){
   }
   return json({firstName:pupil.firstName,subjects,lesson:tableLesson(pupil)?'chemistry-table':intro(pupil)?'systematics':null,progress});
 }
+const feedbackKey=(job,owner)=>`teacher/feedback/v1/${job}/${owner}`;
+function chemistryHistory(answer){
+  if(!answer)return [];
+  if(answer.history)return answer.history;
+  const rows=[];
+  if(answer.attempts>1&&Number.isInteger(answer.firstChoice))rows.push([1,answer.firstChoice]);
+  rows.push([answer.attempts,answer.choice]);
+  return rows;
+}
 const biologyJob='living';
 const secondJob='bond-02';
 const jobSettings=(p,key)=>p.jobs?.[key]??{open:key!==secondJob,due:''};
@@ -292,6 +301,53 @@ export function application(assets,catalog){
       const bucket=env.BUCKET;
       if(!bucket)return fail('Хранилище ещё не подключено.',503);
       const id=await keyFor(user.id);
+      if(path==='/api/teacher/review'){
+        let input;
+        if(method==='POST'){
+          try{input=await tinyJSON(request)}catch{return fail('Неверные данные.',400)}
+        }else if(method!=='GET')return fail('Только чтение и сохранение.',405);
+        const target=input?.id??url.searchParams.get('id'),job=input?.job??url.searchParams.get('job');
+        if(!hexText.test(target??''))return fail('Ученик не найден.',400);
+        const pupil=await record(bucket,studentPath(target));
+        if(!pupil||pupil.alias)return fail('Ученик не найден.',404);
+        const biology=job===biologyJob;
+        const assignment=biology?null:await resolveJob(bucket,user,job);
+        if(biology?!permits(pupil,'biology','intro'):!assignment||!permits(pupil,'chemistry','homework'))
+          return fail('Работа недоступна.',404);
+        const owner=await keyFor(target),key=feedbackKey(job,owner);
+        const questions=biology?firstLesson.map((q,i)=>({...q,id:String(i)})).concat({
+          id:'5',title:'Мул',prompt:'Почему бесплодного мула относят к живым организмам?'
+        }):qs(assignment);
+        const notes=await readObject(bucket,key),comments=notes?.value??{};
+        if(input){
+          if(!questions.some(q=>q.id===input.question)||typeof input.text!=='string'||input.text.length>1200)
+            return fail('Проверьте задание и длину комментария.',400);
+          if((comments[input.question]??'')!==input.previous)return fail('Комментарий уже изменён. Обновите карточку.',409);
+          const text=input.text.trim();
+          if(text)comments[input.question]=text;
+          else delete comments[input.question];
+          if(!await bucket.put(key,JSON.stringify(comments),{onlyIf:headersFor(notes)}))return fail('Работа изменилась. Повторите сохранение.',409);
+          return json({text});
+        }
+        const work=await record(bucket,biology?'living-lesson/v1/'+owner:`draft/v1/${job}/${owner}`);
+        return json({comments,questions:questions.map((q,i)=>{
+          const item={id:q.id,title:q.title,prompt:q.prompt};
+          if(!q.options)return {...item,explanation:work?.explanation??''};
+          const correct=[].concat(q.answer);
+          const row=(n,values)=>({n,complete:values.length===correct.length,answer:values.map(v=>q.options[v]).join(' · '),
+            correct:values.length===correct.length&&correct.every(v=>values.includes(v))});
+          if(biology){
+            const selected=work?.answers[i]??[],changes=work?.changes?.[i]??[];
+            const entries=changes.length?changes:selected.length?[selected]:[];
+            return {...item,key:correct.map(v=>q.options[v]).join(' · '),reason:q.reason,
+              rows:entries.map((values,j)=>row(j+1,values)),partial:selected.length<correct.length,
+              limited:!!work?.truncated?.[i]||(!changes.length&&selected.length>0)};
+          }
+          const a=work?.[q.id],history=chemistryHistory(a);
+          return {...item,key:q.options[q.answer],reason:q.explain,hint:q.hint,attempts:a?.attempts??0,
+            limited:history.length<(a?.attempts??0),rows:history.map(([n,v])=>row(n,[v]))};
+        })});
+      }
       if(path==='/api/teacher/jobs'){
         let input;
         if(method==='POST'){
@@ -362,7 +418,7 @@ export function application(assets,catalog){
         const learner=teacher?url.searchParams.get('id'):user.id;
         if(!hexText.test(learner??''))return fail('Ученик не найден.',400);
         const key='living-lesson/v1/'+await keyFor(learner);
-        if(method==='GET')return json({work:await record(bucket,key)});
+        if(method==='GET')return json({work:await record(bucket,key),comments:await record(bucket,feedbackKey(biologyJob,await keyFor(learner)))??{}});
         if(method!=='POST'||teacher)return fail('Метод недоступен.',405);
         let input;try{input=await tinyJSON(request)}catch{return fail('Неверные данные.',400)}
         const {answers,submit}=input,explanation=compact(input.explanation,800);
@@ -377,7 +433,17 @@ export function application(assets,catalog){
         if(submit&&!explanation)return fail('Объясни ответ про мула.',400);
         const previous=await readObject(bucket,key);
         if(previous?.value.submittedAt)return fail('Работа уже отправлена.',409);
-        const work={answers,explanation,...(submit?{submittedAt:new Date().toISOString(),rows}:{})};
+        // Preserve distinct saved selections, not keystrokes or repeated autosaves.
+        const truncated=previous?.value.truncated??{};
+        const changes=answers.map((values,i)=>{
+          const old=previous?.value.answers[i]??[];
+          const history=previous?.value.changes?.[i]??(old.length?[old]:[]);
+          if(!previous?.value.changes&&old.length)truncated[i]=true;
+          if(old.join()!==values.join())history.push(values);
+          if(history.length>100){history.splice(1,1);truncated[i]=true}
+          return history;
+        });
+        const work={answers,explanation,changes,truncated,...(submit?{submittedAt:new Date().toISOString(),rows}:{})};
         if(!await bucket.put(key,JSON.stringify(work),{onlyIf:headersFor(previous)}))return fail('Работа изменилась. Обнови страницу.',409);
         return json({work});
       }
@@ -501,7 +567,7 @@ export function application(assets,catalog){
         const assignment=await resolveJob(bucket,user,input?.assignment??url.searchParams.get('assignment'));
         if(!assignment)return fail('Работа не найдена.',404);
         const key=`draft/v1/${assignment.id}/${id}`;
-        if(method==='GET')return json({answers:await record(bucket,key)??{}});
+        if(method==='GET')return json({answers:await record(bucket,key)??{},comments:await record(bucket,feedbackKey(assignment.id,id))??{}});
         if(method==='POST'){
           const q=qs(assignment).find(q=>q.id===input.question),a=input.answer;
           if(!q||!a||!Number.isInteger(a.choice)||a.choice<0||a.choice>=q.options.length||
@@ -513,7 +579,10 @@ export function application(assets,catalog){
           for(let retry=0;retry<5;retry++){
             const prior=await readObject(bucket,key);
             const answers=prior?.value??{},old=answers[q.id];
-            if(old?.correct||old&&old.attempts>next.attempts)return json({answer:old});
+            if(old?.correct||old&&old.attempts>=next.attempts)return json({answer:old});
+            if(next.attempts!==(old?.attempts??0)+1||old?.firstChoice!=null&&next.firstChoice!==old.firstChoice)
+              return fail('Обнови страницу, чтобы продолжить с последней попытки.',409);
+            next.history=[...chemistryHistory(old),[next.attempts,next.choice]];
             answers[q.id]=next;
             if(await bucket.put(key,JSON.stringify(answers),{onlyIf:headersFor(prior)}))return json({answer:next});
           }

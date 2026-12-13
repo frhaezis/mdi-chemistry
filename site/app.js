@@ -1,6 +1,6 @@
 import {historyButton} from './discovery.js';
 let elementStories,updateReturn;
-import {viewHeaders,showViewer,viewing,deadline,api,loginCard,teacherReports,studentAccounts,submissionCard,accountActions} from './reports-ui.js';
+import {teacherNote,viewHeaders,showViewer,viewing,deadline,api,loginCard,teacherReports,studentAccounts,submissionCard,accountActions} from './reports-ui.js';
 const enabled=(s,key)=>!session.sections||session.sections[s]?.includes(key)===true;
 const chemistryAccess=key=>enabled('chemistry',key);
 const biologyAccess=key=>enabled('biology',key);
@@ -652,6 +652,8 @@ function makeQuestion(a,q,i,sideUpdate,preview){
       el('h4','','Подсказка ученику'),el('p','muted',q.hint));
     return append(card,options,key);
   }
+  const note=work(a).comments?.[q.id];
+  if(note)card.append(teacherNote(note));
   const form=el('form'), field=el('fieldset'), msg=el('p','feedback');
   title.id=`question-${q.id}`;field.setAttribute('aria-labelledby',title.id);
   msg.id=`feedback-${q.id}`;msg.setAttribute('role','status');
@@ -733,6 +735,17 @@ function showHomework(id,requested){
     if(i===part)node.setAttribute('aria-current','step');
     node.append(el('small'));side.append(node);return node;
   });
+  if(!preview&&work(a).comments){
+    const notes=questionsOf(a).filter(q=>work(a).comments[q.id]);
+    if(notes.length){
+      const box=append(el('details','teacher-note'),el('summary','','Комментарии учителя · '+notes.length));
+      for(const q of notes){
+        const index=a.parts.findIndex(p=>p.questions.includes(q));
+        box.append(link(q.title,base+(index+1),'route-link'),el('p','',work(a).comments[q.id]));
+      }
+      header.append(box);
+    }
+  }
   const resultLabel=preview?'Памятка':'Памятка и отчёт';
   const result=link(resultLabel,base+'result','route-link');if(part===-1)result.setAttribute('aria-current','step');
   side.append(result);
@@ -977,9 +990,9 @@ async function route(){
       const a=assignments.find(x=>x.id===id)||current,target=$('#view-homework');
       target.replaceChildren(el('p','muted','Загружаем ответы…'));
       try{
-        const {answers}=await api('student/draft?assignment='+encodeURIComponent(a.id));
+        const {answers,comments}=await api('student/draft?assignment='+encodeURIComponent(a.id));
         if(version!==routing)return;
-        work(a).answers=answers;
+        work(a).answers=answers;work(a).comments=comments;
       }catch(e){if(version===routing)target.replaceChildren(el('p','feedback',e.message),btn('Попробовать снова',route));return}
     }
     showHomework(id,part);
