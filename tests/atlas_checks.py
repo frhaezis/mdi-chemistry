@@ -10,6 +10,7 @@ def check_atlas(page, screenshots=None):
     lutetium = table.locator('[data-symbol="Lu"]')
     hydrogen = table.locator('[data-symbol="H"]')
     selection = table.locator('.atlas-selection')
+    expect(table.locator('.element .element-tag')).to_have_count(0)
     expect(selection).to_be_hidden()
     expect(table).to_have_attribute('data-view', 'groups')
     lanthanide_marker = table.locator('.placeholder[data-cat="lanth"]')
@@ -66,6 +67,7 @@ def check_atlas(page, screenshots=None):
         choices.get_by_role('button', name=name, exact=True).click()
         expect(table).to_have_attribute('data-view', mode)
         expect(oxygen).to_have_attribute('data-view-key', oxygen_tag)
+        expect(table.locator('.element .element-tag')).to_have_count(0)
         expect(table.locator('.element')).to_have_count(118)
         if mode == 'blocks':
             expect(helium).to_have_attribute('data-view-key', 's')

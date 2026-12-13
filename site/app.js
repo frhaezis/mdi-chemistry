@@ -162,8 +162,8 @@ function makeTable(task=false,picks=[]){
     const tile=btn('',()=>showElement(e),'element');
     tile.dataset.cat=e.cat;tile.dataset.symbol=e.s;
     tile.setAttribute('aria-label',`${e.name}, ${e.s}, Z ${e.z}, заряд ядра +${e.z}, масса ${e.mass}`);
-    const tag=el('span','element-tag',`+${e.z}`);
-    const top=append(el('span','element-top'),el('span','',e.z),tag);
+    const top=append(el('span','element-top'),el('span','',e.z));
+    if(task)top.append(el('span','element-tag',`+${e.z}`));
     append(tile,top,el('strong','',e.s),el('span','el-name'+(e.name.length>9?' el-name-long':''),e.name),el('span','el-mass',e.mass));
     tile.title=`${e.name} · Z=${e.z} · заряд ядра +${e.z} · Aᵣ ${e.mass}`;
     if(!task){
@@ -171,7 +171,7 @@ function makeTable(task=false,picks=[]){
       tile.addEventListener('focus',preview);
       tile.addEventListener('pointerenter',preview);
     }
-    grid.append(position(tile,e.x+1,e.y+1));tiles.push([tile,e,tag]);
+    grid.append(position(tile,e.x+1,e.y+1));tiles.push([tile,e]);
   }
   const legend=el('div',task?'legend':'atlas-legend');
   if(task){
@@ -210,7 +210,7 @@ function makeTable(task=false,picks=[]){
       (mode==='groups'&&typeof key!=='number'?series:options).append(item);
     }
     legend.replaceChildren(el('p','atlas-label','Легенда · нажмите для подсветки'),options,...(series.childElementCount?[series]:[]),selection,
-      el('p','atlas-footnote',cfg.note+' В ячейках: Z, код режима, символ, название и атомная масса. В квадратных скобках — массовое число изотопа.'));
+      el('p','atlas-footnote',cfg.note+' В ячейках: Z, символ, название и атомная масса. В квадратных скобках — массовое число изотопа.'));
   }
   function updateMode(){
     outer.dataset.view=mode;
@@ -222,11 +222,10 @@ function makeTable(task=false,picks=[]){
     }
     try{localStorage.setItem('elementarium:atlas-mode',mode)}catch{}
     for(const item of switches.children)item.setAttribute('aria-pressed',String(item.dataset.mode===mode));
-    for(const [tile,e,badge] of tiles){
-      const {key,label,tone,tag}=atlasLook(mode,e);
+    for(const [tile,e] of tiles){
+      const {key,label,tone}=atlasLook(mode,e);
       tile.dataset.viewKey=key;
       tile.style.setProperty('--tone',tone);
-      badge.textContent=tag;
       tile.title=`${e.name} · ${e.s==='H'&&mode==='groups'?'Группа 1, не щелочной металл':label} · Z=${e.z} · Aᵣ ${e.mass}`;
       if(mode==='blocks'&&['Lu','Lr'].includes(e.s))position(tile,4,e.period+1);
       else position(tile,e.x+1,e.y+1);
