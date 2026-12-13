@@ -15,9 +15,10 @@
 .atlas-mode[aria-pressed=true]{color:#fff;border-color:#789ccc88;background:#4674a65c}
 .periodic-atlas .axis{font-weight:770;font-size:.93em;font-variant-numeric:tabular-nums;color:#afc5e1}
 .periodic-atlas :is(.element,.placeholder){--surface:color-mix(in srgb,var(--tone) 30%,#0b1528);--tile-text:#f9fbff;background:var(--surface);border-color:color-mix(in srgb,var(--tone) 66%,#182439);border-radius:7px;isolation:isolate;color:#f8fbff}
-.periodic-atlas .element{display:grid;grid-template-rows:auto min-content 1fr auto;box-shadow:inset 0 1px #ffffff19,inset 0 -2px #0000003a;padding:.15em .33em .24em;line-height:1.06}
+.periodic-atlas .periodic{--cell-height:5.95em}
+.periodic-atlas .element{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto min-content 1fr auto;box-shadow:inset 0 1px #ffffff19,inset 0 -2px #0000003a;padding:.15em .33em .24em;line-height:1.06}
 .periodic-atlas .element>*{z-index:1}
-.periodic-atlas .element-top{font-variant-numeric:tabular-nums;letter-spacing:.015em;font-size:.82em;gap:0;align-items:center;color:#fff;opacity:1;font-weight:730}
+.periodic-atlas .element-top{font-variant-numeric:tabular-nums;letter-spacing:.015em;font-size:1.64em;line-height:.96;justify-content:flex-end;gap:0;align-items:center;color:#fff;opacity:1;font-weight:730}
 .periodic-atlas .element strong{font-size:1.98em;line-height:1;font-weight:780;letter-spacing:-.055em;text-shadow:0 1px 2px #060e2272}
 .periodic-atlas .el-name{font-size:.77em;font-weight:670;letter-spacing:0;min-height:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .periodic-atlas .el-name-long{font-size:.68em}
@@ -82,10 +83,17 @@
 .periodic-atlas .periodic.atlas-compact{
   grid-template-columns:10px repeat(18,minmax(0,1fr));
   grid-template-rows:12px repeat(9,var(--cell-height));
-  gap:2px;--cell-height:3.5em;
+  gap:2px;--cell-height:4em;
 }
 .periodic-atlas .atlas-compact .element{grid-template-rows:min-content 1fr;padding:0;min-width:0;border-radius:4px}
-.periodic-atlas .atlas-compact .element-top{font-size:.92em;justify-content:center}
+.periodic-atlas .atlas-compact .element-top{font-size:1.84em;padding-right:.05em}
+.periodic-atlas .atlas-compact .element-top span{transform-origin:right center;transform:scaleX(.93)}
+.periodic-atlas .atlas-compact .element[data-three-digits] .element-top span{transform:scaleX(.68)}
+@media(max-width:370px){
+  .periodic-atlas .atlas-compact .element-top span{transform:scaleX(.72)}
+  .periodic-atlas .atlas-compact .element[data-three-digits] .element-top span{transform:scaleX(.5)}
+  .periodic-atlas .atlas-compact .element strong{transform:scaleX(.75)}
+}
 .periodic-atlas .atlas-compact .element strong{font-size:1.75em;justify-self:center;align-self:center;text-shadow:none}
 .periodic-atlas .atlas-compact :is(.el-name,.el-mass,.atlas-specimen){display:none}
 .periodic-atlas .atlas-compact .placeholder{font-size:.71em;padding:0;border-radius:4px}
@@ -100,5 +108,4 @@
   .periodic-atlas .tool-group .icon{width:32px;height:32px}
   .periodic-atlas .tool-group .zoom-label{min-width:40px}
   .periodic-atlas .tool-group .tool-btn{min-height:32px;padding:4px 7px;font-size:.85rem}
-  .periodic-atlas .periodic.atlas-compact{--cell-height:3.15em}
 }

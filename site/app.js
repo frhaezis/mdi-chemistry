@@ -92,6 +92,8 @@ function openDrawer(){
 }
 homeworkButton.addEventListener('click',openDrawer);
 
+const massFormat=new Intl.NumberFormat('ru-RU',{minimumFractionDigits:3,maximumFractionDigits:3});
+const tableMass=mass=>mass.startsWith('[')?mass:massFormat.format(mass.replace(',','.'));
 function makeTable(task=false,picks=[]){
   const outer=el('div','table-panel'+(task?' task-table':' periodic-atlas'));
   const bar=el('div','table-tools'), group=el('div','tool-group'),scroll=el('div','table-scroll'), grid=el('div','periodic');
@@ -107,7 +109,7 @@ function makeTable(task=false,picks=[]){
     // prefer normal page scroll over cutting off rows or shrinking past readability.
     const top=scroll.getBoundingClientRect().top+window.scrollY;
     const projectedHeight=window.innerHeight-top-26-(compact?30:62);
-    const heightScale=projectedHeight/(9*(compact?3.5*19:5.35*12.3));
+    const heightScale=projectedHeight/(9*(compact?4*19:5.95*12.3));
     const scale=Math.min(widthScale,Math.max(compact?.24:.5,heightScale),1.25);
     return {scale,maxRatio:Math.max(1,Math.min(2.2,widthScale/scale)),compact};
   }
@@ -161,11 +163,12 @@ function makeTable(task=false,picks=[]){
   for(const e of elements){
     const tile=btn('',()=>showElement(e),'element');
     tile.dataset.cat=e.cat;tile.dataset.symbol=e.s;
-    tile.setAttribute('aria-label',`${e.name}, ${e.s}, Z ${e.z}, заряд ядра +${e.z}, масса ${e.mass}`);
+    if(e.z>=100)tile.dataset.threeDigits="";
+    tile.setAttribute('aria-label',`${e.name}, ${e.s}, Z ${e.z}, заряд ядра +${e.z}, масса ${tableMass(e.mass)}`);
     const top=append(el('span','element-top'),el('span','',e.z));
     if(task)top.append(el('span','element-tag',`+${e.z}`));
-    append(tile,top,el('strong','',e.s),el('span','el-name'+(e.name.length>9?' el-name-long':''),e.name),el('span','el-mass',e.mass));
-    tile.title=`${e.name} · Z=${e.z} · заряд ядра +${e.z} · Aᵣ ${e.mass}`;
+    append(tile,top,el('strong','',e.s),el('span','el-name'+(e.name.length>9?' el-name-long':''),e.name),el('span','el-mass',tableMass(e.mass)));
+    tile.title=`${e.name} · Z=${e.z} · заряд ядра +${e.z} · Aᵣ ${tableMass(e.mass)}`;
     if(!task){
       const preview=()=>{previewElement=e;renderPreview()};
       tile.addEventListener('focus',preview);
@@ -226,7 +229,7 @@ function makeTable(task=false,picks=[]){
       const {key,label,tone}=atlasLook(mode,e);
       tile.dataset.viewKey=key;
       tile.style.setProperty('--tone',tone);
-      tile.title=`${e.name} · ${e.s==='H'&&mode==='groups'?'Группа 1, не щелочной металл':label} · Z=${e.z} · Aᵣ ${e.mass}`;
+      tile.title=`${e.name} · ${e.s==='H'&&mode==='groups'?'Группа 1, не щелочной металл':label} · Z=${e.z} · Aᵣ ${tableMass(e.mass)}`;
       if(mode==='blocks'&&['Lu','Lr'].includes(e.s))position(tile,4,e.period+1);
       else position(tile,e.x+1,e.y+1);
     }
