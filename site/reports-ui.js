@@ -129,14 +129,22 @@ export function studentAccounts(){
       roster.replaceChildren(...students.map(profile=>{
         const name=profile.firstName+' '+profile.lastName;
         const edit=subjectFields('Предметы · '+name,profile.subjects);
+        const limited=el('input');limited.type='checkbox';limited.checked=profile.lesson==='systematics';
+        const setting=add(el('label','login-choices'),limited,el('span','','Только первый урок ОГЭ · Систематика и критерии живого'));
+        function limit(){
+          edit.fieldset.disabled=limited.checked;
+          if(limited.checked)for(const box of edit.fieldset.querySelectorAll('input'))box.checked=box.value==='biology';
+        }
+        limited.onchange=limit;limit();
         const summary=el('span','student-subjects');
         const showSubjects=ids=>{
-          summary.textContent=subjects.filter(([key])=>ids.includes(key)).map(([,label])=>label).join(' · ');
+          summary.textContent=subjects.filter(([key])=>ids.includes(key)).map(([,label])=>label).join(' · ')+(profile.lesson==='systematics'?' · Первый урок ОГЭ':'');
         };
         showSubjects(profile.subjects);
         const note=notice(),form=el('form','service-form'),save=submitButton('Сохранить доступ');
         changing(form,save,note,async()=>{
-          const {profile:updated}=await api('teacher/students/access',{id:profile.id,subjects:edit.values()});
+          const {profile:updated}=await api('teacher/students/access',{id:profile.id,subjects:edit.values(),lesson:limited.checked?'systematics':null});
+          profile.lesson=updated.lesson;
           showSubjects(updated.subjects);
           note.textContent='Доступ обновлён.';
         });
@@ -148,7 +156,19 @@ export function studentAccounts(){
         next.minLength=10;next.maxLength=repeat.maxLength=64;
         reset.append(el('p','muted small',name+' выйдет из аккаунта на всех устройствах. Почта, предметы и прогресс сохранятся. Передайте новый пароль лично.'),currentLabel,newLabel,repeatLabel,confirm,result);
         const section=add(el('details','student-create'),el('summary','','Назначить новый пароль'),reset);
-        const row=add(el('details'),heading,add(form,edit.fieldset,save,note),section);
+        const review=el('div'),homework=add(el('details','student-create'),el('summary','','Домашняя работа · Критерии живого'),review);
+        homework.ontoggle=async()=>{
+          if(!homework.open)return;
+          review.textContent='Загрузка…';
+          try{
+            const {work}=await api('teacher/first-lesson?id='+profile.id);
+            if(!work?.submittedAt){review.textContent=work?'У ученика есть черновик.':'Работа ещё не отправлена.';return}
+            review.replaceChildren(el('strong','',dateFormat.format(new Date(work.submittedAt))+' · Верно '+work.rows.filter(r=>r.correct).length+' из '+work.rows.length));
+            for(const r of work.rows)review.append(el('p','',(r.correct?'✓ ':'Ошибка · ')+r.title+' — '+r.choices.join(' ')));
+            review.append(el('strong','','Почему бесплодный мул живой?'),el('p','',work.explanation));
+          }catch(e){review.textContent=e.message}
+        };
+        const row=add(el('details'),heading,add(form,setting,edit.fieldset,save,note),link('Посмотреть первый урок','#biology/intro'),homework,section);
         section.ontoggle=()=>{if(!section.open){reset.reset();result.textContent=''}};
         row.ontoggle=()=>{if(!row.open)section.open=false};
         changing(reset,confirm,result,async()=>{

@@ -837,10 +837,15 @@ async function route(){
   $('#mode-student').setAttribute('aria-pressed',String(!teacher));
   $('#mode-teacher').setAttribute('aria-pressed',String(teacher));
   const atlas=active==='physics'&&id==='atlas';
-  const view=chem?'chemistry-'+id:atlas?'physics-atlas':egeSubject?'ege':active;
-  for(const name of ['chemistry-lab','physics-atlas','ege','table','biology','physics','homework','archive','teacher','login','account'])$('#view-'+name)?.toggleAttribute('hidden',name!==view);
+  const view=session.teacher&&raw==='biology'&&id==='intro'?'intro':chem?'chemistry-'+id:atlas?'physics-atlas':egeSubject?'ege':active;
+  for(const name of ['intro','chemistry-lab','physics-atlas','ege','table','biology','physics','homework','archive','teacher','login','account'])$('#view-'+name)?.toggleAttribute('hidden',name!==view);
   document.querySelectorAll('[data-nav]').forEach(n=>{if(n.dataset.nav===active||(n.dataset.nav==='table'&&['homework','archive'].includes(active)))n.setAttribute('aria-current','page');else n.removeAttribute('aria-current')});
   if(!chem)updateReturn?.(view);
+  if(view==='intro'){
+    const {mountIntro}=await import('./biology-intro.js');
+    if(version===routing)mountIntro($('#view-intro'),true);
+    return;
+  }
   if(chem){
     const host=$('#view-'+view);
     if(!host.hasChildNodes()){

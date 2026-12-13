@@ -2,7 +2,7 @@ import {moreCases} from './biology-living-cases.js';
 import {observation as figure} from './biology-observations.js';
 import {append,node,p,action} from './explorer-ui.js';
 
-const cases=[
+export const cases=[
   {
     title:'Кристалл и проросток',
     prompt:'Что отличает развитие проростка от увеличения кристалла?',

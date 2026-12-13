@@ -2,6 +2,7 @@ import {readFile,mkdir,writeFile,readdir,copyFile} from 'node:fs/promises';
 import {join,dirname,extname} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {branches as physicsBranches} from '../site/physics-labs.js';
+import {cases as livingCases} from '../site/biology-oge-living.js';
 import {homeworkSummary} from './homework-summary.mjs';
 const root=dirname(fileURLToPath(import.meta.url));
 const site=join(root,'../site');
@@ -41,7 +42,8 @@ assets['/data/homework-summary.json']={type:types['.json'],body:JSON.stringify(p
 assets['/data/service.json']={type:types['.json'],body:JSON.stringify({mode:'hosted'})};
 const auth=await readFile(join(root,'worker/auth.js'),'utf8');
 const worker=await readFile(join(root,'worker/api.js'),'utf8');
-const source=(await readFile(join(root,'worker/gmail.js'),'utf8'))+'\n'+auth+'\n'+worker+'\nconst assets = '+JSON.stringify(assets)+';\n';
+const firstLesson=JSON.stringify(livingCases.slice(0,5).map(c=>({title:c.title,options:c.options,answer:[].concat(c.answer)})));
+const source='const firstLesson='+firstLesson+';\n'+(await readFile(join(root,'worker/gmail.js'),'utf8'))+'\n'+auth+'\n'+worker+'\nconst assets = '+JSON.stringify(assets)+';\n';
 const app='application(assets, JSON.parse(assets["/data/homework.json"].body))';
 if(pagesDir){
   const dir=join(dist,pagesDir);

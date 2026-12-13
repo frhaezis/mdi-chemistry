@@ -80,7 +80,8 @@ async function readReports(bucket,assignment){
   return {learners,questions:summaryFor(assignment,reports)};
 }
 const subjects=['chemistry','biology','physics'];
-const subjectsOf=user=>user?.teacher?subjects:user?.subjects??['chemistry'];
+const intro=user=>user?.lesson==='systematics'&&!user.teacher;
+const subjectsOf=user=>user?.teacher?subjects:intro(user)?['biology']:user?.subjects??['chemistry'];
 const subjectList=value=>Array.isArray(value)&&value.length>0&&value.every(id=>subjects.includes(id))
   ?subjects.filter(id=>value.includes(id)):null;
 const requiredSubject=path=>{
@@ -116,7 +117,9 @@ export function application(assets,catalog){
         const assetPath=home?'/index.html':path==='/about/'?'/about/index.html':path;
         const subject=requiredSubject(path==='/about'?'/about/':assetPath);
         if(subject&&!allowed.includes(subject))return fail('Доступ к предмету не открыт.',403);
+        if(intro(user)&&!home&&!/^\/(?:icon\.svg|biology-specimens\.webp|art\/brand\/biology\.webp|(?:style|laboratory|explorers|discovery|biology-intro)\.css|(?:reports-ui|discovery|substance-ui|explorer-ui|biology-(?:intro|taxonomy|oge-living|observations|living-cases|field-guide))\.js)$/.test(path))return fail('Этот материал пока закрыт.',403);
         if(home){
+          if(intro(user))return assetResponse(assets['/biology-intro.html'],method);
           const asset=assets[assetPath];
           const labels={chemistry:"Химия",biology:"Биология",physics:"Физика"};
           const body=asset.body.replace(/<!--subject:(chemistry|biology|physics)(:nav)?-->([\s\S]*?)<!--\/subject-->/g,
@@ -149,6 +152,32 @@ export function application(assets,catalog){
       const bucket=env.BUCKET;
       if(!bucket)return fail('Хранилище ещё не подключено.',503);
       const id=await keyFor(user.id);
+      const lessonPath='/api/biology/first-lesson';
+      if(intro(user)&&path!==lessonPath)return fail('Этот материал пока закрыт.',403);
+      if(path===lessonPath||path==='/api/teacher/first-lesson'){
+        if(!subjectsOf(user).includes('biology')||teacher!==(path==='/api/teacher/first-lesson'))return fail('Нет доступа.',403);
+        const learner=teacher?url.searchParams.get('id'):user.id;
+        if(!hexText.test(learner??''))return fail('Ученик не найден.',400);
+        const key='living-lesson/v1/'+await keyFor(learner);
+        if(method==='GET')return json({work:await record(bucket,key)});
+        if(method!=='POST'||teacher)return fail('Метод недоступен.',405);
+        let input;try{input=await tinyJSON(request)}catch{return fail('Неверные данные.',400)}
+        const {answers,submit}=input,explanation=compact(input.explanation,800);
+        if(typeof submit!=='boolean'||explanation.length>800||!Array.isArray(answers)||answers.length!==firstLesson.length)return fail('Проверь ответы.',400);
+        const rows=[];
+        for(const [i,q] of firstLesson.entries()){
+          const a=answers[i];
+          if(!Array.isArray(a)||new Set(a).size!==a.length||a.length>q.answer.length||
+            a.some(v=>!Number.isInteger(v)||v<0||v>=q.options.length)||(submit&&a.length!==q.answer.length))return fail('Проверь ответ в задании '+(i+1),400);
+          rows.push({title:q.title,choices:a.map(v=>q.options[v]),correct:a.length===q.answer.length&&q.answer.every(v=>a.includes(v))});
+        }
+        if(submit&&!explanation)return fail('Объясни ответ про мула.',400);
+        const previous=await readObject(bucket,key);
+        if(previous?.value.submittedAt)return fail('Работа уже отправлена.',409);
+        const work={answers,explanation,...(submit?{submittedAt:new Date().toISOString(),rows}:{})};
+        if(!await bucket.put(key,JSON.stringify(work),{onlyIf:headersFor(previous)}))return fail('Работа изменилась. Обнови страницу.',409);
+        return json({work});
+      }
       const journal=path.match(/^\/api\/(biology|chemistry|physics)\/investigations$/);
       if(journal){
         const subject=journal[1];
@@ -207,13 +236,14 @@ export function application(assets,catalog){
       }
       if(path==='/api/teacher/students/access'&&method==='POST'){
         let input;try{input=await tinyJSON(request)}catch{return fail('Неверные данные.',400)}
-        const allowed=subjectList(input.subjects);
+        const lesson=input.lesson==='systematics'?'systematics':null;
+        const allowed=lesson?['biology']:subjectList(input.subjects);
         if(!allowed||!hexText.test(input.id??''))return fail('Выберите хотя бы один предмет.',400);
         const key=studentPath(input.id);
         for(let retry=0;retry<5;retry++){
           const existing=await readObject(bucket,key);
           if(!existing||existing.value.alias)return fail('Ученик не найден.',404);
-          const profile={...existing.value,subjects:allowed};
+          const profile={...existing.value,subjects:allowed,lesson};
           if(await bucket.put(key,JSON.stringify(profile),{onlyIf:headersFor(existing),customMetadata:{profile:JSON.stringify(profile)}})){
             return json({profile});
           }
