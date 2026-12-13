@@ -110,6 +110,34 @@ function subjectFields(label,selection){
   });
   return {fieldset,values:()=>options.filter(box=>box.checked).map(box=>box.value)};
 }
+function summaryAccess(id){
+  const area=el('div','service-form'),status=notice(),actions=el('div','service-actions'),output=el('div');
+  const panel=add(el('details','student-create'),el('summary','','Доступ к сводке · только чтение'),
+    add(area,el('p','muted small','На 7 дней для этого ученика. Владелец ключа увидит имя, предметы, назначенный урок и общий прогресс. Фамилия, почта, пароли и тексты ответов скрыты.'),status,actions,output));
+  let revision=0;
+  async function update(action){
+    const current=++revision;
+    output.replaceChildren();actions.replaceChildren();status.textContent='Подождите…';
+    try{
+      const {until,token}=await api('teacher/summary',{id,action});
+      if(current!==revision||!panel.open)return;
+      status.textContent=until?'Доступ открыт до '+dateFormat.format(new Date(until*1000)):'Доступ закрыт.';
+      if(until)actions.append(button('Отозвать доступ',()=>update('revoke')));
+      else actions.append(button('Создать ключ на 7 дней',()=>update('issue')));
+      if(token){
+        const field=el('input');field.type='password';field.readOnly=true;field.autocomplete='off';
+        field.value=token;field.setAttribute('aria-label','Ключ сводки');
+        const copy=button('Скопировать ключ',async()=>{
+          try{await navigator.clipboard.writeText(field.value);copy.textContent='Скопировано'}
+          catch{field.type='text';field.select();copy.textContent='Скопируйте выделенный ключ'}
+        });
+        output.append(el('p','muted small','Сохраните ключ в секретах среды Codex. Не отправляйте его в чат. После закрытия он больше не показывается.'),field,copy);
+      }
+    }catch(error){status.textContent=error.message;actions.append(button('Проверить статус',()=>update('status')))}
+  }
+  panel.ontoggle=()=>{if(panel.open)update('status');else{revision++;output.replaceChildren()}};
+  return panel;
+}
 export function studentAccounts(){
   const form=el('form','service-form'),host=el('section','archive-card account-card');
   const [firstLabel,first]=inputPair('Имя','text','off'),[lastLabel,last]=inputPair('Фамилия','text','off');
@@ -168,9 +196,10 @@ export function studentAccounts(){
             review.append(el('strong','','Почему бесплодный мул живой?'),el('p','',work.explanation));
           }catch(e){review.textContent=e.message}
         };
-        const row=add(el('details'),heading,add(form,setting,edit.fieldset,save,note),link('Посмотреть первый урок','#biology/intro'),homework,section);
+        const sharing=summaryAccess(profile.id);
+        const row=add(el('details'),heading,add(form,setting,edit.fieldset,save,note),link('Посмотреть первый урок','#biology/intro'),homework,sharing,section);
         section.ontoggle=()=>{if(!section.open){reset.reset();result.textContent=''}};
-        row.ontoggle=()=>{if(!row.open)section.open=false};
+        row.ontoggle=()=>{if(!row.open){section.open=false;sharing.open=false}};
         changing(reset,confirm,result,async()=>{
           if(next.value!==repeat.value)throw Error('Пароли ученика не совпадают.');
           try{await api('teacher/students/password',{id:profile.id,password:current.value,newPassword:next.value})}

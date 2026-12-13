@@ -96,6 +96,38 @@ function assetResponse(asset,method){
   return new Response(body,{headers:{'Content-Type':asset.type,'Cache-Control':'private, no-store',
     'X-Content-Type-Options':'nosniff','Cross-Origin-Resource-Policy':'same-origin','Referrer-Policy':'same-origin'}});
 }
+// A grant belongs to one pupil. Its bearer has no session or account privileges.
+const summaryKey=async(env,id)=>'summary/v1/'+await mac(await signer(env),'summary:'+id);
+async function readSummary(request,env,courses){
+  if(request.method!=='GET')return fail('Только чтение.',405);
+  const match=/^Bearer ([A-Za-z0-9_-]{43})\.([A-Za-z0-9_-]{43})$/.exec(request.headers.get('authorization')||'');
+  const denied=()=>fail('Доступ к сводке закрыт.',401);
+  if(!match||!env.BUCKET||!env.AUTH_SECRET)return denied();
+  const grant=await record(env.BUCKET,'summary/v1/'+match[1]);
+  if(!grant||!(grant.until>seconds())||!equal(grant.hash,await keyFor(match[2]))||
+    'summary/v1/'+match[1]!==await summaryKey(env,grant.student))return denied();
+  const pupil=await record(env.BUCKET,studentPath(grant.student));
+  if(!pupil||pupil.alias)return denied();
+  const subjects=subjectsOf(pupil),id=await keyFor(grant.student);
+  const progress={};
+  if(intro(pupil)){
+    const work=await record(env.BUCKET,'living-lesson/v1/'+id);
+    progress.living=work?.submittedAt?{status:'submitted',correct:work.rows.filter(r=>r.correct).length,total:work.rows.length}
+      :{status:work?'draft':'not_started'};
+  }else{
+    for(const course of courses.values()){
+      if(!subjects.includes(course.subject))continue;
+      const marks=await record(env.BUCKET,course.prefix+id);
+      const totals={total:course.ids.size,studied:0,reviewed:0};
+      for(const topic of course.ids){
+        if(marks?.[topic]?.studied)totals.studied++;
+        if(marks?.[topic]?.reviewed)totals.reviewed++;
+      }
+      progress[course.prefix.split('/')[0]]=totals;
+    }
+  }
+  return json({firstName:pupil.firstName,subjects,lesson:intro(pupil)?'systematics':null,progress});
+}
 export function application(assets,catalog){
   const assignments=new Map(catalog.assignments.map(a=>[a.id,a]));
   const courses=new Map();
@@ -107,6 +139,7 @@ export function application(assets,catalog){
   return {async fetch(request,env){
     const url=new URL(request.url),path=url.pathname,method=request.method;
     try{
+      if(path==='/api/summary')return await readSummary(request,env,courses);
       if(!path.startsWith('/api/')){
         if(method!=='GET'&&method!=='HEAD')return fail('Метод недоступен.',405);
         const user=await currentUser(request,env);
@@ -152,6 +185,23 @@ export function application(assets,catalog){
       const bucket=env.BUCKET;
       if(!bucket)return fail('Хранилище ещё не подключено.',503);
       const id=await keyFor(user.id);
+      if(path==='/api/teacher/summary'){
+        if(method!=='POST')return fail('Метод недоступен.',405);
+        let input;try{input=await tinyJSON(request)}catch{return fail('Неверные данные.',400)}
+        if(!hexText.test(input.id??''))return fail('Ученик не найден.',404);
+        const pupil=await record(bucket,studentPath(input.id));
+        if(!pupil||pupil.alias)return fail('Ученик не найден.',404);
+        const key=await summaryKey(env,input.id);
+        const old=await readObject(bucket,key);
+        if(input.action==='status')return json({until:old?.value.until>seconds()?old.value.until:null});
+        if(!['issue','revoke'].includes(input.action))return fail('Неизвестное действие.',400);
+        const issue=input.action==='issue';
+        const secret=issue?b64url(crypto.getRandomValues(new Uint8Array(32))):null;
+        const until=issue?seconds()+7*86400:null;
+        const value=issue?{student:input.id,until,hash:await keyFor(secret)}:{until:null};
+        if(!await bucket.put(key,JSON.stringify(value),{onlyIf:headersFor(old)}))return fail('Обновите список учеников.',409);
+        return json({until,token:issue?key.split('/').pop()+'.'+secret:null});
+      }
       const lessonPath='/api/biology/first-lesson';
       if(intro(user)&&path!==lessonPath)return fail('Этот материал пока закрыт.',403);
       if(path===lessonPath||path==='/api/teacher/first-lesson'){
