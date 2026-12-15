@@ -45,5 +45,24 @@ try:
   t.get_by_text('Отозвать доступ',exact=True).click()
   expect(t.get_by_text('Создать ключ на 7 дней')).to_be_visible()
   assert anon.get(url+'summary',headers=headers).status==401
+  t.get_by_text('Создать ключ на 7 дней',exact=True).click()
+  new_headers={'Authorization':'Bearer '+field.input_value()}
+  assert anon.get(url+'summary',headers=new_headers).ok
+  assert post(student,'teacher/students/archive',archive=True).status==403
+  t.once('dialog',lambda dialog:dialog.accept())
+  t.get_by_role('button',name='В архив',exact=True).click()
+  expect(t.get_by_text('Архив учеников · 1')).to_be_visible()
+  expect(t.locator('.student-row')).to_have_count(0)
+  assert anon.get(url+'summary',headers=new_headers).status==401
+  cookie={'Cookie':'; '.join(c['name']+'='+c['value'] for c in student.context.cookies())}
+  assert not student.request.get(url+'session',headers=cookie).json()['signedIn']
+  assert post(student,'auth/login',role='student',password='practice-000').status==401
+  t.get_by_text('Архив учеников · 1').click()
+  t.once('dialog',lambda dialog:dialog.accept())
+  t.get_by_role('button',name='Восстановить',exact=True).click()
+  expect(t.locator('.student-row')).to_contain_text('Первый урок ОГЭ')
+  assert not student.request.get(url+'session',headers=cookie).json()['signedIn']
+  assert anon.get(url+'summary',headers=new_headers).status==401
+  assert post(student,'auth/login',role='student',password='practice-000').ok
   print('OK')
 finally:server.terminate();server.wait()

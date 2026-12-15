@@ -41,7 +41,7 @@ async function currentUser(request,env){
   if(!equal(proof,await sessionProof(key,role,id,expires,state.value.version)))return null;
   if(role===teacherRole)return equal(id,owner)?{id,teacher:true,security:state}:null;
   const account=await readObject(env.BUCKET,studentPath(id));
-  return account&&!account.value.alias?{id,teacher:false,...account.value,security:state}:null;
+  return account&&!account.value.alias&&!account.value.archivedAt?{id,teacher:false,...account.value,security:state}:null;
 }
 async function readObject(bucket,path){
   const obj=await bucket.get(path);
@@ -80,7 +80,8 @@ async function passwordAuth(request,env,path,input,json,fail){
   const entry=role===studentRole?await readObject(bucket,studentPath(credential)):null;
   const id=role===teacherRole?await teacherId(key,env):entry?.value.alias||credential;
   const state=await securityState(env,role,id);
-  if((role===studentRole&&!entry)||!equal(credential,state.value.credential))return fail('Проверьте выбранную роль и пароль.',401);
+  const profile=entry?.value.alias?await record(bucket,studentPath(id)):entry?.value;
+  if((role===studentRole&&(!profile||profile.alias||profile.archivedAt))||!equal(credential,state.value.credential))return fail('Проверьте выбранную роль и пароль.',401);
   const expires=String(seconds()+sessionLife);
   const proof=await sessionProof(key,role,id,expires,state.value.version);
   return decorated(json({ok:true}),[role,id,expires,proof].join('.'),sessionLife);
@@ -137,6 +138,7 @@ async function securityAction(request,env,path,input){
   const id=user?.id??(teacher?await teacherId(key,env):entry?.value.owner);
   const state=user?.security??(id&&await securityState(env,role,id));
   if(publicFlow&&(!state||!equal(state.value.email||fallback,digest)))return sending?neutral():invalid();
+  if(publicFlow&&!teacher&&(await record(bucket,studentPath(id)))?.archivedAt)return sending?neutral():invalid();
   const data=state.value;
   if(op==='change'||op==='bind'){
     if(!passwordOK(input.password)||!equal(data.credential,await credentialId(key,role,input.password)))return fail('Проверьте текущий пароль.',400);
@@ -196,7 +198,7 @@ async function assignStudentPassword(env,teacher,input){
   }
   if(typeof input.id!=='string'||!hexText.test(input.id))return fail('Выберите ученика.',400);
   const account=await readObject(bucket,studentPath(input.id));
-  if(!account||account.value.alias)return fail('Ученик не найден.',404);
+  if(!account||account.value.alias||account.value.archivedAt)return fail('Ученик не найден.',404);
   if(equal(input.newPassword,input.password)||equal(input.newPassword,configuredTeacherPassword(env)))return fail('Выберите другой пароль для ученика.',400);
   const state=await securityState(env,studentRole,input.id);
   const error=await rotatePassword(bucket,key,studentRole,input.id,state,input.newPassword);

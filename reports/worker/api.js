@@ -154,7 +154,7 @@ async function readSummary(request,env,courses){
   if(!grant||!(grant.until>seconds())||!equal(grant.hash,await keyFor(match[2]))||
     'summary/v1/'+match[1]!==await summaryKey(env,grant.student))return denied();
   const pupil=await record(env.BUCKET,studentPath(grant.student));
-  if(!pupil||pupil.alias)return denied();
+  if(!pupil||pupil.alias||pupil.archivedAt)return denied();
   const subjects=subjectsOf(pupil),id=await keyFor(grant.student);
   const progress={};
   if(permits(pupil,'biology','intro')&&(intro(pupil)||pupil.sections)){
@@ -194,8 +194,28 @@ async function asViewer(request,env){
   if(target===null)return owner;
   if(!owner?.teacher||!hexText.test(target)||request.method!=='GET')return null;
   const pupil=await record(env.BUCKET,studentPath(target));
-  return pupil&&!pupil.alias?{...pupil,id:target,teacher:false}:null;
+  return pupil&&!pupil.alias&&!pupil.archivedAt?{...pupil,id:target,teacher:false}:null;
 }
+async function setArchived(env,id,archive,expectedTag){
+  const bucket=env.BUCKET,key=studentPath(id);
+  const old=await readObject(bucket,key);
+  if(!old||old.value.alias||expectedTag&&old.etag!==expectedTag)return false;
+  const profile=old.value;
+  if(Boolean(profile.archivedAt)===archive)return true;
+  // Rotate on restore too, so no session created before the archive can revive.
+  const security=await securityState(env,studentRole,id);
+  security.value.version=crypto.randomUUID();
+  delete security.value.binding;
+  delete security.value.recovery;
+  if(!await security.save())return false;
+  const grant=await summaryKey(env,id);
+  if(!await bucket.put(grant,JSON.stringify({until:null}),{onlyIf:headersFor(await readObject(bucket,grant))}))return false;
+  if(archive)profile.archivedAt=new Date().toISOString();
+  else delete profile.archivedAt;
+  const body=JSON.stringify(profile);
+  return Boolean(await bucket.put(key,body,{onlyIf:headersFor(old),customMetadata:{profile:body}}));
+}
+
 export function application(assets,catalog){
   const assignments=new Map(catalog.assignments.map(a=>[a.id,a]));
   async function resolveJob(bucket,user,key){
@@ -291,6 +311,36 @@ export function application(assets,catalog){
         return fail('Не найдено.',404);
       }
       if(method==='POST'&&request.headers.get('origin')!==url.origin)return fail('Запрос с другого сайта отклонён.',403);
+      // Single-use release migration. Both the authorization and exact roster match
+      // are pinned at build time. No account identifiers are accepted or returned.
+      if(path==='/api/migrations/archive-v1'&&method==='POST'){
+        const salt=request.headers.get('X-Migration-Key')??'';
+        if(salt.length!==64||!equal(await keyFor(salt),'727cf7979b2ad59d5f904ee3e9640f77d5e1af304e4d84351b5b52bf5cfc6e33'))return fail('Forbidden',403);
+        const bucket=env.BUCKET;
+        const marker='migrations/roster/v1';
+        if(await bucket.head(marker))return fail('Already applied',409);
+        const found=[];
+        let cursor;
+        do{
+          const page=await bucket.list({prefix:studentPath(''),limit:250,cursor,include:['customMetadata']});
+          for(const row of page.objects){
+            if(!row.customMetadata?.profile)continue;
+            const p=JSON.parse(row.customMetadata.profile);
+            const name=[p.firstName,p.lastName].map(v=>v.trim().toLowerCase()).sort().join(' ');
+            if(equal(await keyFor(salt+name),'43c2f94d15ca5a1dbafe677e3cfaae9c4909b20b41e504948a68e3ce1160bc0d'))found.push(row);
+          }
+          cursor=page.truncated?page.cursor:undefined;
+        }while(cursor);
+        if(found.length!==1)return fail('Expected one exact match',409);
+        const row=found[0],owner=row.key.slice(studentPath('').length);
+        const saved=await readObject(bucket,row.key);
+        if(!saved||saved.etag!==row.httpEtag||JSON.stringify(saved.value)!==row.customMetadata.profile)return fail('Stale profile',409);
+        if(!await setArchived(env,owner,true,saved.etag))return fail('Conflict',409);
+        const verified=await readObject(bucket,row.key);
+        if(!verified?.value.archivedAt)return fail('Archive failed',500);
+        await bucket.put(marker,'{"done":true}',{onlyIf:headersFor(null)});
+        return json({archived:true});
+      }
       if(method==='POST'&&path.startsWith('/api/auth/')){
         let input;try{input=await tinyJSON(request)}catch{return fail('Неверные данные.',400)}
         return await passwordAuth(request,env,path,input,json,fail);
@@ -312,7 +362,7 @@ export function application(assets,catalog){
         const target=input?.id??url.searchParams.get('id'),job=input?.job??url.searchParams.get('job');
         if(!hexText.test(target??''))return fail('Ученик не найден.',400);
         const pupil=await record(bucket,studentPath(target));
-        if(!pupil||pupil.alias)return fail('Ученик не найден.',404);
+        if(!pupil||pupil.alias||pupil.archivedAt)return fail('Ученик не найден.',404);
         const biology=job===biologyJob;
         const assignment=biology?null:await resolveJob(bucket,user,job);
         if(biology?!permits(pupil,'biology','intro'):!assignment||!permits(pupil,'chemistry','homework'))
@@ -359,7 +409,7 @@ export function application(assets,catalog){
         const target=input?.id??url.searchParams.get('id');
         if(!hexText.test(target??''))return fail('Ученик не найден.',400);
         const key=studentPath(target),prior=await readObject(bucket,key);
-        if(!prior||prior.value.alias)return fail('Ученик не найден.',404);
+        if(!prior||prior.value.alias||prior.value.archivedAt)return fail('Ученик не найден.',404);
         const topicKey='teacher/topics/'+target;
         if(input?.action==='topic'){
           const topic=compact(input.topic,160);
@@ -401,7 +451,7 @@ export function application(assets,catalog){
         let input;try{input=await tinyJSON(request)}catch{return fail('Неверные данные.',400)}
         if(!hexText.test(input.id??''))return fail('Ученик не найден.',404);
         const pupil=await record(bucket,studentPath(input.id));
-        if(!pupil||pupil.alias)return fail('Ученик не найден.',404);
+        if(!pupil||pupil.alias||pupil.archivedAt)return fail('Ученик не найден.',404);
         const key=await summaryKey(env,input.id);
         const old=await readObject(bucket,key);
         if(input.action==='status')return json({until:old?.value.until>seconds()?old.value.until:null});
@@ -501,6 +551,11 @@ export function application(assets,catalog){
         if(teacher)return fail('Войдите как ученик.',403);
         if(!permits(user,'chemistry','homework'))return fail('Доступ к химии не открыт.',403);
       }
+      if(path==='/api/teacher/students/archive'&&method==='POST'){
+        let input;try{input=await tinyJSON(request)}catch{return fail('Неверные данные.',400)}
+        if(!hexText.test(input.id??'')||typeof input.archive!=='boolean')return fail('Выберите ученика.',400);
+        return await setArchived(env,input.id,input.archive)?json({ok:true}):fail('Карточка изменилась. Обновите список.',409);
+      }
       if(path==='/api/teacher/students/password'&&method==='POST'){
         let input;try{input=await tinyJSON(request)}catch{return fail('Неверные данные.',400)}
         if(!input||typeof input!=='object')return fail('Неверные данные.',400);
@@ -516,7 +571,7 @@ export function application(assets,catalog){
         const key=studentPath(input.id);
         for(let retry=0;retry<5;retry++){
           const existing=await readObject(bucket,key);
-          if(!existing||existing.value.alias)return fail('Ученик не найден.',404);
+          if(!existing||existing.value.alias||existing.value.archivedAt)return fail('Ученик не найден.',404);
           const profile={...existing.value,subjects:allowed,lesson};
           if(input.sections!==undefined){
             const sections=normalizeSections(input.sections,allowed);
@@ -559,7 +614,8 @@ export function application(assets,catalog){
             cursor=page.truncated?page.cursor:undefined;
           }while(cursor);
           students.sort((a,b)=>(a.lastName+' '+a.firstName).localeCompare(b.lastName+' '+b.firstName,'ru'));
-          return json({students});
+          const archived=students.filter(s=>s.archivedAt);
+          return json({students:students.filter(s=>!s.archivedAt),archived});
         }
       }
       if(path==='/api/student/draft'){

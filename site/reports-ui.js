@@ -258,10 +258,29 @@ export function studentAccounts(){
     el('p','muted small','Задайте уникальный пароль от 6 символов и передайте его ученику. После сохранения пароль не показывается.'),save,status);
   const listStatus=notice('Загружаем список…');
   const create=add(el('details','student-create'),el('summary','','Добавить ученика'),form);
-  add(host,el('h2','','Ученики'),listStatus,roster,create);
+  const archiveList=el('ul','students-list'),archiveTitle=el('summary');
+  const archivePanel=add(el('details','student-create'),archiveTitle,archiveList);
+  archivePanel.hidden=true;
+  add(host,el('h2','','Ученики'),listStatus,roster,create,archivePanel);
+  function archiveControl(profile,archive){
+    const status=notice(),name=profile.firstName+' '+profile.lastName;
+    const action=button(archive?'В архив':'Восстановить',async()=>{
+      if(!confirm(archive?'Отправить в архив — '+name+'? Вход будет закрыт. Работы и оценки сохранятся.':'Восстановить доступ с прежними предметами — '+name+'?'))return;
+      action.disabled=true;
+      try{
+        await api('teacher/students/archive',{id:profile.id,archive});
+        await refresh();
+      }catch(e){status.textContent=e.message;action.disabled=false}
+    });
+    return add(el('div','service-actions'),action,status);
+  }
   async function refresh(){
     try{
-      const [{students},accessPolicy]=await Promise.all([api('teacher/students'),import('./access.js')]);
+      const [{students,archived=[]},accessPolicy]=await Promise.all([api('teacher/students'),import('./access.js')]);
+      archivePanel.hidden=!archived.length;
+      archiveTitle.textContent='Архив учеников · '+archived.length;
+      archiveList.replaceChildren(...archived.map(p=>add(el('li'),el('strong','',p.firstName+' '+p.lastName),
+        el('p','muted small','В архиве с '+dateFormat.format(new Date(p.archivedAt))),archiveControl(p,false))));
       listStatus.textContent=students.length?'Всего учеников · '+students.length:'Пока нет учеников.';
       roster.replaceChildren(...students.map(profile=>{
         const name=profile.firstName+' '+profile.lastName;
@@ -385,7 +404,7 @@ export function studentAccounts(){
         controls.biology.panel.append(link('Посмотреть первый урок','#biology/intro'),homework);
         const row=add(el('details'),heading,preview,journalPanel(profile.id),jobs,add(form,edit.fieldset,
           el('p','muted small','Раскройте предмет и отметьте разделы. Без отметок предмет останется в подписке, но будет временно закрыт.'),
-          panels,save,note),sharing,section);
+          panels,save,note),sharing,section,archiveControl(profile,true));
         section.ontoggle=()=>{if(!section.open){reset.reset();result.textContent=''}};
         row.ontoggle=()=>{if(row.open)showJobs();else{section.open=false;sharing.open=false}};
         changing(reset,confirm,result,async()=>{
