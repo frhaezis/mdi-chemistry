@@ -196,10 +196,10 @@ async function asViewer(request,env){
   const pupil=await record(env.BUCKET,studentPath(target));
   return pupil&&!pupil.alias&&!pupil.archivedAt?{...pupil,id:target,teacher:false}:null;
 }
-async function setArchived(env,id,archive,expectedTag){
+async function setArchived(env,id,archive){
   const bucket=env.BUCKET,key=studentPath(id);
   const old=await readObject(bucket,key);
-  if(!old||old.value.alias||expectedTag&&old.etag!==expectedTag)return false;
+  if(!old||old.value.alias)return false;
   const profile=old.value;
   if(Boolean(profile.archivedAt)===archive)return true;
   // Rotate on restore too, so no session created before the archive can revive.
@@ -311,36 +311,6 @@ export function application(assets,catalog){
         return fail('Не найдено.',404);
       }
       if(method==='POST'&&request.headers.get('origin')!==url.origin)return fail('Запрос с другого сайта отклонён.',403);
-      // Single-use release migration. Both the authorization and exact roster match
-      // are pinned at build time. No account identifiers are accepted or returned.
-      if(path==='/api/migrations/archive-v1'&&method==='POST'){
-        const salt=request.headers.get('X-Migration-Key')??'';
-        if(salt.length!==64||!equal(await keyFor(salt),'727cf7979b2ad59d5f904ee3e9640f77d5e1af304e4d84351b5b52bf5cfc6e33'))return fail('Forbidden',403);
-        const bucket=env.BUCKET;
-        const marker='migrations/roster/v1';
-        if(await bucket.head(marker))return fail('Already applied',409);
-        const found=[];
-        let cursor;
-        do{
-          const page=await bucket.list({prefix:studentPath(''),limit:250,cursor,include:['customMetadata']});
-          for(const row of page.objects){
-            if(!row.customMetadata?.profile)continue;
-            const p=JSON.parse(row.customMetadata.profile);
-            const name=[p.firstName,p.lastName].map(v=>v.trim().toLowerCase()).sort().join(' ');
-            if(equal(await keyFor(salt+name),'43c2f94d15ca5a1dbafe677e3cfaae9c4909b20b41e504948a68e3ce1160bc0d'))found.push(row);
-          }
-          cursor=page.truncated?page.cursor:undefined;
-        }while(cursor);
-        if(found.length!==1)return fail('Expected one exact match',409);
-        const row=found[0],owner=row.key.slice(studentPath('').length);
-        const saved=await readObject(bucket,row.key);
-        if(!saved||saved.etag!==row.httpEtag||JSON.stringify(saved.value)!==row.customMetadata.profile)return fail('Stale profile',409);
-        if(!await setArchived(env,owner,true,saved.etag))return fail('Conflict',409);
-        const verified=await readObject(bucket,row.key);
-        if(!verified?.value.archivedAt)return fail('Archive failed',500);
-        await bucket.put(marker,'{"done":true}',{onlyIf:headersFor(null)});
-        return json({archived:true});
-      }
       if(method==='POST'&&path.startsWith('/api/auth/')){
         let input;try{input=await tinyJSON(request)}catch{return fail('Неверные данные.',400)}
         return await passwordAuth(request,env,path,input,json,fail);
