@@ -13,7 +13,7 @@ export async function packJourney(){
     }
   }
   const modules={};
-  for(const file of ['engine/three.core.min.js','engine/three.module.min.js','journey.js','routes.js','stories.js','../../../discovery.js','../../../substance-ui.js','../../../physics-history-c.js','../../../physics-cosmos-stories.js','micro.js','cepheid.js','network.js','universe.js']){
+  for(const file of ['../../../engine/three.core.min.js','../../../engine/three.module.min.js','journey.js','routes.js','stories.js','../../../discovery.js','../../../substance-ui.js','../../../physics-history-c.js','../../../physics-cosmos-stories.js','micro.js','cepheid.js','network.js','universe.js']){
     const js=(await read(file)).replaceAll('"./three.core.min.js"','"engine/three.core.min.js"')
       .replaceAll("from '../../../","from '").replaceAll("from './","from '")
       .replace("plate.src='../v2/cosmos/dawn.webp'", "plate.src=asset('../v2/cosmos/dawn.webp')")
@@ -26,7 +26,7 @@ export async function packJourney(){
   }
   return (await read('index.html')).replace('<link rel="stylesheet" href="../../../discovery.css">','<style>'+await read('../../../discovery.css')+'</style>').replace('<link rel="stylesheet" href="journey.css">',`
 <style>${(await read('journey.css')).replace("url('../v2/river.webp') center/cover",'')}</style>
-<!-- ${await read('engine/LICENSE.txt')} -->
+<!-- ${await read('../../../engine/LICENSE.txt')} -->
 <script type="importmap">${JSON.stringify({imports:modules})}</script>
 <script>
 const files=${JSON.stringify(files)},urls={};

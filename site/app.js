@@ -972,6 +972,7 @@ async function route(){
     if(version===routing){
       biologyExplorer??=mountBiology($('#biology-explorer'),{online:hosted(),mountOge});
       if(id==='oge')biologyExplorer.openPreparation();
+      else biologyExplorer.resume();
     }
     return;
   }else if(active==='physics'){
@@ -1017,6 +1018,7 @@ try{
     showViewer(session.profile);
     if(!session.signedIn){location.reload();throw new Error('Войди снова.');}
   }
+  if(hosted())(await import('./admission.js')).attachMaps(session);
   if(session.sections){
     if(!chemistryAccess('substances'))document.body.dataset.noSubstances='';
     if(!chemistryAccess('table')&&canStudy('chemistry')){

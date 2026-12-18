@@ -88,7 +88,7 @@ const tableAssets=new Set(`
   data/homework.json data/homework-summary.json style.css laboratory.css periodic-atlas.css
   substances.css explorers.css discovery.css chemistry-molecules.css chemistry-ions.css
   chemistry-salt.css chemistry-catalog.css
-  app.js journal.js reports-ui.js discovery.js models.js table-modes.js substances.js
+  app.js admission.js journal.js reports-ui.js discovery.js models.js table-modes.js substances.js
   substance-distance.js substance-electrons.js substance-geometry.js substance-ui.js
   carbon-monoxide.js ethene.js sulfuric-orbitals.js chemistry-elements.js chemistry-return.js
   chemistry-catalog.js chemistry-profiles.js chemistry-names.js chemistry-library.js
@@ -319,6 +319,7 @@ export function application(assets,catalog){
       if(path==='/api/session'&&method==='GET')return json({signedIn:!!user,teacher,living:user&&!teacher?jobSettings(user,biologyJob):undefined,profile:user&&!teacher?{firstName:user.firstName,lastName:user.lastName}:null,subjects:user?subjectsOf(user):[],sections:user?.sections??(tableLesson(user)?{chemistry:tableSet}:undefined)});
       if(!user)return fail('Сначала войдите с индивидуальным паролем.',401);
       if(path.startsWith('/api/teacher/')&&!teacher)return fail('Этот раздел доступен только учителю.',403);
+      if(path==='/api/admission')return await admissionMap(request,user,env.BUCKET);
       if(path==='/api/journal')return await lessonJournal(request,user,env.BUCKET,pupilJobs);
       if(tableLesson(user)&&!['/api/student/draft','/api/student/submission'].includes(path))return fail('Этот материал пока закрыт.',403);
       const bucket=env.BUCKET;

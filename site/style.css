@@ -241,3 +241,35 @@ dialog{color:var(--text);background:var(--panel);border:1px solid #466185;border
 .jr-form label{font-size:.9rem;gap:5px}
 .jr-form :is(input,textarea,select){min-width:0;max-width:100%;width:100%;box-sizing:border-box;font:inherit;color:#eff6ff;background:#0d192a;border-radius:9px;border:1px solid #547297;padding:10px}
 .jr-form textarea{resize:vertical;min-height:80px}
+
+/* Сопоставление занятий с программой для выпускников СПО */
+.am-link.exam-entry{color:var(--accent);font:inherit;cursor:pointer;background:var(--panel)}
+.admission{width:min(900px,93vw);max-width:100%;max-height:90svh;padding:0;border:1px solid var(--line);border-radius:15px;background:var(--bg);color:var(--text);font-size:.94rem}
+.admission[open]{display:flex;flex-direction:column}
+.admission::backdrop{background:#010810cf;backdrop-filter:blur(6px)}
+.am-top,.am-save{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 24px;background:var(--panel)}
+.am-top{color:var(--accent);font-size:.84rem;letter-spacing:.07em}
+.am-close{background:none;border:0;color:var(--text);font-size:1.55rem;width:38px}
+.am-scroll{overflow:auto;padding:20px 28px}
+.am-scroll h2{font-size:clamp(1.38rem,3vw,2.1rem);margin:0 0 6px}
+.am-info{color:var(--muted);font-size:.88rem;margin:6px 0;line-height:1.46}
+.am-stats{display:grid;grid-template-columns:repeat(3,1fr);margin:20px 0 12px;gap:8px}
+.am-stats>div{display:grid;gap:4px;background:var(--panel);border-radius:7px;padding:12px 16px}
+.am-stats strong{font:400 2rem/1.1 system-ui}
+.admission .mark-2{--ink:#72dfc4}.admission .mark-1{--ink:#ffc77f}.admission .mark-0{--ink:var(--muted)}
+.am-key,.am-status{font-size:.86rem;color:var(--ink)}
+.am-group{border-top:1px solid var(--line);margin-top:16px}
+.am-group summary{cursor:pointer;display:grid;grid-template-columns:1fr auto;gap:9px;padding-top:16px}
+.am-group summary strong::before{content:'＋';color:var(--accent);margin-right:10px}
+.am-group[open] summary strong::before{content:'−'}
+.am-group summary span{font-size:.83rem;color:var(--muted)}
+.am-track{grid-column:1/-1;display:flex;gap:4px}
+.am-track i{height:6px;border-radius:2px;flex:1;background:var(--ink)}
+.am-track .mark-0{background:var(--line)}
+.am-row{display:grid;grid-template-columns:minmax(0,1fr) 135px;align-items:start;gap:18px;padding:14px 0;border-bottom:1px solid var(--line)}
+.am-row:last-child{border:0}
+.am-status{text-align:right}
+select.am-status{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:9px 5px}
+.am-save label{flex-shrink:0}.am-save input{accent-color:var(--accent)}
+.am-person{display:flex;gap:12px;flex-wrap:wrap;margin:15px 0}
+@media(max-width:620px){.am-save,.am-row,.am-stats{display:flex;flex-wrap:wrap}.am-scroll{padding:14px}.am-stats>div{padding:8px}.am-group summary{grid-template-columns:1fr}}

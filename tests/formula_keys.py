@@ -27,9 +27,9 @@ try:
     expect(g.locator('option')).to_have_count(count)
     return g.locator('.eg-picker select')
    p.goto(url+'#biology')
-   expect(button('Клетка')).to_be_visible()
+   expect(button('Схемы')).to_be_visible()
    row=p.locator('.bio-courses')
-   assert row.locator('>*').all_text_contents()==['Курс ОГЭ','Курс ЕГЭ']
+   assert row.locator('>*').all_text_contents()==['Вступительные','Курс ОГЭ','Курс ЕГЭ']
    assert len(set(row.evaluate('e=>[...e.children].map(c=>c.offsetTop)')))==1
    shot('biology-buttons')
    click(button('Курс ОГЭ'))

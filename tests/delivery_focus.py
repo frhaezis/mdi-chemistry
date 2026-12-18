@@ -16,7 +16,7 @@ try:
    assert p.request.post(url+'api/auth/login',headers={'Origin':url.rstrip('/')},data={'role':'teacher','password':'teacher-test-90'}).ok
    p.goto(url+'#biology')
    def button(title):return p.get_by_role('button',name=title,exact=True).first
-   button('Клетка').click()
+   button('Схемы').click()
    button('Животная').click()
    button('Синтез и доставка фермента').click()
    panel=p.locator('.bio-delivery-panel:visible')

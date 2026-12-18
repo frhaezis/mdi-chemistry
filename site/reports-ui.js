@@ -402,7 +402,12 @@ export function studentAccounts(){
         };
         const sharing=summaryAccess(profile.id);
         controls.biology.panel.append(link('Посмотреть первый урок','#biology/intro'),homework);
-        const row=add(el('details'),heading,preview,journalPanel(profile.id),jobs,add(form,edit.fieldset,
+        const maps=add(el('div','am-person'),...profile.subjects.filter(s=>s!=='physics').map(s=>
+          button('Вступительные · '+(s==='biology'?'Биология':'Химия'),async()=>{
+            const {showMap}=await import('./admission.js');
+            showMap(s,profile);
+          })));
+        const row=add(el('details'),heading,preview,journalPanel(profile.id),maps,jobs,add(form,edit.fieldset,
           el('p','muted small','Раскройте предмет и отметьте разделы. Без отметок предмет останется в подписке, но будет временно закрыт.'),
           panels,save,note),sharing,section,archiveControl(profile,true));
         section.ontoggle=()=>{if(!section.open){reset.reset();result.textContent=''}};

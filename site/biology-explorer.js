@@ -1,3 +1,4 @@
+import {createStudio} from './biology-studio.js';
 import {inheritance} from './biology-inheritance.js';
 import {bioHistory} from './biology-history.js';
 
@@ -7,7 +8,7 @@ import {processes,molecules,cellCycle} from './data/biology-processes.js';
 import {organelle,createCellLab,cellThumbnail,structurePoint} from './biology-cell.js';
 import {molecularPicture,cyclePicture} from './biology-diagrams.js';
 
-const sections=[['evolution','Эволюция жизни'],['cell','Клетка'],['molecule','Молекулярная биология'],['genetics','Генетика'],['cycle','Клеточный цикл'],['oge','Курс ОГЭ']];
+const sections=[['studio','Клетка в 3D'],['cell','Схемы'],['evolution','Эволюция жизни'],['molecule','Молекулярная биология'],['genetics','Генетика'],['cycle','Клеточный цикл'],['oge','Курс ОГЭ']];
 const nodes=new Map(evolutionNodes.map(row=>[row[0],row]));
 const groups=[['all','Всё древо'],['origin','Ранние линии'],['symbiosis','Эндосимбиоз'],['eukaryotes','Эукариоты']];
 const groupNodes={origin:['fuca','luca','bacteria','archaea','host','cyano'],symbiosis:['host','bacteria','mito','euk','cyano','plastid','plants'],eukaryotes:['euk','other','fungi','animals','plastid','plants']};
@@ -299,7 +300,8 @@ function cycleLab(holder,dialog){
 export function mountBiology(root,{online=false,mountOge}={}){
   const dialog=explorerDialog('bio-explorer-dialog'),bar=controls('Вкладки биологии'),panels=new Map();
   const state={group:'all',selected:null},tabs=new Map();
-  let active='evolution';
+  let active='studio';
+  bar.classList.add('bc-nav');
   const trails=new Map();
   const back=action('',()=>{
     const entry=trails.get(active);
@@ -317,6 +319,7 @@ export function mountBiology(root,{online=false,mountOge}={}){
     if(key!=='cell')cell.pause();
     if(key!=='molecule')molecule.stop();
     if(key!=='cycle')cycle.stop();
+    studio(key==='studio');
     active=key;
     root.dataset.bioView=key;
     if(key==='oge')oge.load();
@@ -338,9 +341,9 @@ export function mountBiology(root,{online=false,mountOge}={}){
   const molecule=molecularLab(panels.get('molecule'),dialog),cycle=cycleLab(panels.get('cycle'),dialog);
   geneticsLab(panels.get('genetics'));
   renderEvolution(panels.get('evolution'),state,dialog,jump,(id,type)=>{cell.choose(type);cell.openStructure(id)});
-  root.replaceChildren(append(node('div','ex-heading'),node('div','ex-kicker','ЖИВЫЕ СИСТЕМЫ / АТЛАС'),node('h2','','От первых клеток к наследственности'),
-    p('Начни с древа жизни или выбери лабораторию. Связанные карточки сохраняют контекст.')),bar,...panels.values());
+  root.replaceChildren(bar,...panels.values());
+  const studio=createStudio(panels.get('studio'),cell,jump);
   const oge=mountOge?.(panels.get('oge'),{online});
-  jump('evolution');
-  return {openPreparation(){jump('oge')},pause(){cell.pause();molecule.stop();cycle.stop()}};
+  jump('studio');
+  return {resume(){studio(active==='studio')},openPreparation(){jump('oge')},pause(){studio(false);cell.pause();molecule.stop();cycle.stop()}};
 }

@@ -49,7 +49,7 @@ try:
    p.locator('.cl-scene').wait_for()
    p.locator('.cl-timeline input').fill('88')
    shot('lab')
-   go('biology');btn('Клетка').click();btn('Животная').click();shot('bio')
+   go('biology');btn('Схемы').click();btn('Животная').click();shot('bio')
    btn('Сравнить клетки').click()
    grid=p.locator('.bio-contrasts')
    expect(grid.locator('.bio-thumbnail')).to_have_count(5)

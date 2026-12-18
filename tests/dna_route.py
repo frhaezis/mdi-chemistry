@@ -23,6 +23,7 @@ try:
     else:p.screenshot(path=out/(name+str(width)+'.png'))
     assert p.evaluate('document.body.scrollWidth')<=width, (name,width)
    go('biology')
+   p.locator('[data-bio-tab=evolution]').click()
    tree=p.locator('[data-bio-panel=evolution]')
    animals=tree.locator('[data-lineage=animals]')
    animals.scroll_into_view_if_needed()

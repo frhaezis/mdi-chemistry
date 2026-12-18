@@ -1,7 +1,7 @@
 import {cepheid} from './cepheid.js';
 import {historyButton} from '../../../discovery.js';
 import {chapterStory,microStory} from './stories.js';
-import * as THREE from './engine/three.module.min.js';
+import * as THREE from '../../../engine/three.module.min.js';
 import {routes} from './routes.js';
 import {drawCosmos,openWeb} from './universe.js';
 import {drawMicro} from './micro.js';

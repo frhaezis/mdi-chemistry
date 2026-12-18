@@ -7,12 +7,15 @@ def check_games(page):
     dialog = page.get_by_role('dialog')
     for subject, nav, launch_name, title in [
         ('chemistry', 'Химия', 'Мини-игра Угадай элемент', 'Угадай элемент'),
-        ('biology', 'Биология', 'Начать игру', 'Кто работает в клетке?'),
+        ('biology', 'Биология', 'Определить структуру по функции →', 'Кто работает в клетке?'),
         ('physics', 'Физика', 'Начать игру', 'Что перевесит?'),
     ]:
         page.get_by_role('link', name=nav, exact=True).click()
         expect(page.locator('body')).to_have_attribute('data-subject', subject)
-        if subject != 'chemistry':
+        if subject == 'biology':
+            page.locator('[data-bio-tab=studio]').click()
+            expect(page.locator('.bc-stage')).to_be_visible()
+        if subject == 'physics':
             art = page.locator('#view-' + subject + ' .lab-plate img')
             expect(art).to_be_visible()
             assert art.evaluate('(node) => node.complete && node.naturalWidth > 0')
@@ -64,7 +67,7 @@ def check_games(page):
         expect(logo).to_have_attribute('src', 'art/brand/' + ('biology' if nav == 'Биология' else 'physics') + '.webp')
         logo.evaluate('n => n.decode()')
         assert page.locator('body').evaluate('(node) => node.scrollWidth') == 390
-        page.get_by_role('button', name='Начать игру').click()
+        page.locator('[data-game=biology]' if nav=='Биология' else '[data-game=physics]').click()
         expect(dialog.locator('.game-option').last).to_be_visible()
         assert dialog.evaluate('(node) => node.scrollWidth === node.clientWidth')
         page.keyboard.press('Escape')

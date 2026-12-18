@@ -163,7 +163,7 @@ export function createCellLab(modelHost,dialog,jump,course){
   let type='animal',selected=null,zoom=1,selectedTool,scene,stageSVG;
   const delivery=cellDelivery(),energy=cellEnergy();
   if(course)attachPractice(dialog,course,delivery,energy);
-  let requestedProcess=null;
+  let requestedProcess=null,process;
   let focusLayer=null, engaged=null, opener=null;
   let selectedInstance;
   const visibleIDs=()=>type==='animal'?['membrane','cytoplasm',...Object.keys(animalSites).filter(id=>!['membrane','cytoplasm'].includes(id))]:
@@ -334,6 +334,10 @@ export function createCellLab(modelHost,dialog,jump,course){
       }
       pressed(energyButton,next==='energy');pressed(deliveryButton,next==='delivery');
     }
+    process=next=>{
+      setProcess(next);
+      if(next==='energy')requestAnimationFrame(()=>energy.panel.scrollIntoView({block:'start'}));
+    };
     delivery.panel.querySelector('.bio-delivery-footer .bio-route-exit')?.remove();
     const exitRoute=action('Закрыть маршрут',()=>{setProcess(null);deliveryButton.focus()});
     exitRoute.classList.add('bio-route-exit');delivery.panel.querySelector('.bio-delivery-footer').append(exitRoute);
@@ -350,5 +354,5 @@ export function createCellLab(modelHost,dialog,jump,course){
   function choose(id){
     if(type!==id||!stageSVG){delivery.close();energy.close();type=id;zoom=1;engaged=null;selected=null;opener=null;draw()}
   }
-  return {choose,draw,openStructure,pause(){delivery.pause();energy.pause()}};
+  return {choose,draw,openStructure,process:id=>process(id),thumbnail:cellThumbnail,pause(){delivery.pause();energy.pause()}};
 }

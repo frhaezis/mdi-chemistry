@@ -5,6 +5,8 @@ from playwright.sync_api import expect
 def check_explorers(page, shots=None):
     page.get_by_role('link', name='Биология', exact=True).click()
     bio = page.locator('#biology-explorer')
+    expect(bio.locator('.bc-studio')).to_be_visible()
+    bio.locator('[data-bio-tab=evolution]').click()
     tree = bio.locator('[data-bio-panel=evolution]')
     expect(tree).to_be_visible()
     expect(tree.locator('[data-lineage]')).to_have_count(13)
@@ -173,9 +175,10 @@ def check_explorers(page, shots=None):
 def check_mobile_explorers(page):
     page.get_by_role('link',name='Биология',exact=True).tap()
     bio=page.locator('#biology-explorer')
+    bio.locator('[data-bio-tab=evolution]').tap()
     expect(bio.locator('.bio-tree-art')).to_be_visible()
     assert page.locator('body').evaluate('n=>n.scrollWidth') == 390
-    bio.get_by_role('button',name='Клетка',exact=True).tap()
+    bio.get_by_role('button',name='Схемы',exact=True).tap()
     panel=bio.locator('[data-bio-panel=cell]')
     panel.get_by_role('button',name='Животная',exact=True).tap()
     panel.get_by_text('Указатель структур',exact=True).tap()

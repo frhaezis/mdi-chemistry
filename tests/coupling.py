@@ -22,7 +22,7 @@ try:
     if selector:p.locator(selector).first.screenshot(path=out/(name+str(width)+'.png'))
     else:p.screenshot(path=out/(name+str(width)+'.png'))
     assert p.evaluate('document.body.scrollWidth')<=width, (name,width)
-   go('biology');btn('Клетка').click();btn('Животная').click()
+   go('biology');btn('Схемы').click();btn('Животная').click()
    btn('Энергетический обмен').click()
    panel=p.locator('.bio-energy-panel')
    for kind in ['animal','plant','fungus','bacterium','archaeon']:
