@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>Земля · science_sicktion</title>
+<link rel="icon" href="data:,">
+<link rel="preload" as="image" href="images/day.jpg">
+<link rel="preload" as="image" href="images/terrain.jpg">
+<link rel="preload" as="image" href="images/night.jpg">
+<style>
+*{box-sizing:border-box}
+:root{color:#f4f8fa;background:#030911;font:15px/1.4 'Segoe UI',system-ui,sans-serif;--edge:clamp(22px,3.8vw,82px);--gap:clamp(20px,4.7vh,65px)}
+body{margin:0;overscroll-behavior:none;user-select:none;overflow:hidden}
+main{width:100%;height:100dvh;position:relative;overflow:hidden}
+canvas{position:absolute;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+canvas:active{cursor:grabbing}
+.hud{position:absolute;inset:0;pointer-events:none;text-shadow:0 2px 18px #011321ad}
+button{color:inherit;border:0;padding:0;cursor:pointer;background:transparent;font:inherit;pointer-events:auto;touch-action:manipulation;text-shadow:inherit;display:flex;align-items:center;justify-content:center;transition:opacity .28s, background .28s}
+button:focus-visible{outline:2px solid #bcf6fe;outline-offset:3px}
+button:disabled{opacity:.32;pointer-events:none}
+svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.45;stroke-linecap:round;stroke-linejoin:round}
+header,footer{position:absolute;left:var(--edge);right:var(--edge);display:flex;align-items:center;justify-content:space-between}
+header{top:var(--gap)}footer{bottom:var(--gap)}
+.logo{font-size:clamp(16px,1.35vw,22px);font-weight:550;letter-spacing:-.04em;display:flex;align-items:center;gap:12px}
+.logo svg{width:35px;height:35px;stroke-width:1.15}
+.tools,.zoom,.tips,.tip{display:flex;align-items:center}
+.tools{gap:10px}
+.round,.side i{border:1px solid #effaff55;border-radius:50%;width:43px;height:43px;display:grid;place-items:center;background:#04101f22;transition:background .28s,border .28s}
+.round:hover,.side:hover i{background:#d7efff27;border-color:#fff9}
+.center{position:absolute;bottom:calc(var(--gap) - 1px);left:50%;transform:translateX(-50%);text-align:center;white-space:nowrap;display:grid;justify-items:center;gap:9px}
+h1{font:400 clamp(38px, min(5.1vw,7.7vh),94px)/1.07 Georgia,'Noto Serif',serif;letter-spacing:-.045em;margin:0;text-shadow:0 2px 22px #0006}
+.tips{gap:23px;font-size:13px;font-weight:450;color:#e3edf2e8}.tip{gap:9px}
+.tip svg{width:19px;height:19px}
+.zoom{gap:11px}
+.zoom button{height:41px;width:32px}
+.zoom svg{width:18px}
+#ticks{display:flex;gap:5px;align-items:center}
+#ticks i{display:block;width:1px;background:#fff;height:8px;opacity:.29}
+#ticks i:nth-child(5n+1){height:15px}
+#ticks i.on{opacity:1}
+#ticks i.here{width:2px;height:20px;opacity:1}
+#pause .play,#pause.off .stop,#full .restore,#full.on .expand{display:none}
+#pause.off .play,#full.on .restore{display:block}
+#loading{position:absolute;inset:0;background:#030911;display:grid;place-content:center;letter-spacing:.13em;transition:opacity .4s;pointer-events:none}
+.tips{gap:20px}
+.side{position:absolute;transform:translate(-50%,-50%);font-size:clamp(14px,1.4vw,25px);font-weight:500;letter-spacing:-.02em;min-height:60px;width:210px;text-shadow:0 2px 6px #000,0 1px 18px #011;z-index:1}
+.side span{position:absolute;top:calc(50% + 33px);white-space:nowrap;line-height:1.55;border-bottom:1px solid #fff4}
+.side i{width:44px;height:44px;border:1px solid #fffc;background:#101e2852;box-shadow:0 0 0 7px #ffffff18,0 1px 14px #0002;transition:box-shadow .3s,background .3s}
+.side i:before{content:'';border-radius:50%;width:8px;height:8px;background:#fff;box-shadow:0 0 9px #fff6}
+.side:hover i,.side:focus-visible i{box-shadow:0 0 0 11px #ffffff32,0 1px 18px #0003}
+.side{transition:none}.side:disabled{opacity:0}.side span{color:white;font-weight:550;letter-spacing:0}
+.center{gap:7px}
+#go{height:39px;min-width:150px;gap:7px;font-size:13px;font-weight:450;letter-spacing:.035em;text-shadow:0 1px 12px #000}
+#go svg{width:18px;height:18px;transition:transform .28s}
+#go:hover svg{transform:translateY(3px)}
+#go:disabled{opacity:.92}
+#go:disabled svg{display:none}
+#back:disabled{opacity:0}
+#back{height:44px}
+#about{color:#eef4f7;background:#03131bf5;backdrop-filter:blur(16px);border:1px solid #fff3;border-radius:22px;padding:clamp(20px,4vw,46px);width:min(90vw,540px);max-height:87dvh;line-height:1.58;user-select:text}
+#about .round{position:absolute;right:17px;top:17px}
+#about::backdrop{background:#01081088}
+h2{font:400 28px Georgia,serif;margin:4px 42px 25px 0}
+#about a{color:inherit}small{display:block;color:#abc1ca;margin-top:1em;font-size:12px}
+@media (max-width:1070px){.tips{gap:10px}.zoom{gap:4px}#ticks{gap:4px}.side{font-size:16px}.side i{width:42px;height:42px}.tip{font-size:12px}h1{font-size:clamp(36px,4.7vw,50px)}}
+@media (max-width:890px){.tips span{display:none}.zoom{gap:0}#ticks{display:none}.logo{gap:7px}.tools{gap:7px}.center{gap:5px}.logo svg{width:28px;height:28px}.round{width:40px;height:40px}.side{width:146px}}
+@media (max-aspect-ratio:1/1){.center{bottom:calc(var(--gap) + 35px)}.side{font-size:16px}}
+@media (max-height:540px){:root{--gap:12px}h1{font-size:30px}.center{gap:0}.side span{top:calc(50% + 27px)}}
+@media (max-width:540px){h1{font-size:30px}.side{width:122px;font-size:14px}.center{bottom:calc(var(--gap) + 48px)}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media (max-aspect-ratio:1/1){h1{font-size:min(6.7vw,50px)}}
+@media (min-aspect-ratio:1/1) and (max-width:1280px){h1{font-size:min(4.5vw,7.5vh)}}
+#go{min-height:44px}
+[hidden]{display:none!important}
+#markers{position:absolute;inset:0;pointer-events:none}
+#markers button{position:absolute;left:0;top:0;touch-action:none;transition:none;will-change:transform}
+.pin{display:grid;place-items:center;width:48px;height:48px;outline-offset:0;border-radius:50%;z-index:2}
+.pin i,.pin i:before,.pin i:after{border-radius:50%;display:block}
+.pin i{position:relative;width:24px;height:24px;border:1px solid #fff9daeb;background:#25170940;box-shadow:0 0 0 5px #ffe0aa24,0 1px 5px #021524a8,inset 0 0 5px #000b;transition:transform .26s,box-shadow .26s}
+.pin i:before{content:'';position:absolute;inset:7px;background:#fff2c5;box-shadow:0 0 7px 2px #ffc87e,0 0 12px #562803}
+.pin i:after{content:'';position:absolute;inset:-9px;border:1px solid #ffecbb00;transition:border-color .26s}
+.pin.highlight i{transform:scale(1.19);border-color:#ffe9aa;box-shadow:0 0 0 7px #ffc96e55,0 1px 7px #041220aa,inset 0 0 7px #0009}
+.pin.highlight i:after{border-color:#ffe5a0c9}
+.pin.selected i{transform:scale(1.45)}
+.legend{display:flex;flex-direction:column;align-items:stretch;color:#f2f7fb;padding:9px 0;max-width:175px;text-shadow:0 1px 5px #000,0 0 14px #000}
+.legend strong{font:500 clamp(14px,1.21vw,19px)/1.44 'Segoe UI',system-ui,sans-serif;letter-spacing:-.015em}
+.legend span{font-size:clamp(11px,.94vw,14px);color:#b4c6d3;line-height:1.55}
+.legend.highlight strong,.legend.highlight span{color:#ffe6ae}
+.narrow .legend{min-height:44px;max-width:123px;z-index:1}
+.narrow .legend span{display:none}
+.narrow .legend strong{font-size:13px;font-weight:600;text-shadow:0 0 2px #000,0 1px 4px #000,0 1px 7px #000,0 0 12px #000}
+#locations{gap:9px;margin-right:14px;font-size:14px;height:42px}
+#locations svg{width:18px;height:18px}
+#locations:hover,#go:hover:not(:disabled),.tip:hover{color:#ffebc1}
+#picker{width:min(510px,92vw);max-height:88dvh;background:#05121ef5;border-radius:20px;border:1px solid #bedcf047;color:#eff8ff;padding:clamp(20px,4vw,36px);backdrop-filter:blur(19px)}
+#picker::backdrop{background:#01081088}
+#picker .round{position:absolute;right:17px;top:17px}
+#choices button{padding:14px 0;width:100%;text-align:left;gap:14px;min-height:65px;border-top:1px solid #ecf4ff24}
+#choices strong{font-weight:550;font-size:16px}
+#choices span{display:block;color:#abc1ca;font-size:12px}
+#choices em{font-size:13px;margin-left:auto;text-align:right;font-style:normal;color:#b5c5d1}
+#choices svg{width:17px;flex-shrink:0}
+#choices button:is(:hover,:focus-visible),#choices button:is(:hover,:focus-visible) em{color:#ffe3ab}
+#go{letter-spacing:.01em;font-size:14px}
+#go:disabled{opacity:1;color:#d4deea}
+#go:disabled svg{display:none}
+#go.invite{color:#ffe5a1}
+#position{position:absolute;top:var(--gap);left:50%;transform:translateX(-50%);white-space:nowrap;line-height:42px;font-variant-numeric:tabular-nums;font-size:13px;letter-spacing:.045em;text-shadow:0 0 10px #000,0 1px 4px #000}
+#position span{opacity:.79;margin-left:12px}
+#about h2{margin-bottom:18px}
+#about p{margin-block:13px}
+#back:disabled{visibility:hidden}
+.zoom{transition:opacity .2s}
+.zoom.idle{visibility:hidden}
+body:not([data-ready]) .hud{visibility:hidden}
+#loading{z-index:6}
+@media (max-width:1050px){#position span{display:none}.zoom{gap:3px}#go{font-size:13px}.tip{font-size:13px}}
+@media (max-width:700px){#position{top:calc(var(--gap) + 35px)}#locations{margin:0}#locations svg{display:none}#go{font-size:12px}#choices strong{font-size:14px}}
+@media (max-width:485px){#locations{font-size:12px}.logo{font-size:13px}.tools{gap:5px}.logo svg{width:22px}#pause,#full{width:34px;height:34px}#go{max-width:88vw;white-space:normal}}
+
+:root:not(:fullscreen) .tools{padding-right:54px}
+#loading{gap:14px;letter-spacing:.04em;justify-items:center;transition:opacity .22s}
+#loading:not(.failed)::before{content:'';display:block;width:35px;height:35px;border:1px solid #fff3;border-top-color:#a6ecff;border-radius:50%;animation:turn 1.15s linear infinite}
+@keyframes turn{to{transform:rotate(360deg)}}
+#waiting{position:absolute;left:50%;top:16%;transform:translateX(-50%);background:#091526ed;border-radius:8px;display:flex;align-items:center;gap:12px;padding:10px 18px;font-size:14px}
+.retry{color:#b0e8ff;text-decoration:underline;text-underline-offset:4px;min-height:44px}
+@media(max-width:890px){:root:not(:fullscreen) .tools{padding-right:47px}}
+@media(max-width:485px){:root:not(:fullscreen) .tools{padding-right:39px}.logo{font-size:0}}
+@media(prefers-reduced-motion:reduce){#loading::before{animation:none!important}}
+</style>
+<main>
+<canvas aria-label="Вращайте Землю мышью или пальцем. Выберите точку и прокрутите вниз. Стрелки вправо и влево выбирают место, вверх и вниз меняют масштаб."></canvas>
+<div class="hud">
+<div id="markers" role="group" aria-label="Места на видимой стороне Земли"></div>
+<div id="position" hidden></div>
+<header>
+<button id="home" class="logo" title="К Земле" aria-label="Вернуться к Земле">
+<svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="13"/><ellipse cx="18" cy="18" rx="18" ry="5.6" transform="rotate(-32 18 18)"/><circle cx="27.8" cy="5.9" r="2" fill="currentColor"/></svg>
+science_sicktion</button>
+<div class="tools">
+<button id="locations" aria-haspopup="dialog"><svg viewBox="0 0 24 24"><path d="M12 22S4.5 14.3 4.5 9.5a7.5 7.5 0 0 1 15 0C19.5 14.3 12 22 12 22Z"/><circle cx="12" cy="9.5" r="2.6"/></svg>Все места</button>
+<button id="pause" class="round" aria-label="Остановить движение"><svg viewBox="0 0 24 24"><path d="M9 6v12m6-12v12" class="stop" stroke-width="2"/><path d="M7 5l11 7-11 7z" class="play"/></svg></button>
+<button id="full" class="round" aria-label="На весь экран"><svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5" class="expand"/><path d="M4 9h5V4m6 0v5h5m0 6h-5v5m-6 0v-5H4" class="restore"/></svg></button>
+</div></header>
+<button class="side" disabled id="left"><i></i><span>Тихий океан</span></button>
+<button class="side" disabled id="right"><i></i><span>Секвойи</span></button>
+<footer>
+<div class="tips"><button id="info" class="round" title="О маршруте" aria-label="О маршруте"><svg viewBox="0 0 24 24"><path d="M12 11v6M12 7v.25" stroke-width="2.1"/></svg></button><button class="tip" id="back"><svg viewBox="0 0 24 24"><path d="M12 21V3m-6 6 6-6 6 6"/></svg><span>К побережью</span></button></div>
+<div class="zoom">
+<button id="minus" aria-label="Отдалить" title="Отдалить"><svg viewBox="0 0 24 24"><path d="M4 12h16"/></svg></button><div id="ticks" aria-hidden="true"></div>
+<button id="plus" aria-label="Приблизить" title="Приблизить"><svg viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/></svg></button>
+</div></footer>
+<div class="center"><h1 aria-live="polite">Земля</h1>
+<button id="go"><span>Вращайте Землю и выберите точку</span><svg viewBox="0 0 24 24"><path d="m6 10 6 6 6-6"/></svg></button>
+</div></div>
+<dialog id="picker" aria-labelledby="pickTitle">
+<button class="round" aria-label="Закрыть" autofocus onclick="this.parentNode.close()"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></svg></button>
+<h2 id="pickTitle">Места на Земле</h2>
+<div id="choices"></div>
+</dialog>
+<dialog id="about" aria-labelledby="aboutTitle">
+<button class="round" aria-label="Закрыть" autofocus onclick="this.parentNode.close()"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></svg></button>
+<h2 id="aboutTitle">Земля</h2>
+<p id="bio"></p>
+<p>Потяните Землю в любую сторону. Нажмите на точку или её подпись. В списке «Все места» есть и те, что за горизонтом.</p>
+<p>Прокрутите вниз или проведите пальцем вверх для спуска. Обратный жест отдаляет. Можно запустить движение кнопкой под названием места и остановить его на любой глубине.</p>
+<p>На глобусе стрелки ← и → выбирают место, на побережье — океан или лес. Стрелки ↑ и ↓ меняют масштаб. Клавиша Home возвращает к Земле.</p>
+<small>Учебная визуализация. Координаты обозначают район исследования. Пейзажи и организмы воссозданы с помощью ImageGen, переходы между масштабами условны. Берег у устья Кламата ориентирован по данным US Census Bureau и Natural Earth.</small>
+<small>Карты Земли © <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noopener">Solar System Scope</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> · адаптация <a href="https://github.com/mrdoob/three.js/tree/dev/examples/textures/planets" target="_blank" rel="noopener">three.js</a>. Проекция, освещение и облака рассчитаны для этой сцены.</small>
+</dialog>
+<div id="waiting" hidden role="status"><span></span><button class="retry" hidden>Повторить</button></div>
+<div id="loading" role="status"><span>Загружаем Землю…</span><button class="retry" hidden onclick="location.reload()">Повторить</button></div>
+</main>
+<script>
+function loadingFailed(){
+  const loader=document.getElementById('loading');
+  loader.classList.add('failed');
+  loader.querySelector('span').textContent='Не удалось загрузить Землю';
+  loader.querySelector('button').hidden=false;
+}
+</script>
+<script src="globe.js" onerror="loadingFailed()"></script>
+<script src="forest.js" onerror="loadingFailed()"></script>
+<script src="scenes.js" onerror="loadingFailed()"></script>
+<script src="places.js" onerror="loadingFailed()"></script>
+<script src="engine.js" onerror="loadingFailed()"></script>
+</html>

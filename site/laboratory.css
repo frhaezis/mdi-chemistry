@@ -91,3 +91,33 @@ body{background:radial-gradient(ellipse at 34% -15%,var(--ambient) 0,transparent
 }
 @media(max-width:390px){.top-inner nav :is(a,.subject-locked){padding-inline:7px;gap:5px}}
 @media(max-width:350px){.top-inner nav :is(a,.subject-locked){padding-inline:4px;gap:4px;font-size:.84rem}}
+
+/* The globe opens above the active lesson. */
+.earth-open,.earth-close{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:50%;border:1px solid #cbe8ff45;cursor:pointer;background:#04101f44;padding:0}
+.earth-open{margin-left:calc(10px - clamp(12px,2.4vw,36px))}
+.earth-open svg{filter:drop-shadow(0 0 4px #669fe44d);transition:transform .18s}
+.earth-open:hover svg{transform:rotate(-9deg) scale(1.06)}
+.earth-open:hover,.earth-close:hover{border-color:#e4f6ffad;background:#bde5ff24}
+.earth-open:focus-visible,.earth-close:focus-visible{outline:2px solid #d5faff;outline-offset:3px}
+body:has(.earth-mode[open]){overflow:hidden}
+dialog.earth-mode{inset:0;margin:0;width:100%;height:100dvh;max-height:none;max-width:none;overflow:hidden;padding:0;border:none;border-radius:0;color:white;background:#010309}
+.earth-mode::backdrop{background:#010309}
+.earth-mode iframe{display:block;width:100%;height:100%;border:0}
+.earth-close{position:absolute;z-index:1;right:clamp(22px,3.8vw,82px);top:clamp(20px,4.7vh,65px);font:300 25px/1 system-ui;color:#f4f8fa}
+@media(max-width:940px){
+  .top-inner:has(.earth-open:not([hidden])){column-gap:9px}
+  .earth-open{margin-left:0}
+  .top-inner:has(.earth-open:not([hidden])) .subject-brand img{width:clamp(140px,20vw,185px)}
+}
+@media(max-width:810px){
+  .top-inner:has(.earth-open:not([hidden])) nav :is(a,.subject-locked){padding-inline:7px;gap:4px}
+  .top-inner:has(.earth-open:not([hidden])) .account-nav{font-size:.84rem;padding-inline:9px}
+}
+@media(max-width:690px){
+  .top-inner:has(.earth-open:not([hidden])) nav{max-width:calc(100% - 54px);margin-left:0}
+  .earth-open{order:3;margin-right:auto}
+}
+@media(max-width:890px){.earth-close{width:40px;height:40px}}
+@media(max-width:485px){.earth-close{width:34px;height:34px}.top-inner:has(.earth-open:not([hidden])) .subject-brand img{width:min(32vw,134px)}}
+@media(max-height:540px){.earth-close{top:12px}}
+@media(prefers-reduced-motion:reduce){.earth-open svg{transition:none}}

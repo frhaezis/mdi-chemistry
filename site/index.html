@@ -32,6 +32,27 @@
         <!--subject:biology:nav--><a href="#biology" data-nav="biology" style="--nav-tone:#a7e8ad">Биология</a><!--/subject-->
         <!--subject:physics:nav--><a href="#physics" data-nav="physics" style="--nav-tone:#fad18b">Физика</a><!--/subject-->
       </nav>
+      <!--subject:physics--><!--section:physics:explore-->
+      <button type="button" class="earth-open" id="earth-open" aria-label="Исследовать Землю" aria-haspopup="dialog" title="Исследовать Землю" hidden>
+        <svg viewBox="0 0 40 40" width="36" height="36" aria-hidden="true">
+          <defs>
+            <radialGradient id="earth-sea" cx=".28" cy=".24" r=".8">
+              <stop stop-color="#88e8ff"/><stop offset=".55" stop-color="#2574c2"/><stop offset="1" stop-color="#152e51"/>
+            </radialGradient>
+            <linearGradient id="earth-land" x1="0" x2=".95" y1=".1" y2=".8">
+              <stop stop-color="#f8fff8"/><stop offset=".45" stop-color="#a7dbad"/><stop offset="1" stop-color="#518467"/>
+            </linearGradient>
+            <clipPath id="earth-rim"><circle cx="20" cy="20" r="17"/></clipPath>
+          </defs>
+          <circle cx="20" cy="20" r="17" fill="url(#earth-sea)"/>
+          <g clip-path="url(#earth-rim)" fill="url(#earth-land)">
+            <path d="M8 16l2-2 4 .3 2 2 4-.4-1.6-2.6.1-3.3L15 9l-2.5 2-1.6-1.7L8 13l-2-1 6-7 11-4 9 5 5.5 8-5.5 2.4-2 3.2 1 4-2-1-2-3-3.4 4.8-2.1-6-3 .2 2 3.2-3 1.8-3.9-5-3-1.2z"/>
+            <path d="M3 19l3-3 6 .5 3.5 5.5 3 .6-4 4.4-.7 3.8-4 4.4L8 29l-2-3.5-3-1zM15 31l2-4 .2 3zM28 29l3-2 2 .8 1.1-2.4 2.5 4-4.2 4.3-2-2.3-3.5.8z"/>
+          </g>
+          <circle cx="20" cy="20" r="17" fill="none" stroke="#c4eaff" stroke-opacity=".6"/>
+        </svg>
+      </button>
+      <!--/section--><!--/subject-->
       <a class="button primary account-nav" id="account-nav" href="#login" hidden>Войти</a>
       <div class="role-switch" role="group" aria-label="Режим работы">
         <button id="mode-student" type="button" aria-pressed="true">Я ученик</button>

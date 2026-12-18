@@ -897,6 +897,8 @@ async function route(){
   const logo=$('#subject-logo'), logoPath=brandSubject?'art/brand/'+brandSubject+'.webp':'icon.svg';
   if(logo.getAttribute('src')!==logoPath)logo.setAttribute('src',logoPath);
   logo.closest('a').href='#'+firstSubject();
+  const earthButton=$('#earth-open');
+  if(earthButton)earthButton.hidden=active!=='physics'||!canStudy('physics')||!enabled('physics','explore');
   $('.role-switch').hidden=integrated();
   $('#account-nav').hidden=!integrated();
   $('#account-nav').href=session.signedIn?(session.teacher?'#teacher':'#account'):'#login';
@@ -1007,6 +1009,37 @@ async function route(){
       journalPanel(),accountActions());
   }else showArchive();
 }
+// Keep the lesson mounted and the globe completely unloaded until requested.
+function bindEarthMode(){
+  const open=$('#earth-open');
+  if(!open)return;
+  open.onclick=()=>{
+    const modal=el('dialog','earth-mode');
+    modal.setAttribute('aria-label','Земля');
+    const close=btn('×',()=>modal.close(),'earth-close');
+    close.id='earth-close';
+    close.title='Вернуться к занятию';
+    close.setAttribute('aria-label',close.title);
+    const frame=el('iframe');
+    frame.name='earth';
+    frame.title='Интерактивная Земля';
+    frame.allowFullscreen=true;
+    const url=new URL('physics/earth/scene.html',location.href);
+    if(viewing)url.searchParams.set('preview',viewing);
+    frame.src=url.href;
+    frame.onload=()=>{if(modal.open)frame.focus({preventScroll:true})};
+    const leave=()=>modal.close();
+    window.addEventListener('hashchange',leave);
+    modal.onclose=()=>{
+      window.removeEventListener('hashchange',leave);
+      modal.remove();
+      open.focus({preventScroll:true});
+    };
+    document.body.append(append(modal,close,frame));
+    modal.showModal();
+  };
+}
+
 async function load(path){
   const r=await fetch(path,{cache:'no-cache',headers:viewHeaders});if(!r.ok)throw new Error(`${path}: ${r.status}`);return r.json();
 }
@@ -1018,6 +1051,7 @@ try{
     showViewer(session.profile);
     if(!session.signedIn){location.reload();throw new Error('Войди снова.');}
   }
+  bindEarthMode();
   if(hosted())(await import('./admission.js')).attachMaps(session);
   if(session.sections){
     if(!chemistryAccess('substances'))document.body.dataset.noSubstances='';
