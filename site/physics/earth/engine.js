@@ -13,8 +13,10 @@ window.addEventListener('resize',size);size();
 setupMarkers();
 const atFork=()=>shoreRoute()&&p===1&&goal===1;
 const explorer=()=>target&&!shoreRoute();
-const routeEnd=()=>p===2&&goal===2;
+const routeMax=()=>side===1?needle.end:2;
+const routeEnd=()=>p===routeMax()&&goal===p;
 const treeRoute=()=>side===1&&Math.max(p,goal)>1;
+const toTissue=()=>p<needle.tissue||routeEnd();
 function choose(dir){
  if(!atFork())return;
  requestScene(dir<0?'ocean':'forest');
@@ -30,9 +32,10 @@ function dolly(t){
 }
 function duration(from,to){
  if(explorer())return .37+4.4*Math.abs(from-to);
- const near=Math.abs(Math.max(1,from)-Math.max(1,to));
+ const micro=Math.abs(Math.max(2,from)-Math.max(2,to));
+ const near=Math.abs(clamp(from-1)-clamp(to-1));
  const far=Math.abs(Math.min(1,from)-Math.min(1,to));
- return .5+near*(side===1?(from<to?20:15):4)+far*(from<to?12:9);
+ return .5+micro*(from<to?32:22)+near*(side===1?(from<to?20:15):4)+far*(from<to?12:9);
 }
 function fly(dest){
  if(!target||p===dest&&goal===dest)return;
@@ -49,7 +52,7 @@ function step(amount){
  if(atFork()&&amount>0)return;
  interrupted=null;
  if(auto){auto=null;goal=p;if(p<=1)side=0}
- const min=side&&p>1?1:0,max=side||explorer()?2:1;
+ const min=side&&p>1?1:0,max=side||explorer()?routeMax():1;
  if((goal-p)*amount<0)goal=p;
  goal=clamp(goal+amount,min,max);
  if(Math.abs(goal-Math.round(goal))<.00001)goal=Math.round(goal);
@@ -57,7 +60,8 @@ function step(amount){
 }
 const labels=[
  [0,'Устье Кламата'],[.084,'Прибрежные хребты'],[.244,'Лес секвой'],[.426,'Крона секвойи'],
- [.598,'Ветвь'],[.775,'Побег'],[.923,'Хвоинка']
+ [.598,'Ветвь'],[.775,'Побег'],[.923,'Хвоинка'],
+ ...needle.sections.map(([depth,name])=>[depth-1,name])
 ];
 function title(){
  if(!target)return ['Земля','Вращайте и приближайте'];
@@ -74,7 +78,7 @@ function title(){
   if(treeRoute()){
    const v=labels.filter(([k])=>p>=1+k);
    name=v.length?v[v.length-1][1]:labels[0][1];
-   action=p===2?'К побережью':'К хвоинке';
+   action=p<2?'К хвоинке':toTissue()?'К мезофиллу':'К клетке';
   }else if(p>1){
    if(p>1.17)name=p<1.53?'Тихий океан':'Фитопланктон';
    action=routeEnd()?'К побережью':'К завитку'
@@ -85,7 +89,8 @@ function title(){
 }
 let level=-1,interrupted=null;
 function refresh(){
- const shore=atFork(),[label,action]=title(),stop=p===2&&goal===2;
+ const shore=atFork(),[label,action]=title(),stop=routeEnd();
+ needle.sync();
  if($('h1').textContent!==label){$('h1').textContent=label;document.title=label+' · science_sicktion'}
  const driving=!!auto;
  const surveying=!target&&cam.zoom>.92;
@@ -110,7 +115,12 @@ function refresh(){
  if(surveying){
   pos.dataset.key='world';pos.textContent=coords(cam)
  }
- if(target&&pos.dataset.key!==target.id){
+ if(side===1&&p>=2.185){
+   if(pos.dataset.key!=='needle'){
+     pos.dataset.key='needle';
+     pos.innerHTML='Секвойя вечнозелёная<span>Учебная модель</span>'
+   }
+ }else if(target&&pos.dataset.key!==target.id){
    pos.dataset.key=target.id;
    pos.innerHTML=target.country+'<span>'+coords(target)+'</span>'
  }
@@ -121,12 +131,12 @@ function refresh(){
  const shape=driving?'M9 6v12m6-12v12':interrupted?'M8 5l10 7-10 7z':'m6 10 6 6 6-6';
  const path=icon.querySelector('path');
  if(path.getAttribute('d')!==shape)path.setAttribute('d',shape);
- const index=Math.round(target?p*10:cam.zoom/maxZoom*20);
+ const index=Math.round(target?10*(p>1?1+(p-1)/(routeMax()-1):p):cam.zoom/maxZoom*20);
  if(level!==index){
   level=index;ticks.forEach((v,j)=>v.className=j===level?'here':j<level?'on':'')
  }
- back.disabled=target?stop:cam.zoom===0;
- const caption=inSpace()&&target?'Снять выбор':p>1&&shoreRoute()?'К побережью':'К Земле';
+ back.disabled=target?stop&&side!==1:cam.zoom===0;
+ const caption=side===1&&p>2?'К хвоинке':inSpace()&&target?'Снять выбор':p>1&&shoreRoute()?'К побережью':'К Земле';
  if(back.querySelector('span').textContent!==caption){
    back.querySelector('span').textContent=caption;
    back.setAttribute('aria-label',caption);
@@ -149,6 +159,7 @@ function next(){
  if(!target)return;
  if(auto||interrupted){toggle(!!auto);return}
  if(explorer())fly(routeEnd()?0:2);
+ else if(side===1&&p>=2)fly(toTissue()?needle.tissue:needle.end);
  else if(!atFork())fly(p<1?1:p<2&&side!==0?2:1)
 }
 function home(){
@@ -157,7 +168,8 @@ function home(){
  else fly(0)
 }
 function prev(){
- if(p>1&&shoreRoute())fly(1);
+ if(side===1&&p>2)fly(2);
+ else if(p>1&&shoreRoute())fly(1);
  else home()
 }
 go.onclick=next;back.onclick=prev;
@@ -183,8 +195,9 @@ $('#plus').onclick=()=>step(increment(1,true));$('#minus').onclick=()=>step(incr
 $('#home').onclick=home;
 $('#locations').onclick=()=>{stopSpin();if(target){cam.lon=target.lon;cam.lat=target.lat}repaint=true;picker.showModal()};
 $('#info').onclick=()=>{
- $('#aboutTitle').textContent=target?.name||'Земля';
- $('#bio').innerHTML=target?.fact||'Пять мест на Земле. На Памире ищите снежного барса, в Австралии — светящийся гриб. Устье Кламата открывает два пути, в лес секвой и к фитопланктону Тихого океана.';
+ const section=side===1&&p>2?needle.current():null;
+ $('#aboutTitle').textContent=section?.[1]||target?.name||'Земля';
+ $('#bio').innerHTML=section?.[2]||target?.fact||'Пять мест на Земле. На Памире ищите снежного барса, в Австралии — светящийся гриб. Устье Кламата открывает два пути, в лес секвой и к фитопланктону Тихого океана.';
  info.showModal()
 };
 for(const box of [info,picker])box.addEventListener('click',e=>{if(e.target===box){const r=box.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)box.close()}});
@@ -210,6 +223,7 @@ window.addEventListener('keydown',e=>{
  case 'ArrowUp':case '-':step(increment(-1));break;
  case 'Home':home();break;
  case 'Escape':
+   if(needle.close())break;
    if(inSpace()&&!target&&!cam.zoom&&window.frameElement)window.frameElement.closest('dialog')?.close();
    else prev();
    break;
@@ -249,7 +263,8 @@ function pair(){
 function begin(e){
  if(e.button!==0||picker.open||info.open)return;
  const item=e.target.closest('[data-site]');
- if(!item&&e.target!==screenCanvas)return;
+ const inspect=e.target.id==='inspect-cell';
+ if(!inspect&&!item&&e.target!==screenCanvas)return;
  if(e.pointerType==='touch'&&inSpace()&&!target&&fingers.size<2){
   fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(fingers.size===2){
@@ -266,7 +281,7 @@ function begin(e){
  if(space&&!cam.tween)stopSpin();
  interrupted=null;
  screenCanvas.setPointerCapture(e.pointerId);
- grab={id:e.pointerId,x:e.clientX,y:e.clientY,d:p,mode:'',fork:atFork(),site,space,
+ grab={id:e.pointerId,x:e.clientX,y:e.clientY,d:p,mode:'',fork:atFork(),site,space,inspect,
        point:space&&cam.zoom>0?groundPoint(worldView(cam.zoom,now),e.clientX,e.clientY):null,
        lon:cam.lon,lat:cam.lat,px:e.clientX,py:e.clientY,time:e.timeStamp,vx:0,vy:0};
  if(auto){auto=null;goal=p;if(p<=1)side=0}
@@ -303,7 +318,7 @@ screenCanvas.onpointermove=e=>{
    g.time=e.timeStamp;g.px=e.clientX;g.py=e.clientY;repaint=true
  }else if(g.mode==='z'&&target){
    const branch=g.d>1&&shoreRoute();
-   goal=clamp(g.d-dy/(H*(side===1?3.2:shoreRoute()&&!branch?2.45:.66)),branch?1:0,branch||explorer()?2:1);repaint=true
+   goal=clamp(g.d-dy/(H*(side===1?3.2:shoreRoute()&&!branch?2.45:.66)),branch?1:0,branch||explorer()?routeMax():1);repaint=true
  }
 };
 function release(e){
@@ -320,7 +335,8 @@ function release(e){
  }else if(g.space&&!g.mode){
    if(g.site)selectSite(g.site);
    else if(target)deselect()
- }else if(g.fork&&g.mode==='x'&&Math.abs(dx)>32)choose(Math.sign(dx));
+ }else if(!g.mode&&g.inspect)fly(needle.end);
+ else if(g.fork&&g.mode==='x'&&Math.abs(dx)>32)choose(Math.sign(dx));
  else if(!g.mode&&g.fork){
    const east=(g.x-W*.5)*coastSpan/coastWidth();
    const south=(g.y-H*.5)*coastSpan/coastWidth();

@@ -97,10 +97,62 @@ def free_view(page, earth):
     print('Free globe, proximity, date line and pointer anchoring OK', flush=True)
 
 
+def microscope(page, earth, files):
+    earth.wait_for_function('p===2 && !auto')
+    expect(earth.locator('h1')).to_have_text('Хвоинка')
+    expect(earth.locator('#go')).to_have_text('К мезофиллу')
+    assert not any(name.startswith('needle-') for name in files)
+    screenshot(page, 'needle')
+    # A missing section must not displace the camera or interrupt the other routes.
+    page.route('**/images/needle-cell.webp', lambda route: route.abort(), times=1)
+    earth.tap('#go')
+    earth.wait_for_function("layers.get('needle')==='failed'")
+    assert earth.evaluate("p===2")
+    earth.tap('#waiting .retry')
+    earth.wait_for_function('p===needle.tissue && p===goal')
+    expect(earth.locator('h1')).to_have_text('Мезофилл')
+    assert {'needle-'+n+'.webp' for n in ('cell','dew','epidermis','mesophyll')} <= set(files)
+    screenshot(page, 'mesophyll')
+    earth.tap('#inspect-cell')
+    earth.wait_for_function('routeEnd()')
+    expect(earth.locator('h1')).to_have_text('Клетка мезофилла')
+    expect(earth.locator('#plus')).to_be_disabled()
+    screenshot(page, 'cell')
+    for w,h in [(1440,900),(1024,768),(820,1180)]:
+        page.set_viewport_size(dict(width=w,height=h))
+        earth.wait_for_function('W===innerWidth && H===innerHeight')
+        parts=earth.locator('.organelle')
+        expect(parts).to_have_count(5)
+        for part in parts.all():
+            part.tap()
+            expect(earth.locator('#structure strong')).to_have_text(part.get_attribute('aria-label'))
+            expect(part).to_have_attribute('aria-pressed','true')
+            earth.tap('#structure button')
+            expect(earth.locator('#structure')).to_be_hidden()
+        screenshot(page, 'cell-'+str(w))
+    page.set_viewport_size(dict(width=1440,height=900))
+    earth.tap('#go')
+    earth.wait_for_function('p===needle.tissue')
+    earth.focus('#go')
+    page.keyboard.press('PageDown')
+    earth.wait_for_function('routeEnd()')
+    page.keyboard.press('ArrowUp')
+    earth.wait_for_function('p<needle.end && p>needle.tissue')
+    expect(earth.locator('#micro')).to_be_hidden()
+    page.keyboard.press('ArrowDown')
+    earth.wait_for_function('routeEnd()')
+    earth.tap('#back')
+    earth.wait_for_function('p===2')
+    earth.tap('#back')
+    earth.wait_for_function('atFork()')
+    print('Needle, tissue, five structures, resizing and reverse zoom OK', flush=True)
+
+
 def exercise(browser):
     protected = ['silk.js', 'images/silk-cloud.jpg', 'images/silk-noise.jpg',
                  'scene.html', 'engine.js', 'atlas.js', 'images/atlas-4-12-2.webp', 'images/day.jpg', 'images/pamir.webp',
-                 'images/klamath-0.webp', 'images/klamath-12.webp']
+                 'images/klamath-0.webp', 'images/klamath-12.webp', 'needle.js',
+                 'images/needle-cell.webp', 'images/needle-mesophyll.webp']
     guest = browser.new_page()
     for path in protected:
         assert guest.request.get(url+'physics/earth/'+path).status == 401
@@ -170,10 +222,9 @@ def exercise(browser):
     earth.tap('#back')
     earth.wait_for_function('atFork()')
     earth.tap('#right')
-    earth.wait_for_function('routeEnd()')
+    microscope(teacher, earth, files)
     assert 'branch.webp' in files
     assert {f'klamath-{i}.webp' for i in range(9,13)} <= set(files)
-    screenshot(teacher, 'needle')
     teacher.click('#earth-close')
     expect(teacher.locator('iframe[name=earth]')).to_have_count(0)
     expect(teacher.locator('#earth-open')).to_be_focused()

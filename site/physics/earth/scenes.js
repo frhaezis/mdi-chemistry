@@ -34,6 +34,7 @@ async function prepare(){
 
 const layers=new Map();
 async function prepareScene(key){
+ if(key==='needle')return needle.load();
  if(key==='forest'){
   await Promise.all(['crowns','arms','fans','spurs','branch','hills','woods',...inland.map((_,i)=>tileId(i+9))].map(id=>loadImage(id)));
   hillsideAssets();
@@ -68,12 +69,15 @@ function requestScene(key){
  });
 }
 function sceneLimit(){
- const key=side===1?'forest':side===-1?'ocean':target?.id;
+ const micro=side===1&&layers.get('forest')==='ready'&&Math.max(goal,p)>2;
+ if(micro)requestScene('needle');
+ const key=micro?'needle':side===1?'forest':side===-1?'ocean':target?.id;
  const status=layers.get(key);
  const pending=key&&status!=='ready';
  let limit=Infinity;
  if(pending){
-  if(key==='klamath')limit=mapLimit();
+  if(key==='needle')limit=2;
+  else if(key==='klamath')limit=mapLimit();
   else if(key==='forest')limit=1;
   else limit=side?1.115:.47
  }
@@ -281,6 +285,7 @@ function descent(p,t){
 function ground(p,side,t){
  if(p===0)return orbit(0,t);
  if(p<=1)return descent(p,t);
+ if(side===1&&p>2)return needle.draw(p);
  const d=clamp(p-1),sea=side<0;
  const [sx,sy]=landmark(side),[east,south]=sea?water:wood;
  const glide=S(0,sea?.299:.122,d);

@@ -135,6 +135,20 @@ body:not([data-ready]) .hud{visibility:hidden}
 @media(max-width:485px){:root:not(:fullscreen) .tools{padding-right:39px}.logo{font-size:0}}
 @media(min-aspect-ratio:3/2){#right span{top:auto;bottom:calc(50% + 33px)}}
 @media(prefers-reduced-motion:reduce){#loading::before{animation:none!important}}
+#micro{position:absolute;inset:0;pointer-events:none}
+#inspect-cell,.organelle{position:absolute;transform:translate(-50%,-50%);border-radius:50%;width:44px;height:44px}
+#inspect-cell{touch-action:none;translate:-50% -50%;transform:none}
+#inspect-cell::before,.organelle::before{content:"";width:6px;height:6px;flex:none;border-radius:100%;background:#fffadc;box-shadow:0 0 7px #fff3a7,0 1px 5px #06120d}
+#inspect-cell::after,.organelle::after{content:"";position:absolute;inset:50% auto auto 50%;transform:translate(-50%,-50%);border:1px solid #fffbd9b8;border-radius:50%;width:20px;height:20px;box-shadow:0 0 7px #0e190b73;transition:width .23s,height .23s,background .23s}
+#inspect-cell::after{width:32px;height:32px}
+#inspect-cell:is(:hover,:focus-visible)::after,.organelle:is(:hover,:focus-visible,[aria-pressed=true])::after{width:40px;height:40px;background:#fff2}
+.organelle[aria-pressed=true]::after{border-color:white;box-shadow:0 0 20px #fff7aa9c}
+#structure{position:absolute;left:50%;top:calc(var(--gap) + 52px);transform:translateX(-50%);width:min(86vw,440px);padding:16px 48px 18px 22px;background:#031c1cea;backdrop-filter:blur(14px);border:1px solid #fff3;border-radius:18px;color:#fff;line-height:1.4;pointer-events:auto}
+#structure strong{display:block;font:400 23px/1.26 Georgia,'Noto Serif',serif;margin-bottom:5px}
+#structure span{font-size:14px;color:#ecf3eb}
+#structure button{position:absolute;right:4px;top:5px;width:40px;height:40px}
+@media(min-width:950px){#structure{top:auto;bottom:calc(var(--gap) + min(6vw,9vh) + 63px)}}
+@media(max-height:540px){#structure{padding:10px 38px 10px 15px;top:52px}#structure strong{font-size:18px}#structure span{font-size:12px}}
 </style>
 <main>
 <canvas aria-label="Вращайте Землю мышью или пальцем. Приближайте колёсиком или двумя пальцами. Облачные шлейфы ведут к маршрутам. Стрелки вправо и влево выбирают место, вверх и вниз меняют масштаб."></canvas>
@@ -143,6 +157,13 @@ body:not([data-ready]) .hud{visibility:hidden}
 <div id="reticle" aria-hidden="true"></div>
 <div id="markers" role="group" aria-label="Места на видимой стороне Земли"></div>
 <div id="position" hidden></div>
+<div id="micro" hidden role="group" aria-label="Строение мезофилла">
+<button id="inspect-cell" aria-label="Приблизить клетку мезофилла"></button>
+</div>
+<aside id="structure" hidden aria-live="polite">
+<strong></strong><span></span>
+<button aria-label="Скрыть пояснение"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></svg></button>
+</aside>
 <header>
 <button id="home" class="logo" title="К Земле" aria-label="Вернуться к Земле">
 <svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="13"/><ellipse cx="18" cy="18" rx="18" ry="5.6" transform="rotate(-32 18 18)"/><circle cx="27.8" cy="5.9" r="2" fill="currentColor"/></svg>
@@ -177,7 +198,7 @@ science_sicktion</button>
 <p>На глобусе стрелки ← и → выбирают место, на побережье — океан или лес. Стрелки ↑ и ↓ меняют масштаб. Клавиша Home возвращает к Земле.</p>
 <small>Свободный обзор — спутниковая мозаика Blue Marble с теневой отмывкой рельефа ASTER GDEM (NASA и METI). Детальные фрагменты подгружаются из NASA GIBS по мере приближения.</small>
 <small>Калифорния и устье Кламата собраны из снимков разных лет. Источники — <a href="https://gibs.earthdata.nasa.gov/" target="_blank" rel="noopener">NASA GIBS</a> (Blue Marble, Terra MODIS, Landsat WELD) и <a href="https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer" target="_blank" rel="noopener">USGS The National Map</a> (USDA NAIP).</small>
-<small>Точки обозначают районы исследования. Крупные планы организмов, завиток фитопланктона и пейзажи других маршрутов воссозданы с помощью ImageGen.</small>
+<small>Точки обозначают районы исследования. Крупные планы организмов, завиток фитопланктона и пейзажи других маршрутов воссозданы с помощью ImageGen. Оптические срезы листа и клетки — учебные реконструкции. Цвета условны.</small>
 <small>Карты Земли © <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noopener">Solar System Scope</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> · адаптация <a href="https://github.com/mrdoob/three.js/tree/dev/examples/textures/planets" target="_blank" rel="noopener">three.js</a>. Проекция, освещение и облака рассчитаны для этой сцены.</small>
 </dialog>
 <div id="waiting" hidden role="status"><span></span><button class="retry" hidden>Повторить</button></div>
@@ -197,5 +218,6 @@ function loadingFailed(){
 <script src="scenes.js" onerror="loadingFailed()"></script>
 <script src="silk.js" onerror="loadingFailed()"></script>
 <script src="places.js" onerror="loadingFailed()"></script>
+<script src="needle.js" onerror="loadingFailed()"></script>
 <script src="engine.js" onerror="loadingFailed()"></script>
 </html>
