@@ -273,3 +273,19 @@ select.am-status{background:var(--panel);border:1px solid var(--line);border-rad
 .am-save label{flex-shrink:0}.am-save input{accent-color:var(--accent)}
 .am-person{display:flex;gap:12px;flex-wrap:wrap;margin:15px 0}
 @media(max-width:620px){.am-save,.am-row,.am-stats{display:flex;flex-wrap:wrap}.am-scroll{padding:14px}.am-stats>div{padding:8px}.am-group summary{grid-template-columns:1fr}}
+@media(max-width:540px){
+  .chemistry-heading .chemistry-study-actions:has(.am-link){
+    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:8px;
+  }
+  .chemistry-study-actions:has(.am-link) :is(.lab-launch,.exam-entry){
+    padding:4px;justify-content:center;min-height:42px;font-size:.86rem;gap:4px;margin:0;
+  }
+  .chemistry-study-actions:has(.am-link) .lab-launch small{display:none}
+  .chemistry-study-actions:has(.am-link) .lab-launch strong{font-size:.83rem}
+  .chemistry-study-actions:has(.am-link) .lab-launch .lab-mini-icon{width:21px;height:21px;font-size:.78rem}
+  .chemistry-heading .chemistry-study-actions:has(.am-link):has(.discovery-trigger){
+    grid-template-columns:repeat(2,minmax(0,1fr)) 44px;
+  }
+  .chemistry-study-actions:has(.am-link) .discovery-trigger{grid-column:3;grid-row:1}
+  .chemistry-study-actions:has(.am-link) .lab-launch:last-child{grid-column:2/-1}
+}
