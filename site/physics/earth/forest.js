@@ -1,6 +1,6 @@
 // Fixed world coordinates in metres. The near focal plane passes through the dew on the leaf.
 // 'field' is the view width on this plane. At one depth objects scale exactly together.
-const coastSpan=53400, endSpan=.024, stops=Math.log2(coastSpan/endSpan);
+const coastSpan=32000, endSpan=.024, stops=Math.log2(coastSpan/endSpan);
 const fieldAt=d=>coastSpan/Math.pow(2,stops*d);
 const atlas={};
 const rig={
@@ -31,7 +31,7 @@ function hillsideAssets(){
  const w=188,h=124,mask=surface(w,h);
  const alpha=mask.createImageData(w,h);
  atlas.slope=[];
- for(let i=0;i<8;i++){
+ for(let i=3;i<8;i++){
    const im=images[i<4?'hills':'woods'],g=surface(754,498);
    g.drawImage(im,768*(i%2)+7,512*((i>>1)%2)+7,754,498,0,0,754,498);
    for(let j=0;j<h;j++)for(let k=0;k<w;k++){
@@ -42,7 +42,7 @@ function hillsideAssets(){
      alpha.data[4*(j*w+k)+3]=255*v
    }
    mask.putImageData(alpha,0,0);
-   g.globalCompositeOperation='destination-in';g.drawImage(mask.canvas,0,0,754,498);atlas.slope.push(g.canvas)
+   g.globalCompositeOperation='destination-in';g.drawImage(mask.canvas,0,0,754,498);atlas.slope[i]=g.canvas
  }
 }
 // Circle-of-confusion buffers. Farther depth planes are sampled at a matching
@@ -121,7 +121,7 @@ function forest(d,originX,originY,full){
     ctx.restore()
  }
  const lengths=[14800,7200,3460,1670,813,405,189,90];
- for(let i=0;i<8;i++){
+ for(let i=3;i<8;i++){
    const z=24+Math.min(14,(7-i)*3);
    if(field+z<lengths[i]*.121)continue;
    stamp(atlas.slope[i],focus,lengths[i],z);

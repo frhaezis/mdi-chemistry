@@ -31,7 +31,9 @@ function createGlobe(){
    uniform vec4 view;
    uniform vec4 look;
    uniform vec2 light;
+   uniform vec4 clearing;
    out vec4 frag;
+   ${tileShader}
    const float PI=3.14159265359;
    vec2 atlas(vec3 n) {
      float sn=look.z,cs=look.w;
@@ -59,10 +61,16 @@ function createGlobe(){
      vec3 cn=texture(night,uv).rgb;
      vec3 props=texture(terrain,uv).rgb;
      float land=smoothstep(.15,.83,props.g);
-     vec2 cloudUv=atlas(normalize(n+vec3(0.,0.,.0045)))+vec2(look.y,0.);
+     // A local breeze affects only the weather layer and its shadow.
+     vec2 gust=v-clearing.xy;
+     float opening=clearing.w*(1.-smoothstep(.10,1.,length(gust)*clearing.z));
+     vec3 cloudNormal=normalize(n+vec3(-gust*opening*.48,.0045));
+     vec2 cloudUv=atlas(cloudNormal)+vec2(look.y,0.);
      float cloud=texture(terrain,cloudUv).b;
      float fog=smoothstep(.07,.97,cloud);
      float shadow=texture(terrain,cloudUv+vec2(-.0009,-.0005)).b;
+     fog*=1.-.78*opening;
+     shadow*=1.-.74*opening;
      vec3 sea=cd*vec3(.29,.50,.84);
      vec3 base=mix(sea,cd*vec3(1.17,1.14,1.13),land);
      vec3 V=normalize(vec3(0.,0.,D)-n);
@@ -77,6 +85,7 @@ function createGlobe(){
      vec3 color=mix(dark+base*.042,daytime,sunrise);
      float air=pow(rim,2.6)*(.09+sunrise*.39)+pow(rim,11.)*(.25+.46*sunrise);
      color+=vec3(.41,.68,1.)*air*(1.-.7*color);
+     if(mapped)color=detail(uv,color);
      frag=vec4(color,1.);
    }`);
  gl.linkProgram(prog);
@@ -91,7 +100,8 @@ function createGlobe(){
    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.generateMipmap(gl.TEXTURE_2D);
    gl.uniform1i(loc(name),i)
  });
- const uv=loc('view'),look=loc('look'),light=loc('light');
+ const atlas=gpuAtlas(gl,loc);
+ const uv=loc('view'),look=loc('look'),light=loc('light'),clearing=loc('clearing');
  canvas.id='globe';canvas.setAttribute('aria-hidden','true');
  screenCanvas.before(canvas);
  let soft=null;
@@ -107,6 +117,9 @@ function createGlobe(){
    gl.uniform4f(uv,dw/r,dh/r,y/dh,f/r);
    gl.uniform4f(look,lon/360,t*.000055,Math.sin(lat),Math.cos(lat));
    gl.uniform2f(light,-.84+.51*L,.425+.53*L);
+   gl.uniform4f(clearing,(probe.x-dw*.5)/r,(probe.y-y)/r,r/(80*probe.scale),
+     !target&&!paused?probe.clearing:0);
+   atlas(p);
    gl.drawArrays(gl.TRIANGLES,0,3);
 
  }
@@ -114,12 +127,15 @@ function createGlobe(){
 // Same viewing geometry on computers where WebGL is disabled.
 function software(){
  const map=name=>{
-   const g=surface(4096,2048);g.drawImage(images[name],0,0);
+   const g=surface(4096,2048);g.drawImage(images[name],0,0,4096,2048);
    return g.getImageData(0,0,4096,2048).data
  };
  const day=map('day'),night=map('night'),data=map('terrain');
  let g,buf;
- return (ctx,{w,h,y,r,lon,lat,L,f,t})=>{
+ const atlas=cpuAtlas();
+ return (ctx,view)=>{
+  const {w,h,y,r,lon,lat,L,f,t}=view;
+  const detailed=atlas.paint(view);
   plane(stars,1.05);
   const wide=Math.min(w,2.08*r),high=Math.min(h,2.08*r),top=clamp(y-high*.5,0,h-high);
   const k=Math.min(dpr,Math.sqrt((moving?138000:680000)/(wide*high)));
@@ -132,8 +148,8 @@ function software(){
     let a=((i+.5)/k-wide/2)/r,h2=1-a*a-b*b,o=(j*W+i)*4;
     if(h2<0){out[o]=68;out[o+1]=146;out[o+2]=230;out[o+3]=120*Math.exp(h2*75);continue}
     const m=Math.sqrt(h2),u=q*q/(d+m),x=a*u/q,v=b*u/q,z=d-u;
-    const X=Math.floor((Math.atan2(x,z*c+v*s)/TAU+.5+lon/360)*4096)&4095;
-    const Y=clamp(Math.floor((Math.asin(v*c-z*s)/Math.PI+.5)*2048),0,2047);
+    const U=Math.atan2(x,z*c+v*s)/TAU+.5+lon/360,V=Math.asin(clamp(v*c-z*s,-1,1))/Math.PI+.5;
+    const X=Math.floor(U*4096)&4095,Y=clamp(Math.floor(V*2048),0,2047);
     let id=(Y*4096+X)*4,fog=S(17,248,data[id+2])*.86,l=data[id+1]/255;
     let sun=(-.84+.51*L)*x-.4*v+(.425+.53*L)*z,dawn=S(-.18,.22,sun);
     const air=((1-m)**3*(.10+dawn*.43)+(1-m)**11*(.25+.45*dawn))*255;
@@ -141,6 +157,7 @@ function software(){
     out[o]=mix(day[id]*(.29+.85*l),243,fog)*lum+night[id]*nightK+air*.41;
     out[o+1]=mix(day[id+1]*(.50+.62*l),249,fog)*lum+night[id+1]*nightK+air*.68+2;
     out[o+2]=mix(day[id+2]*(.84+.27*l),254,fog)*lum+night[id+2]*nightK*.7+air+5;
+    if(detailed)atlas.shade(U,V,out,o);
     out[o+3]=255
    }
   }

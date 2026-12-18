@@ -32,25 +32,19 @@ function duration(from,to){
  if(explorer())return .37+4.4*Math.abs(from-to);
  const near=Math.abs(Math.max(1,from)-Math.max(1,to));
  const far=Math.abs(Math.min(1,from)-Math.min(1,to));
- return .5+near*(side===1?(from<to?20:15):4)+far*4;
+ return .5+near*(side===1?(from<to?20:15):4)+far*(from<to?12:9);
 }
 function fly(dest){
  if(!target||p===dest&&goal===dest)return;
  interrupted=null;
  if(paused&&!reduced)toggle(false);
  // Keep the pace of each scale range when returning to space via the coast.
- const mid=side===1&&p>1&&dest<1;
- auto={from:p,t:0,duration:duration(p,mid?1:dest),via:mid?dest:null,land:side===1&&Math.max(p,dest)>1};
+ const mid=shoreRoute()&&p>1&&dest<1;
+ auto={from:p,t:0,duration:duration(p,mid?1:dest),via:mid?dest:null,land:shoreRoute()&&(p<=1||side===1)};
  goal=mid?1:dest;repaint=true;
 }
-let tipTimer;
-function promptPick(){
- if(tipTimer)return;
- go.classList.add('invite');go.firstElementChild.textContent='Сначала выберите точку на Земле';
- tipTimer=setTimeout(()=>{tipTimer=null;go.classList.remove('invite');repaint=true},1650)
-}
 function step(amount){
- if(!target){if(amount>0)promptPick();return}
+ if(!target){zoomWorld(amount*3);return}
  if(goal===0&&p===0&&amount<0){deselect();return}
  if(atFork()&&amount>0)return;
  interrupted=null;
@@ -66,7 +60,7 @@ const labels=[
  [.598,'Ветвь'],[.775,'Побег'],[.923,'Хвоинка']
 ];
 function title(){
- if(!target)return ['Земля',tipTimer?'Сначала выберите точку на Земле':'Вращайте Землю и выберите точку'];
+ if(!target)return ['Земля','Вращайте и приближайте'];
  let name=target.name,action='Начать спуск';
  if(explorer()){
   if(p>=1.305)name=target.land;
@@ -94,7 +88,16 @@ function refresh(){
  const shore=atFork(),[label,action]=title(),stop=p===2&&goal===2;
  if($('h1').textContent!==label){$('h1').textContent=label;document.title=label+' · science_sicktion'}
  const driving=!!auto;
- if(target&&tipTimer){clearTimeout(tipTimer);tipTimer=null;go.classList.remove('invite')}
+ const surveying=!target&&cam.zoom>.92;
+ document.body.classList.toggle('surveying',surveying);
+ const scale=$('#scale');
+ scale.hidden=!surveying;
+ if(surveying){
+  const px=viewScale(worldView(cam.zoom,0))/earthRadius;
+  const unit=10**Math.floor(Math.log10(150/px));
+  const size=unit*(unit*5*px<150?5:unit*2*px<150?2:1);
+  scale.style.width=(size*px)+'px';scale.textContent=size/1000+' км'
+ }
  let fades=explorer()?[.72,1.305]:[.857];
  if(side===1)fades.push(...labels.slice(1).map(([k])=>k+1));
  else if(shoreRoute())fades.push(1.17,1.53);
@@ -103,12 +106,14 @@ function refresh(){
  go.disabled=shore||!target;
  $('#locations').hidden=!inSpace();
  const pos=$('#position');
- pos.hidden=!target;
+ pos.hidden=!target&&!surveying;
+ if(surveying){
+  pos.dataset.key='world';pos.textContent=coords(cam)
+ }
  if(target&&pos.dataset.key!==target.id){
    pos.dataset.key=target.id;
    pos.innerHTML=target.country+'<span>'+coords(target)+'</span>'
  }
- $('.zoom').classList.toggle('idle',!target);
  const span=go.querySelector('span');
  if(span.textContent!==action)span.textContent=action;
  const icon=go.querySelector('svg');
@@ -116,34 +121,38 @@ function refresh(){
  const shape=driving?'M9 6v12m6-12v12':interrupted?'M8 5l10 7-10 7z':'m6 10 6 6 6-6';
  const path=icon.querySelector('path');
  if(path.getAttribute('d')!==shape)path.setAttribute('d',shape);
- if(level!==Math.round(p*10)){
-  level=Math.round(p*10);ticks.forEach((v,j)=>v.className=j===level?'here':j<level?'on':'')
+ const index=Math.round(target?p*10:cam.zoom/maxZoom*20);
+ if(level!==index){
+  level=index;ticks.forEach((v,j)=>v.className=j===level?'here':j<level?'on':'')
  }
- back.disabled=!target||stop;
- const caption=inSpace()?'Снять выбор':p>1&&shoreRoute()?'К побережью':'К Земле';
+ back.disabled=target?stop:cam.zoom===0;
+ const caption=inSpace()&&target?'Снять выбор':p>1&&shoreRoute()?'К побережью':'К Земле';
  if(back.querySelector('span').textContent!==caption){
    back.querySelector('span').textContent=caption;
    back.setAttribute('aria-label',caption);
  }
- $('#minus').disabled=p===0;$('#plus').disabled=stop||shore||!target;
+ $('#minus').disabled=target?p===0:cam.dest===0;
+ $('#plus').disabled=target?stop||shore:cam.dest===maxZoom;
  screenCanvas.style.cursor=shore?'pointer':grab?'grabbing':'grab';
  for(const [b,n] of [[left,-1],[right,1]]){
   b.disabled=!shore;
-  b.style.opacity=shoreRoute()?String(1-S(.0008,side===1?.01:.062,Math.abs(p-1))):'0';
+
   if(shoreRoute()&&Math.abs(p-1)<.09){
    const [x,y]=landmark(n);
-   b.style.left=clamp(x*W,Math.min(80,W*.2),W-Math.min(80,W*.2))+'px';b.style.top=y*H+'px'
+   b.thread.x=clamp(x*W,Math.min(80,W*.2),W-Math.min(80,W*.2));
+   b.thread.y=Math.min(y,.85)*H;
+   b.style.left=b.thread.x+'px';b.style.top=b.thread.y+'px'
   }
  }
 }
 function next(){
- if(!target){promptPick();return}
+ if(!target)return;
  if(auto||interrupted){toggle(!!auto);return}
  if(explorer())fly(routeEnd()?0:2);
  else if(!atFork())fly(p<1?1:p<2&&side!==0?2:1)
 }
 function home(){
- if(!target)return;
+ if(!target){zoomWorld(-maxZoom);return}
  if(inSpace()||p===0){auto=null;goal=p=0;deselect()}
  else fly(0)
 }
@@ -166,7 +175,11 @@ for(const [button,dir] of [[left,-1],[right,1]]){
    touch=null
  }
 }
-$('#plus').onclick=()=>step(treeRoute()?1/stops:.20);$('#minus').onclick=()=>step(treeRoute()?-1/stops:-.20);
+function increment(dir,large=false){
+ const coast=shoreRoute()&&p<=1&&goal<=1;
+ return dir*(treeRoute()?(large?1:.38)/stops:coast?(large?.052:.035):(large?.20:.10))
+}
+$('#plus').onclick=()=>step(increment(1,true));$('#minus').onclick=()=>step(increment(-1,true));
 $('#home').onclick=home;
 $('#locations').onclick=()=>{stopSpin();if(target){cam.lon=target.lon;cam.lat=target.lat}repaint=true;picker.showModal()};
 $('#info').onclick=()=>{
@@ -193,11 +206,11 @@ window.addEventListener('keydown',e=>{
  switch(e.key){
  case 'ArrowLeft':if(inSpace())cycle(-1);else choose(-1);break;
  case 'ArrowRight':if(inSpace())cycle(1);else choose(1);break;
- case 'ArrowDown':case '+':case '=':step(treeRoute()?.38/stops:.10);break;
- case 'ArrowUp':case '-':step(treeRoute()?-.38/stops:-.10);break;
+ case 'ArrowDown':case '+':case '=':step(increment(1));break;
+ case 'ArrowUp':case '-':step(increment(-1));break;
  case 'Home':home();break;
  case 'Escape':
-   if(inSpace()&&!target&&window.frameElement)window.frameElement.closest('dialog')?.close();
+   if(inSpace()&&!target&&!cam.zoom&&window.frameElement)window.frameElement.closest('dialog')?.close();
    else prev();
    break;
  case 'PageUp':prev();break;
@@ -218,29 +231,59 @@ window.addEventListener('wheel',e=>{
    if(t-lastWheel>150||dx*wheelSum<0)wheelSum=0;
    lastWheel=t;
    if(inSpace()&&Math.abs(dx)>.01){
-    deselect();cam.lon=wrap(cam.lon+dx*49/radius());
+    deselect();cam.lon=wrap(cam.lon+dx*49/worldView(cam.zoom,now).r);
    }else if(atFork()){wheelSum+=dx;if(Math.abs(wheelSum)>42){choose(Math.sign(wheelSum));wheelSum=0}}
+ }else if(!target){
+   zoomWorld(clamp(dy/440,-.44,.44),e.clientX,e.clientY)
  }else if(treeRoute()){
    step(clamp(dy/Math.max(5100,H*5.2),-.034,.034))
+ }else if(shoreRoute()&&p<=1&&goal<=1){
+   step(clamp(dy/Math.max(3950,H*4.1),-.045,.045))
  }else step(clamp(dy/Math.max(1120,H*1.52),-.19,.19));
 },{passive:false});
+const fingers=new Map();
+function pair(){
+ const [a,b]=fingers.values();
+ return {x:(a.x+b.x)*.5,y:(a.y+b.y)*.5,d:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y))}
+}
 function begin(e){
- if(grab||!e.isPrimary||e.button!==0||picker.open||info.open)return;
+ if(e.button!==0||picker.open||info.open)return;
  const item=e.target.closest('[data-site]');
  if(!item&&e.target!==screenCanvas)return;
+ if(e.pointerType==='touch'&&inSpace()&&!target&&fingers.size<2){
+  fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(fingers.size===2){
+   screenCanvas.setPointerCapture(e.pointerId);
+   stopSpin();
+   const {x,y,d}=pair();
+   grab={mode:'pinch',d,zoom:cam.zoom,point:groundPoint(worldView(cam.zoom,now),x,y)};
+   repaint=true;return
+  }
+ }
+ if(grab||!e.isPrimary||e.pointerType==='touch'&&fingers.size>1)return;
  const site=item&&sites.find(row=>row.id===item.dataset.site);
  const space=inSpace();
  if(space&&!cam.tween)stopSpin();
  interrupted=null;
  screenCanvas.setPointerCapture(e.pointerId);
  grab={id:e.pointerId,x:e.clientX,y:e.clientY,d:p,mode:'',fork:atFork(),site,space,
+       point:space&&cam.zoom>0?groundPoint(worldView(cam.zoom,now),e.clientX,e.clientY):null,
        lon:cam.lon,lat:cam.lat,px:e.clientX,py:e.clientY,time:e.timeStamp,vx:0,vy:0};
  if(auto){auto=null;goal=p;if(p<=1)side=0}
  repaint=true
 }
 document.querySelector('main').addEventListener('pointerdown',begin);
 screenCanvas.onpointermove=e=>{
- const g=grab;if(!g||e.pointerId!==g.id)return;
+ const g=grab;
+ if(fingers.has(e.pointerId)){
+  fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(g?.mode==='pinch'&&fingers.size===2){
+   const {x,y,d}=pair();
+   cam.dest=cam.zoom=clamp(g.zoom+Math.log2(d/g.d),0,maxZoom);
+   lockPoint(g.point,worldView(cam.zoom,now),x,y);repaint=true;return
+  }
+ }
+ if(!g||e.pointerId!==g.id)return;
  const dx=e.clientX-g.x,dy=e.clientY-g.y;
  if(!g.mode){
   if(Math.hypot(dx,dy)<6)return;
@@ -249,31 +292,39 @@ screenCanvas.onpointermove=e=>{
   }else g.mode=Math.abs(dx)>Math.abs(dy)?'x':'z';
  }
  if(g.mode==='rotate'){
-   const speed=57/radius();
-   cam.lon=wrap(g.lon-dx*speed);cam.lat=clamp(g.lat+dy*speed,-89.95,89.95);
+   const view=worldView(cam.zoom,now),speed=57/viewScale(view);
+   if(g.point&&groundRay(view,e.clientX,e.clientY))lockPoint(g.point,view,e.clientX,e.clientY);
+   else{
+    cam.lon=wrap(g.lon-dx*speed/Math.max(.15,Math.cos(g.lat*rad)));cam.lat=clamp(g.lat+dy*speed,-89.95,89.95)
+   }
    const elapsed=Math.max(8,e.timeStamp-g.time),k=speed*1000/elapsed;
    g.vx=mix(g.vx,clamp((g.px-e.clientX)*k,-240,240),.48);
    g.vy=mix(g.vy,clamp((e.clientY-g.py)*k,-130,130),.48);
    g.time=e.timeStamp;g.px=e.clientX;g.py=e.clientY;repaint=true
  }else if(g.mode==='z'&&target){
    const branch=g.d>1&&shoreRoute();
-   goal=clamp(g.d-dy/(H*(side===1?3.2:.66)),branch?1:0,branch||explorer()?2:1);repaint=true
+   goal=clamp(g.d-dy/(H*(side===1?3.2:shoreRoute()&&!branch?2.45:.66)),branch?1:0,branch||explorer()?2:1);repaint=true
  }
 };
 function release(e){
+ if(fingers.delete(e.pointerId)&&grab?.mode==='pinch'){
+  if(!fingers.size)grab=null;
+  repaint=true;return
+ }
  const g=grab;if(!g||g.id!==e.pointerId)return;grab=null;repaint=true;
  if(e.type!=='pointerup')return;
  const dx=e.clientX-g.x;
  if(g.mode==='rotate'){
    const damp=clamp(1-(e.timeStamp-g.time)/104);
-   if(!paused&&!reduced){cam.vx=g.vx*damp;cam.vy=g.vy*damp}
+   if(!paused&&!reduced&&cam.zoom<1){cam.vx=g.vx*damp;cam.vy=g.vy*damp}
  }else if(g.space&&!g.mode){
    if(g.site)selectSite(g.site);
    else if(target)deselect()
  }else if(g.fork&&g.mode==='x'&&Math.abs(dx)>32)choose(Math.sign(dx));
  else if(!g.mode&&g.fork){
-   const im=images.coast,k=cover(im)*coastFit(),x=(g.x-W*.5)/(k*im.width)+.5,y=(g.y-H*.5)/(k*im.height)+.5;
-   choose(x<(.534-.35*(y-.577)**2)?-1:1);
+   const east=(g.x-W*.5)*coastSpan/coastWidth();
+   const south=(g.y-H*.5)*coastSpan/coastWidth();
+   choose(east<shoreEast(south)?-1:1);
  }
 }
 for(const type of ['pointerup','pointercancel','lostpointercapture'])screenCanvas.addEventListener(type,release);
@@ -296,19 +347,22 @@ function frame(t){
    if(time===1){const via=auto.via;auto=null;p=goal;if(via!==null)fly(via)}
   }else{
    const inc=(goal-p)*(1-Math.exp(-dt/(grab?.058:.136)));
-   const maxMove=treeRoute()?Math.min(.011,dt*(grab?.355:.205)):1;
+   const far=shoreRoute()&&p<=1&&goal<=1;
+   const maxMove=far?Math.min(.009,dt*(grab?.29:.20)):treeRoute()?Math.min(.011,dt*(grab?.355:.205)):1;
    p+=clamp(inc,-maxMove,maxMove);
    if(Math.abs(p-goal)<.0004)p=goal;
   }
   if(p>old)p=Math.min(p,limit);
-  moving=p!==old||turning||grab?.mode==='rotate';
+  moving=p!==old||turning||grab?.mode==="rotate"||grab?.mode==="pinch";
   if(old>0&&p===0&&goal===0&&!interrupted)deselect();
   if(p<=1&&goal<=1)side=0;
-  if(moving||wasMoving||repaint||(!paused&&t-lastPaint>96&&p<.60)){
+  if(moving||wasMoving||repaint||atlasAnimating||(!paused&&t-lastPaint>96&&p<.60&&cam.zoom<2)){
+   atlasAnimating=false;
    paint(p,side,now);lastPaint=t;
    if(moving||wasMoving||repaint)refresh();
    repaint=false
   }
+  traceThreads(t,dt);
   wasMoving=moving;
  }
  requestAnimationFrame(frame)

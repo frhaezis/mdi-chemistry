@@ -52,8 +52,55 @@ def check_position(page):
     assert earth['right'] <= account['left'] and abs(earth['y']-nav['y']) < 10, pos
 
 
+def free_view(page, earth):
+    # Avoid real third-party traffic in CI. The globe must remain usable
+    # when NASA GIBS is offline and fetch no route until a user chooses one.
+    page.route('https://gibs.earthdata.nasa.gov/**', lambda route: route.abort())
+    assert earth.evaluate('threads.every(t => !Number(t.button.style.opacity))')
+    assert earth.evaluate("$('#pin-klamath').hidden")
+    pin = earth.locator('#pin-pamir').bounding_box()
+    x, y = round(pin['x'] + 96), round(pin['y'] + 18)
+    page.mouse.move(x, y)
+    earth.wait_for_function("$('#pin-pamir').thread.strength > .15 && !$('#silk').hidden")
+    assert earth.evaluate("!$('#pin-klamath').thread.strength && $('#silk').dataset.renderer==='still'")
+    assert not earth.locator('.legend').count()
+    screenshot(page, 'thread')
+    point = 'groundPoint(worldView(cam.zoom,0),probe.x,probe.y)'
+    before = earth.evaluate(point)
+    for _ in range(6):
+        page.mouse.wheel(0, 170)
+    earth.wait_for_function('cam.zoom>2 && cam.zoom===cam.dest')
+    assert earth.evaluate('!target && p===0 && layers.size===0')
+    after = earth.evaluate(point)
+    for key in ['lon', 'lat']:
+        assert abs(before[key] - after[key]) < 1e-5, (before, after)
+    expect(earth.locator('#scale')).to_be_visible()
+    page.mouse.down()
+    page.mouse.move(x - 100, y + 38, steps=3)
+    page.mouse.up()
+    assert abs(before['lon'] - earth.evaluate(point)['lon']) < 1e-5
+    page.mouse.move(10, 300)
+    earth.wait_for_function("threads.every(t => !t.strength) && $('#silk').hidden")
+    screenshot(page, 'free-pan')
+    earth.tap('#back')
+    earth.wait_for_function('!target && !cam.zoom && !cam.dest')
+    expect(earth.locator('#scale')).to_be_hidden()
+    assert earth.evaluate("""() => {
+      for (const z of [0,2,5,8]) {
+        const view = {...worldView(z,0),lon:179.95,lat:71*rad};
+        const point = groundPoint(view,W*.5+80,view.y+25);
+        const pos = project(point,view);
+        if (Math.hypot(pos.x-W*.5-80,pos.y-view.y-25)>.01) return false;
+      }
+      return true
+    }""")
+    print('Free globe, proximity, date line and pointer anchoring OK', flush=True)
+
+
 def exercise(browser):
-    protected = ['scene.html', 'engine.js', 'images/day.jpg', 'images/pamir.webp']
+    protected = ['silk.js', 'images/silk-cloud.jpg', 'images/silk-noise.jpg',
+                 'scene.html', 'engine.js', 'atlas.js', 'images/atlas-4-12-2.webp', 'images/day.jpg', 'images/pamir.webp',
+                 'images/klamath-0.webp', 'images/klamath-12.webp']
     guest = browser.new_page()
     for path in protected:
         assert guest.request.get(url+'physics/earth/'+path).status == 401
@@ -78,11 +125,44 @@ def exercise(browser):
     earth = enter(teacher)
     assert {name for name in files if name.endswith(('.jpg','.webp'))} == {'day.jpg','night.jpg','terrain.jpg'}
     screenshot(teacher, 'planet')
+    free_view(teacher, earth)
+    assert any(name.startswith('atlas-4-') for name in files)
     earth.tap('#locations')
     earth.tap('#route-klamath')
     earth.tap('#go')
     earth.wait_for_function('atFork()')
     screenshot(teacher, 'coast')
+    sea = earth.locator('#left').bounding_box()
+    teacher.mouse.move(sea['x'] + 130, sea['y'] + 15)
+    earth.wait_for_function("!$('#silk').hidden && left.thread.strength>.25 && !right.thread.strength")
+    assert earth.evaluate('atFork() && !side')
+    screenshot(teacher, 'coast-silk')
+    assert {f'klamath-{i}.webp' for i in range(9)} <= set(files)
+    assert not any(f'klamath-{i}.webp' in files for i in range(9,13))
+    # Every pair of overlapping surveys must agree on the location of
+    # the estuary and a point 6.6 km to the east, at every zoom level.
+    assert earth.evaluate("""() => {
+      const draw = out.drawImage;
+      const seen = new Set();
+      try {
+        for(let n=30;n<=100;n++){
+          const depth=n/100, metersToPx=magnification(depth)/earthRadius;
+          out.drawImage=(im,x,y,w,h)=>{
+            const index=Number(im.src.split('klamath-')[1].split('.')[0]);
+            seen.add(index);
+            const px=w/(32000*2**(8-index));
+            if(Math.abs(x+w/2-W/2)>.01 || Math.abs(y+h/2-H/2)>.01 ||
+               Math.abs(px-metersToPx)*6600>.01)throw Error('Survey alignment at '+depth)
+          };
+          descent(depth,0)
+        }
+        return seen.size===9
+      } finally { out.drawImage=draw }
+    }""")
+    earth.press('#minus','ArrowUp')
+    earth.wait_for_function('p===goal && p>.95 && p<1')
+    earth.press('#plus','ArrowDown')
+    earth.wait_for_function('atFork()')
     assert not set(files).intersection({'pamir.webp','bloom.webp','branch.webp','arms.webp'})
     earth.tap('#left')
     earth.wait_for_function('p===1.477')
@@ -92,12 +172,37 @@ def exercise(browser):
     earth.tap('#right')
     earth.wait_for_function('routeEnd()')
     assert 'branch.webp' in files
+    assert {f'klamath-{i}.webp' for i in range(9,13)} <= set(files)
     screenshot(teacher, 'needle')
     teacher.click('#earth-close')
     expect(teacher.locator('iframe[name=earth]')).to_have_count(0)
     expect(teacher.locator('#earth-open')).to_be_focused()
     expect(teacher).to_have_url(url+'#physics')
     print('Independent assets, coast, both branches and return OK', flush=True)
+    # Exercise the actual animated renderer, as well as the still version above.
+    teacher.emulate_media(reduced_motion='no-preference')
+    globe = enter(teacher)
+    assert globe.evaluate("!reduced && $('#silk').hidden")
+    pamir = globe.locator('#pin-pamir').bounding_box()
+    x, y = pamir['x'] + 134, pamir['y'] + 56
+    teacher.mouse.move(x, y)
+    globe.wait_for_function("!$('#silk').hidden && $('#pin-pamir').thread.strength>.45")
+    if globe.evaluate("!!$('#globe')"):
+        assert globe.evaluate("$('#silk').dataset.renderer==='flow'")
+        assert {'silk-noise.jpg', 'silk-cloud.jpg'} <= set(files)
+    assert globe.evaluate("!target && !layers.size && !$('#pin-klamath').thread.strength")
+    teacher.wait_for_timeout(350)
+    screenshot(teacher, 'silk')
+    teacher.mouse.down()
+    teacher.mouse.move(x+98, y+20, steps=4)
+    globe.wait_for_function("grab?.mode==='rotate' && $('#silk').hidden")
+    teacher.mouse.up()
+    teacher.mouse.move(40, 280)
+    globe.wait_for_function("$('#silk').hidden && !stage.classList.contains('probing')")
+    assert globe.evaluate('!target && !layers.size')
+    teacher.click('#earth-close')
+    teacher.emulate_media(reduced_motion='reduce')
+    print('Silk on the visible hemisphere, pointer release and rotation OK', flush=True)
     teacher.goto(url+'#biology')
     expect(teacher.locator('#earth-open')).to_be_hidden()
     teacher.goto(url+'#physics')

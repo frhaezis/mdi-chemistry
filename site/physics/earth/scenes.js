@@ -35,7 +35,8 @@ async function prepare(){
 const layers=new Map();
 async function prepareScene(key){
  if(key==='forest'){
-  await Promise.all(['crowns','arms','fans','spurs','branch'].map(id=>loadImage(id)));
+  await Promise.all(['crowns','arms','fans','spurs','branch','hills','woods',...inland.map((_,i)=>tileId(i+9))].map(id=>loadImage(id)));
+  hillsideAssets();
   forestAssets();
   return
  }
@@ -45,9 +46,12 @@ async function prepareScene(key){
   return
  }
  if(key==='klamath'){
-  await Promise.all(['region','coast','hills','woods'].map(id=>loadImage(id)));
-  hillsideAssets();
-  feather('region');feather('coast');
+  // Only the chosen route fetches the local photographic pyramid. Request the
+  // broadest views first so the globe can start moving on a slow connection.
+  await loadImage(tileId(0));
+  for(let i=1;i<=8;i+=2){
+   await Promise.all([loadImage(tileId(i)),loadImage(tileId(i+1))])
+  }
   return
  }
  await Promise.all([loadImage(key),loadImage(key+'View',key+'-view.webp')]);
@@ -67,7 +71,12 @@ function sceneLimit(){
  const key=side===1?'forest':side===-1?'ocean':target?.id;
  const status=layers.get(key);
  const pending=key&&status!=='ready';
- const limit=pending?(side?1.115:.47):Infinity;
+ let limit=Infinity;
+ if(pending){
+  if(key==='klamath')limit=mapLimit();
+  else if(key==='forest')limit=1;
+  else limit=side?1.115:.47
+ }
  const show=pending&&(status==='failed'||goal>limit&&(p>=limit||reduced));
  const notice=$('#waiting');
  if(notice.hidden!==!show)notice.hidden=!show;
@@ -102,21 +111,13 @@ function feather(id){
   cloudMask??=makeCloudMask();
   const a=images[id],b=surface(a.width,a.height);
   b.drawImage(a,0,0);b.globalCompositeOperation='destination-in';
-  if(id.endsWith('View')||id==='region')b.drawImage(cloudMask,0,0,a.width,a.height);
+  if(id.endsWith('View'))b.drawImage(cloudMask,0,0,a.width,a.height);
   else for(let f of [true,false]){
    let grad=b.createLinearGradient(0,0,f?a.width:0,f?0:a.height);
    for(const [x,y] of [[0,0],[.04,.08],[.14,.86],[.21,1],[.79,1],[.86,.86],[.96,.08],[1,0]])grad.addColorStop(x,'rgba(0,0,0,'+y+')');
    b.fillStyle=grad;b.fillRect(0,0,a.width,a.height)
   }
   images[id+'Soft']=b.canvas;
-  if(id==='coast'){
-   const f=surface(a.width,a.height);
-   f.drawImage(a,0,0);f.globalCompositeOperation='destination-in';
-   const grad=f.createLinearGradient(0,0,0,a.height);
-   for(const [x,y] of [[0,0],[.06,.54],[.14,1],[.86,1],[.94,.54],[1,0]])grad.addColorStop(x,'rgba(0,0,0,'+y+')');
-   f.fillStyle=grad;f.fillRect(0,0,a.width,a.height);images.coastPort=f.canvas;
-   const fog=surface(360,225);fog.filter='blur(12px)';fog.drawImage(a,-40,-40,440,305);images.coastBlur=fog.canvas
-  }
 }
 function cover(img){return Math.max(W/img.width,H/img.height)}
 // Each image plane has one scale and a fixed landmark in its own local coordinates.
@@ -132,6 +133,15 @@ function approach(id,z,opacity=1,u=.5,v=.5,x=.5,y=.5){
 }
 
 function orbit(p,t){
+ if(cam.zoom>0){
+  const view=worldView(cam.zoom,t);
+  const approach=S(0,.8,p);
+  view.r*=Math.exp(1.45*approach);view.f=view.r*H*2.7/radius();
+  view.y=mix(view.y,H*.5,approach);
+  globe(out,view);
+  if(p<.207)drawMarkers(view);
+  return
+ }
  const L=S(.055,.54,p);
  const r=radius()*Math.exp(.86*p+6.85*Math.max(0,p-.285)**1.39);
  const cy=.432+.068*S(.11,.49,p);
@@ -177,65 +187,126 @@ function expedition(p,t,site){
   }
  }
 }
-const water=[.275,.46],wood=[.667,.59];
-function coastFit(){return Math.min(1,W/H/.964)}
-function landscape(z,alpha){
- const k=coastFit();
- if(k<1){
-  // Let the view widen in portrait, keeping the water landmark within the frame.
-  const fog=1-S(1,1.48,z*k);
-  if(fog>0)plane(images.coastBlur,1.15,fog*alpha);
-  plane(images.coastPort,k*z,alpha);
- }else plane(images.coast,z,alpha)
+// Klamath is one perspective projection centred on the river mouth. A level
+// is a survey footprint in metres, not a keyframe or a separate camera.
+// Its outer margin is feathered off-line, with detail from the next survey
+// downsampled into its centre. Pixels from overlapping levels move together.
+const earthRadius=6378137, focalRatio=2.7/.336;
+const coverage=1.18,detailStart=.59,detailEnd=1.10;
+const tileId=i=>'klamath-'+i;
+const inland=[16000,7600,3550,1660];
+const water=[-6500,-950],wood=[6600,5450]; // metres east and south of the mouth
+const mapFrame=()=>Math.max(W,H*16/13);
+const coastWidth=()=>coverage*mapFrame();
+// Approximate the beach for taps away from the two labelled destinations.
+function shoreEast(south){
+ const beach=[[-14000,-4000],[-10000,-2500],[-6000,-1100],[-3000,-920],[-2000,-100],[0,0],[3000,560],[7000,1550],[14000,1300]];
+ for(let i=1;i<beach.length;i++){
+  const [a,x]=beach[i-1],[b,y]=beach[i];
+  if(south<=b)return mix(x,y,clamp((south-a)/(b-a)))
+ }
+ return 1300
 }
-function landmark(side){
- const [x,y]=side<0?water:wood;
- const k=coastFit()*cover(images.coast);
- return [.5+(x-.5)*images.coast.width*k/W,.5+(y-.5)*images.coast.height*k/H]
+function landmark(dir){
+ const [x,y]=dir<0?water:wood, k=coastWidth()/coastSpan;
+ return [.5+x*k/W,.5+y*k/H]
+}
+function magnification(p){
+ // For the same camera as globe.js, the local tangent-plane magnification
+ // is f / (sqrt(1+(f/r)^2)-1). Use log distance for a uniform optical zoom.
+ const D=Math.hypot(1,focalRatio);
+ const start=radius()*Math.sqrt((D+1)/(D-1));
+ const end=earthRadius*coastWidth()/coastSpan;
+ const path=(p-.07*(1-(1-p)**10))/.93;
+ return start*(end/start)**path
+}
+function surveyEntry(){
+ if(!cam.zoom)return 0;
+ const current=viewScale(worldView(cam.zoom,0));
+ let lo=0,hi=1;
+ for(let j=0;j<16;j++){
+  const t=(lo+hi)*.5;
+  if(magnification(t)<current)lo=t;else hi=t
+ }
+ return lo
+}
+function mapLimit(){
+ // The first missing footprint must not become visible. Keep navigation
+ // reversible while a request is pending, including a failed download.
+ let i=0;
+ while(i<9&&images[tileId(i)])i++;
+ if(!i)return cam.zoom?0:.03;
+ if(i===9)return 1;
+ let lo=0,hi=1;
+ for(let j=0;j<12;j++){
+  const t=(lo+hi)/2;
+  if(magnification(t)/earthRadius*coastSpan*2**(8-i)<mapFrame()*detailStart)lo=t;
+  else hi=t
+ }
+ const entry=surveyEntry();
+ return clamp((lo-entry)/(1-entry))
+}
+function survey(i,width,x,y,alpha){
+ if(alpha<=0)return;
+ const tile=images[tileId(i)];
+ if(!tile)return;
+ const height=width*tile.height/tile.width;
+ out.globalAlpha=alpha;
+ out.drawImage(tile,x-width*.5,y-height*.5,width,height);
+ out.globalAlpha=1
+}
+function descent(p,t){
+ // Joining a route while zoomed in starts at that same ground resolution.
+ const entry=surveyEntry(),depth=mix(entry,1,p);
+ const m=magnification(depth),ratio=m/earthRadius*coastSpan*256/mapFrame();
+ const opacity=entry?S(0,.105,p):1;
+ const start=worldView(cam.zoom,t);
+ const y=mix(start.y,H*.5,S(.005,.15,p));
+ if(ratio<coverage*2||opacity<1){
+  const q=mix(start.f/start.r,focalRatio,S(0,.1,p));
+  const r=m*q/(1+Math.hypot(1,q));
+  const view={...start,y,r,f:r*q,L:mix(start.L,1,S(.01,.22,p))};
+  globe(out,view);
+  if(p<.207)drawMarkers(view)
+ }
+ for(let i=0;i<=8;i++){
+  const z=ratio/2**i;
+  if(i&&z<detailStart)break;
+  if(z<coverage*2){
+   const a=i?S(detailStart,detailEnd,z):S(.03,.22,depth);
+   survey(i,z*mapFrame(),W*.5,y,a*opacity)
+  }
+ }
 }
 function ground(p,side,t){
- let d=clamp(p-1),sea=side<0;
- if(p<.718)orbit(p,t);
- if(p>.51&&p<1){
-   const zoom=Math.exp((p-.65)*5.40);
-   approach('region',zoom,S(.525,.693,p),.50,.50);
- }
- if(p>.48&&p<.799){
-   let a=S(.48,.605,p)*(1-S(.605,.75,p));
-   plane(travelCloud,1+(p-.48)*4,a*.83,.45+.25*(p-.48),.50);
- }
- if(p<.76)return;
- const [u,v]=sea?water:wood,[sx,sy]=landmark(side);
- // Zoom into a geographic point, retaining its original placement at exactly d=0.
- const glide=S(0,.299,d),cx=mix(sx,.50,glide),cy=mix(sy,.477,glide);
- const full=images.coast.width*cover(images.coast)*coastFit();
- const moment=S(0,.122,d);
- const fx=mix(sx,.50,moment)*W,fy=mix(sy,.46,moment)*H;
- if(d<=0){
-  const k=1-.671*(1-S(.76,.966,p));
-  const fade=S(.76,.952,p);
-  if(p<1)plane(images.coastSoft,k*coastFit(),fade);
-  if(p>=.886)landscape(1,S(.886,1,p));
-  if(p>.89){const [ax,ay]=landmark(1);out.globalAlpha=S(.89,.992,p);forest(0,ax*W,ay*H,full);out.globalAlpha=1}
-  return
+ if(p===0)return orbit(0,t);
+ if(p<=1)return descent(p,t);
+ const d=clamp(p-1),sea=side<0;
+ const [sx,sy]=landmark(side),[east,south]=sea?water:wood;
+ const glide=S(0,sea?.299:.122,d);
+ const cx=mix(sx,.50,glide),cy=mix(sy,sea?.477:.46,glide);
+ const full=coastWidth(),field=fieldAt(d);
+ const k=sea?full*Math.exp(d*4.35)/coastSpan:full/field;
+ if(sea?d<.48:field>350){
+  survey(8,coastSpan*k,cx*W-east*k,cy*H-south*k,1)
  }
  if(sea){
-  const z=Math.exp(d*4.35);
-  if(d<.48){
-   let fit=coastFit();
-   if(fit<1)plane(images.coastBlur,1.15+.12*d);
-   plane(fit<1?images.coastPort:images.coast,z*fit,1,u,v,cx,cy);
-   forest(0,cx*W+(wood[0]-u)*full*z,cy*H+(wood[1]-v)*full*z*.625,full*z);
-  }
   const step=Math.exp(3.55*(d-.347)-2.26*Math.max(0,d-.45)**1.15);
   approach('bloom',step,S(.121,.394,d),.488,.477,cx,cy);
  }else{
-   const f=fieldAt(d),z=(coastSpan+57)/(f+57),fit=coastFit();
-   if(f>1450){
-     if(fit<1)plane(images.coastBlur,1.15+.12*d);
-     plane(fit<1?images.coastPort:images.coast,z*fit,1,u,v,fx/W,fy/H)
+  for(const [j,span] of inland.entries()){
+   const z=span*k/mapFrame();
+   if(z<detailStart)break;
+   // The smaller footprints have a different centre from the coast.
+   if(j===inland.length-1 ? field>185 : z<3.6){
+    survey(j+9,span*k,cx*W,cy*H,S(detailStart,detailEnd,z))
    }
-   forest(d,fx,fy,full)
+  }
+  if(field<2700){
+   out.globalAlpha=S(2700,850,field);
+   forest(d,cx*W,cy*H,full);
+   out.globalAlpha=1
+  }
  }
 }
 function paint(p,side,t){
@@ -243,7 +314,7 @@ function paint(p,side,t){
  markers.hidden=p>=.207;
  if(target&&!shoreRoute())expedition(p,t,target);
  else ground(p,side,t);
- const a=S(.12,.57,p);
+ const a=Math.max(S(.12,.57,p),S(.1,1.15,cam.zoom)*.77);
  const g=out.createLinearGradient(0,0,0,H);
  for(let [f,k] of [[0,.62],[.18,.055],[.49,0],[.68,.06],[.87,.50],[1,.87]])g.addColorStop(f,'rgba(0,7,13,'+k*a+')');
  out.fillStyle=g;out.fillRect(0,0,W,H)
