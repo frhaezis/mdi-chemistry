@@ -111,6 +111,7 @@ function sectionAsset(user,path){
   if(exam)return permits(user,exam[1],exam[2]);
   const investigations=path.match(/^\/(biology|physics|chemistry)-investigations\.js$/);
   if(investigations)return examAccess(user,investigations[1]);
+  if(path.startsWith('/physics/earth/'))return phys('explore');
   if(path.endsWith('.css')||path.startsWith('/art/brand/'))return true;
   if(path.startsWith('/data/homework'))return chem('homework');
   if(path==='/lab-games.js')return chem('game')||bio('explore')||phys('explore');

@@ -44,7 +44,7 @@ const needle=(()=>{
    selected.focus({preventScroll:true});select(null);return true
  }
  readout.querySelector('button').onclick=close;
- inspect.onclick=e=>{if(!e.detail)fly(end)};
+ inspect.onclick=e=>{if(!e.detail)fly(routeMax())};
  // A fixed soft edge joins the two registered magnifications. An optical
  // section is brought into focus as a whole; the tissue never changes shape.
  function plate(id,margin){

@@ -121,3 +121,5 @@ dialog.earth-mode{inset:0;margin:0;width:100%;height:100dvh;max-height:none;max-
 @media(max-width:485px){.earth-close{width:34px;height:34px}.top-inner:has(.earth-open:not([hidden])) .subject-brand img{width:min(32vw,134px)}}
 @media(max-height:540px){.earth-close{top:12px}}
 @media(prefers-reduced-motion:reduce){.earth-open svg{transition:none}}
+#earth-atlas{color:#8ce4d4;border-color:#76c7bb77;background:#122932}
+@media(max-width:690px){.top-inner:has(#earth-atlas:not([hidden])) nav{max-width:calc(100% - 112px)}#earth-open{margin-right:0}}

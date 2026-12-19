@@ -45,11 +45,12 @@ def enter(page):
 
 def check_position(page):
     expect(page.locator('#earth-open')).to_be_visible()
-    pos = page.evaluate('''() => ['.subject-brand', '.top-inner nav', '#earth-open', '#account-nav']
+    expect(page.locator('#earth-atlas')).to_be_visible()
+    pos = page.evaluate('''() => ['.subject-brand', '.top-inner nav', '#earth-open', '#earth-atlas', '#account-nav']
           .map(selector => document.querySelector(selector).getBoundingClientRect().toJSON())''')
-    brand, nav, earth, account = pos
+    brand, nav, earth, atlas_button, account = pos
     assert brand['right'] <= nav['left'] and 0 <= earth['left'] - nav['right'] <= 18, pos
-    assert earth['right'] <= account['left'] and abs(earth['y']-nav['y']) < 10, pos
+    assert earth['right'] <= atlas_button['left'] < atlas_button['right'] <= account['left'] and abs(earth['y']-nav['y']) < 10, pos
 
 
 def free_view(page, earth):
@@ -148,8 +149,100 @@ def microscope(page, earth, files):
     print('Needle, tissue, five structures, resizing and reverse zoom OK', flush=True)
 
 
+def atlas(teacher):
+    teacher.set_viewport_size(dict(width=1360, height=840))
+    teacher.tap('#earth-atlas')
+    scene = teacher.locator('iframe[name=atlas]').element_handle().content_frame()
+    scene.wait_for_selector('#ports')
+    scene.wait_for_selector('#loading', state='detached')
+    caption = scene.locator('#at-caption h2')
+
+    def check(title):
+        expect(caption).to_have_text(title, timeout=16000)
+        expect(scene.locator('#at-status')).to_be_hidden()
+
+    def level(slot):
+        scene.locator('#at-bar button').nth(slot-1).click()
+
+    def branch(name):
+        scene.click('#legend')
+        scene.locator('#branches').get_by_role('button', name=name, exact=True).click()
+
+    def swipe(x, y, dx, dy):
+        teacher.mouse.move(x, y)
+        teacher.mouse.down()
+        teacher.mouse.move(x+dx, y+dy, steps=3)
+        teacher.mouse.up()
+
+    for dy, title in [(-120,'Земля, Луна и Солнце'), (120,'Солнце')]:
+        swipe(92, 420, 0, dy)
+        check(title)
+        if dy < 0:
+            level(2)
+            check('Полное затмение')
+            screenshot(teacher, 'eclipse')
+        else:
+            for n, label in enumerate(['Ядро Солнца','Первый шаг','Гелий-3','Гелий-4','Атомы H и He','Почему H₂?']):
+                level(n+1)
+                check(label)
+        scene.click('#at-earth')
+    scene.click('#locations')
+    scene.click('#route-pamir')
+    scene.click('#go')
+    scene.wait_for_function('routeEnd()')
+    scene.click('#go')
+    check('Под шерстью барса')
+    level(4)
+    check('Цитоплазма')
+    teacher.mouse.move(680,420)
+    expect(scene.locator('#at-hint')).to_have_text('Митохондрия')
+    scene.wait_for_selector('#silk')
+    teacher.mouse.click(680,420)
+    check('Митохондрия')
+    level(6)
+    check('Кристы')
+    screenshot(teacher,'cristae')
+    teacher.mouse.move(900, 420)
+    teacher.mouse.down()
+    teacher.mouse.move(441, 420, steps=2)
+    expect(scene.locator('#pair')).to_be_visible(timeout=12000)
+    teacher.mouse.up()
+    expect(scene.locator('#species')).to_have_text('Клетка мезофилла')
+    check('Кристы')
+    scene.click('#after')
+    check('Цитоплазма')
+    scene.click('#prior')
+    check('Кристы')
+    branch('Цикл Кальвина')
+    check('Фиксация углерода')
+    scene.click('#at-earth')
+    teacher.set_viewport_size(dict(width=1024, height=768))
+    scene.click('[data-way=bio]')
+    check('Сенная палочка')
+    branch('Плазмида')
+    check('Плазмида')
+    level(3)
+    check('Мембрана')
+    scene.click('#after')
+    branch('Бактериородопсин')
+    check('Световой насос')
+    scene.click('#light')
+    expect(scene.locator('#at-caption p')).to_contain_text('Свет выключен')
+    screenshot(teacher, 'pump')
+    scene.click('#after')
+    branch('Глюкоза')
+    check('Глюкоза')
+    scene.locator('#paths').get_by_text('Запас').click()
+    check('Запас')
+    scene.click('#at-earth')
+    teacher.click('#earth-close')
+    expect(teacher.locator('#earth-atlas')).to_be_focused()
+    print('Earth II, both subject swipes, moving targets, comparison and branches OK', flush=True)
+
+
 def exercise(browser):
-    protected = ['silk.js', 'images/silk-cloud.jpg', 'images/silk-noise.jpg',
+    protected = ['atlas-mode.js', 'biosphere.js', 'solar.js', 'mitochondrion.js', 'cell-paths.js', 'atlas-mode.css',
+                 'silk.js', 'images/silk-cloud.jpg', 'images/silk-noise.jpg',
                  'scene.html', 'engine.js', 'atlas.js', 'images/atlas-4-12-2.webp', 'images/day.jpg', 'images/pamir.webp',
                  'images/klamath-0.webp', 'images/klamath-12.webp', 'needle.js',
                  'images/needle-cell.webp', 'images/needle-mesophyll.webp']
@@ -169,6 +262,7 @@ def exercise(browser):
     for section in ['table', 'biology', 'teacher', 'homework']:
         teacher.goto(url+'#'+section)
         expect(teacher.locator('#earth-open')).to_be_hidden()
+        expect(teacher.locator('#earth-atlas')).to_be_hidden()
     teacher.goto(url+'#physics')
     expect(teacher.locator('#view-physics .physics-carousel').first).to_be_visible()
     check_position(teacher)
@@ -283,8 +377,10 @@ def exercise(browser):
     screenshot(teacher,'tablet-pamir')
     teacher.tap('#earth-close')
     print('Four expedition routes and tablet layout OK', flush=True)
+    atlas(teacher)
     pupil.goto(url+'#physics')
     expect(pupil).to_have_url(url+'#table')
+    expect(pupil.locator('#earth-atlas')).to_have_count(0)
     expect(pupil.locator('#earth-open')).to_have_count(0)
     pupil.goto(url+'#biology')
     expect(pupil.locator('[data-bio-panel=studio]')).to_be_visible()

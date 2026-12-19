@@ -219,5 +219,18 @@ function loadingFailed(){
 <script src="silk.js" onerror="loadingFailed()"></script>
 <script src="places.js" onerror="loadingFailed()"></script>
 <script src="needle.js" onerror="loadingFailed()"></script>
+<script>
+const secondEarth=new URLSearchParams(location.search).get('atlas')==='2';
+let journey;
+</script>
 <script src="engine.js" onerror="loadingFailed()"></script>
+<script>
+if(secondEarth){
+ const style=document.createElement('link');
+ style.rel='stylesheet';style.href='atlas-mode.css';document.head.append(style);
+ const script=document.createElement('script');
+ script.src='atlas-mode.js';script.onerror=loadingFailed;document.body.append(script)
+}
+</script>
+
 </html>

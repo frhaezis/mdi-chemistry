@@ -927,7 +927,7 @@ async function route(){
   if(logo.getAttribute('src')!==logoPath)logo.setAttribute('src',logoPath);
   logo.closest('a').href='#'+firstSubject();
   const earthButton=$('#earth-open');
-  if(earthButton)earthButton.hidden=active!=='physics'||!canStudy('physics')||!enabled('physics','explore');
+  if(earthButton)$('#earth-atlas').hidden=earthButton.hidden=active!=='physics'||!canStudy('physics')||!enabled('physics','explore');
   $('.role-switch').hidden=integrated();
   $('#account-nav').hidden=!integrated();
   $('#account-nav').href=session.signedIn?(session.teacher?'#teacher':'#account'):'#login';
@@ -1040,7 +1040,13 @@ async function route(){
 function bindEarthMode(){
   const open=$('#earth-open');
   if(!open)return;
-  open.onclick=()=>{
+  const atlas=el('button','earth-open');
+  atlas.type='button';atlas.id='earth-atlas';atlas.hidden=true;
+  atlas.title='Земля II · Физика, биология и химия';
+  atlas.setAttribute('aria-label',atlas.title);
+  atlas.innerHTML='<svg viewBox="0 0 40 40" width="36" height="36" fill="none" stroke="currentColor"><circle cx="20" cy="20" r="15"/><ellipse cx="20" cy="20" rx="8" ry="15"/><path d="M5 20h30M8 11q12 5 24 0M8 29q12-5 24 0"/><circle fill="#11222d" cx="30" cy="29" r="9"/><path stroke-width="2" d="M28 25v8m4-8v8"/></svg>';
+  open.after(atlas);
+  for(const trigger of [open,atlas])trigger.onclick=()=>{
     const modal=el('dialog','earth-mode');
     modal.setAttribute('aria-label','Земля');
     const close=btn('×',()=>modal.close(),'earth-close');
@@ -1048,10 +1054,11 @@ function bindEarthMode(){
     close.title='Вернуться к занятию';
     close.setAttribute('aria-label',close.title);
     const frame=el('iframe');
-    frame.name='earth';
+    frame.name=trigger===atlas?'atlas':'earth';
     frame.title='Интерактивная Земля';
     frame.allowFullscreen=true;
     const url=new URL('physics/earth/scene.html',location.href);
+    if(trigger===atlas)url.searchParams.set('atlas','2');
     if(viewing)url.searchParams.set('preview',viewing);
     frame.src=url.href;
     frame.onload=()=>{if(modal.open)frame.focus({preventScroll:true})};
@@ -1060,7 +1067,7 @@ function bindEarthMode(){
     modal.onclose=()=>{
       window.removeEventListener('hashchange',leave);
       modal.remove();
-      open.focus({preventScroll:true});
+      trigger.focus({preventScroll:true});
     };
     document.body.append(append(modal,close,frame));
     modal.showModal();

@@ -13,7 +13,7 @@ window.addEventListener('resize',size);size();
 setupMarkers();
 const atFork=()=>shoreRoute()&&p===1&&goal===1;
 const explorer=()=>target&&!shoreRoute();
-const routeMax=()=>side===1?needle.end:2;
+const routeMax=()=>side===1?(secondEarth?needle.tissue:needle.end):2;
 const routeEnd=()=>p===routeMax()&&goal===p;
 const treeRoute=()=>side===1&&Math.max(p,goal)>1;
 const toTissue=()=>p<needle.tissue||routeEnd();
@@ -47,6 +47,7 @@ function fly(dest){
  goal=mid?1:dest;repaint=true;
 }
 function step(amount){
+ if(journey&&amount>0&&routeEnd())return journey.enter();
  if(!target){zoomWorld(amount*3);return}
  if(goal===0&&p===0&&amount<0){deselect();return}
  if(atFork()&&amount>0)return;
@@ -64,6 +65,7 @@ const labels=[
  ...needle.sections.map(([depth,name])=>[depth-1,name])
 ];
 function title(){
+ if(journey&&routeEnd())return [side===1?'Мезофилл':side===-1?'Фитопланктон':target.land,journey.label()];
  if(!target)return ['Земля','Вращайте и приближайте'];
  let name=target.name,action='Начать спуск';
  if(explorer()){
@@ -91,6 +93,7 @@ let level=-1,interrupted=null;
 function refresh(){
  const shore=atFork(),[label,action]=title(),stop=routeEnd();
  needle.sync();
+ journey?.update();
  if($('h1').textContent!==label){$('h1').textContent=label;document.title=label+' · science_sicktion'}
  const driving=!!auto;
  const surveying=!target&&cam.zoom>.92;
@@ -127,7 +130,7 @@ function refresh(){
  const span=go.querySelector('span');
  if(span.textContent!==action)span.textContent=action;
  const icon=go.querySelector('svg');
- icon.style.transform=stop?'rotate(180deg)':'';
+ icon.style.transform=stop&&!journey?'rotate(180deg)':'';
  const shape=driving?'M9 6v12m6-12v12':interrupted?'M8 5l10 7-10 7z':'m6 10 6 6 6-6';
  const path=icon.querySelector('path');
  if(path.getAttribute('d')!==shape)path.setAttribute('d',shape);
@@ -142,7 +145,7 @@ function refresh(){
    back.setAttribute('aria-label',caption);
  }
  $('#minus').disabled=target?p===0:cam.dest===0;
- $('#plus').disabled=target?stop||shore:cam.dest===maxZoom;
+ $('#plus').disabled=target?(stop&&!journey)||shore:cam.dest===maxZoom;
  screenCanvas.style.cursor=shore?'pointer':grab?'grabbing':'grab';
  for(const [b,n] of [[left,-1],[right,1]]){
   b.disabled=!shore;
@@ -156,6 +159,7 @@ function refresh(){
  }
 }
 function next(){
+ if(journey&&routeEnd())return journey.enter();
  if(!target)return;
  if(auto||interrupted){toggle(!!auto);return}
  if(explorer())fly(routeEnd()?0:2);
@@ -302,10 +306,14 @@ screenCanvas.onpointermove=e=>{
  const dx=e.clientX-g.x,dy=e.clientY-g.y;
  if(!g.mode){
   if(Math.hypot(dx,dy)<6)return;
+  if(journey&&Math.abs(dy)>Math.abs(dx)*1.45&&((g.space&&!target&&!cam.zoom&&!groundRay(worldView(0,now),g.x,g.y))||routeEnd()&&dy<0)){
+    g.mode='swipe';return
+  }
   if(g.space&&(!target||Math.abs(dx)>Math.abs(dy)*.8)){
     g.mode='rotate';deselect();
   }else g.mode=Math.abs(dx)>Math.abs(dy)?'x':'z';
  }
+ if(g.mode==='swipe')return;
  if(g.mode==='rotate'){
    const view=worldView(cam.zoom,now),speed=57/viewScale(view);
    if(g.point&&groundRay(view,e.clientX,e.clientY))lockPoint(g.point,view,e.clientX,e.clientY);
@@ -329,13 +337,18 @@ function release(e){
  const g=grab;if(!g||g.id!==e.pointerId)return;grab=null;repaint=true;
  if(e.type!=='pointerup')return;
  const dx=e.clientX-g.x;
+ if(g.mode==='swipe'){
+   const dy=e.clientY-g.y;
+   if(Math.abs(dy)>42)journey.enter(g.space?(dy<0?'sky':'sun'):'bio');
+   return
+ }
  if(g.mode==='rotate'){
    const damp=clamp(1-(e.timeStamp-g.time)/104);
    if(!paused&&!reduced&&cam.zoom<1){cam.vx=g.vx*damp;cam.vy=g.vy*damp}
  }else if(g.space&&!g.mode){
    if(g.site)selectSite(g.site);
    else if(target)deselect()
- }else if(!g.mode&&g.inspect)fly(needle.end);
+ }else if(!g.mode&&g.inspect)fly(routeMax());
  else if(g.fork&&g.mode==='x'&&Math.abs(dx)>32)choose(Math.sign(dx));
  else if(!g.mode&&g.fork){
    const east=(g.x-W*.5)*coastSpan/coastWidth();
@@ -347,6 +360,7 @@ for(const type of ['pointerup','pointercancel','lostpointercapture'])screenCanva
 let lastPaint=0;
 function frame(t){
  const dt=last?Math.min(.10,(t-last)*.001):0;last=t;
+ if(journey?.active){journey.frame(t,dt);requestAnimationFrame(frame);return}
  if(!info.open&&!picker.open){
   if(!paused)now+=dt;
   const old=p;
