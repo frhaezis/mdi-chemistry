@@ -18,7 +18,7 @@ const day=d=>[d.getFullYear(),pad(d.getMonth()+1),pad(d.getDate())].join('-');
 const clock=d=>pad(d.getHours())+':'+pad(d.getMinutes());
 const dateLabel=d=>d.toLocaleDateString('ru-RU',{weekday:'short',day:'numeric',month:'long',year:'numeric'});
 const timeZone=Intl.DateTimeFormat().resolvedOptions().timeZone;
-const jobUrl=j=>j.key==='living'?'#biology/intro/homework':'#homework/'+j.key+'/1';
+const jobUrl=j=>j.key==='living'?'#biology/intro/homework':j.subject==='biology'?'#biology/homework':'#homework/'+j.key+'/1';
 
 function calendar(month,entries,selected,change){
   const wrap=node('div',null,'jr-month'),head=node('div',null,'jr-row');

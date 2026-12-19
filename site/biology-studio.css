@@ -172,3 +172,17 @@ body[data-subject=biology] .page{padding-top:0}
   .bc-ring .bc-metabolite{white-space:normal;max-width:85px;font-size:.66rem;overflow-wrap:anywhere}
   .bc-center,.bc-center strong{line-height:1.18;font-size:.65rem}
 }
+
+/* Homework shares the route and controls of chemistry, with the biology palette. */
+body[data-subject=biology] #view-homework{padding-top:clamp(20px,3vw,42px)}
+body[data-subject=biology] #view-homework .section-title{max-width:34ch;font-size:clamp(2rem,4vw,3.55rem);text-wrap:balance}
+body[data-subject=biology] #view-homework .question{background:#0b171d;padding:clamp(14px,1.6vw,24px)}
+body[data-subject=biology] #view-homework .option{background:var(--panel2);padding:11px 12px}
+body[data-subject=biology] #view-homework .route-link{background:var(--panel2)}
+body[data-subject=biology] #view-homework .home-side>.button{display:flex;margin-top:8px}
+body[data-subject=biology] #view-homework :is(.route-link[aria-current],.option:has(input:checked)){background:#153633;border-color:#509e91}
+body[data-subject=biology] #view-homework :is(.route-link,.option):hover{border-color:#509e91}
+body[data-subject=biology] #view-homework .option input{accent-color:var(--accent)}
+body[data-subject=biology] #view-homework .meter div{background:var(--accent)}
+body[data-subject=biology] #view-homework .preview-key summary{color:var(--accent)}
+#biology-explorer>.bio-assignment{max-width:640px;margin:2rem auto;background:var(--panel);border-color:var(--lab-border)}

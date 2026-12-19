@@ -74,6 +74,14 @@ function draftCard(){
   card.addEventListener('click',()=>{if(drawer.open)drawer.close()});
   return card;
 }
+function biologyCard(a){
+  const card=append(link('',session.teacher?'#biology/homework/1':'#biology/homework','drawer-assignment teacher-open bio-assignment'),
+    el('p','eyebrow','Биология · ДЗ № '+a.number),el('h3','',a.title),
+    el('p','small muted',`${a.parts.length} части · ${questionsOf(a).length} заданий · ${a.duration}`));
+  if(a.due)card.append(el('p','',deadline(a.due)));
+  if(session.teacher)card.append(el('p','small muted','Выдаётся каждому ученику отдельно. По умолчанию закрыто.'));
+  return append(card,el('span','button',session.teacher?'Посмотреть ДЗ по биологии':'Открыть ДЗ'));
+}
 function openDrawer(){
   const target=$('#homework-drawer-content'), data=current??homeworkPreview;
   const canOpen=!integrated()||(hosted()&&session.signedIn&&!session.teacher);
@@ -667,7 +675,7 @@ function makeQuestion(a,q,i,sideUpdate,preview){
     const r=work(a).answers[q.id];
     if(!r)return;
     inputs[r.choice].checked=true;
-    msg.textContent=r.correct?`Верно. ${q.explain}`:`Проверь ещё раз. ${q.hint}`;
+    msg.textContent=r.correct?`Верно. ${r.feedback??q.explain}`:`Проверь ещё раз. ${r.feedback??q.hint}`;
     msg.classList.toggle('ok',r.correct);
     submit.textContent=r.correct?'Ответ принят':'Проверить ещё раз';
     submit.disabled=r.correct;field.disabled=r.correct;
@@ -702,7 +710,7 @@ function exportReport(a){
     'Что подтвердили ответы с выбором вариантов:'
   ];
   const passed=all.filter(q=>answers[q.id]?.correct);
-  lines.push(...(passed.length?passed.map(q=>`• ${q.evidence} (${answers[q.id].attempts===1?'верно с первой попытки':'верно после подсказки'}, попыток: ${answers[q.id].attempts})`):['• Пока нет зачтённых ответов.']));
+  lines.push(...(passed.length?passed.map(q=>`• ${answers[q.id].evidence??q.evidence??q.title} (${answers[q.id].attempts===1?'верно с первой попытки':'верно после подсказки'}, попыток: ${answers[q.id].attempts})`):['• Пока нет зачтённых ответов.']));
   const pending=all.filter(q=>!answers[q.id]?.correct);
   if(pending.length)lines.push('','Что в этой работе пока не подтверждено:',...pending.map(q=>`• ${q.title}`));
   lines.push('','Что не проверялось:',...a.unchecked.map(t=>`• ${t}`),'','Отчёт не подтверждает самостоятельность выполнения.','');
@@ -711,17 +719,30 @@ function exportReport(a){
   document.body.append(aTag);aTag.click();aTag.remove();setTimeout(()=>URL.revokeObjectURL(url),15000);
 }
 
-function showHomework(id,requested){
+async function openHomework(a,requested,version){
+  if(hosted()&&!session.teacher){
+    const target=$('#view-homework');
+    target.replaceChildren(el('p','muted','Загружаем ответы…'));
+    try{
+      const {answers,comments,memo}=await api('student/draft?assignment='+encodeURIComponent(a.id));
+      if(version!==routing)return;
+      work(a).answers=answers;work(a).comments=comments;
+      if(a.subject==='biology')a.memo=memo;
+    }catch(e){if(version===routing)target.replaceChildren(el('p','feedback',e.message),btn('Попробовать снова',route));return}
+  }
+  showHomework(a,requested);
+}
+function showHomework(a,requested){
   const host=$('#view-homework');
-  const draft=hosted()&&session.teacher&&teacherDraft&&teacherDraft.id===id;
-  const a=draft?teacherDraft:assignments.find(x=>x.id===id)||current, base=`#homework/${a.id}/`;
+  const biology=a.subject==='biology', draft=a===teacherDraft;
+  const base=biology?'#biology/homework/':`#homework/${a.id}/`;
   const total=questionsOf(a).length;
   const preview=hosted()&&session.teacher;
   const nextUnfinished=preview?0:a.parts.findIndex(p=>solved(a,p.questions)!==p.questions.length);
   const parsed=/^\d+$/.test(requested??'')?Number(requested)-1:-1;
   const part=requested==='result'?-1:(parsed>=0&&parsed<a.parts.length?parsed:nextUnfinished);
   const header=append(el('div','route-header'),
-    el('p','eyebrow',`${draft?'ДОПОЛНИТЕЛЬНАЯ РАБОТА':a===current?'ТЕКУЩАЯ РАБОТА':'АРХИВНАЯ РАБОТА'} / ${a.number} · ${a.duration}`),
+    el('p','eyebrow',biology?`БИОЛОГИЯ · ДЗ № ${a.number} · ${a.duration}`:`${draft?'ДОПОЛНИТЕЛЬНАЯ РАБОТА':a===current?'ТЕКУЩАЯ РАБОТА':'АРХИВНАЯ РАБОТА'} / ${a.number} · ${a.duration}`),
     el('h1','section-title',a.title),el('p','intro',a.description));
   if(a.due)header.append(el('p','eyebrow',deadline(a.due)));
   const side=el('aside','home-side'), status=el('p','muted small'),meter=append(el('div','meter'),el('div'));meter.setAttribute('aria-hidden','true');
@@ -749,7 +770,7 @@ function showHomework(id,requested){
   const resultLabel=preview?'Памятка':'Памятка и отчёт';
   const result=link(resultLabel,base+'result','route-link');if(part===-1)result.setAttribute('aria-current','step');
   side.append(result);
-  if(preview)append(side,link('К таблице','#chemistry','button'),link('В кабинет учителя','#teacher','button'));
+  if(preview)append(side,biology?link('К биологии','#biology','button'):link('К таблице','#chemistry','button'),link('В кабинет учителя','#teacher','button'));
   else side.append(storage);
   const content=el('section','lesson');
   let completeLabel;
@@ -765,17 +786,21 @@ function showHomework(id,requested){
   }else if(part===-1){
     const n=solved(a);
     append(content,el('h2','',n===total?'Работа пройдена':'Памятка и отчёт'),
-      el('p','lesson-intro',n===total?`Зачтено ${n} из ${total} заданий. ${hosted()?'Можно отправить работу учителю.':'Скачай отчёт и передай его преподавателю.'}`:`Зачтено ${n} из ${total}. Можно вернуться к оставшимся заданиям или скачать промежуточный отчёт.`),el('h3','','Что стоит запомнить'),list(a.memo),
+      el('p','lesson-intro',n===total?`Зачтено ${n} из ${total} заданий. ${hosted()?'Можно отправить работу учителю.':'Скачай отчёт и передай его преподавателю.'}`:`Зачтено ${n} из ${total}. Можно вернуться к оставшимся заданиям или скачать промежуточный отчёт.`),
+      ...(a.memo?[el('h3','','Что стоит запомнить'),list(a.memo)]:[el('p','muted','Памятка откроется после зачёта всех заданий.')]),
       el('h3','','Что не проверялось'),list(a.unchecked),
       btn('Скачать отчёт (.txt)',()=>exportReport(a),'button primary'),
       el('p','small muted report-note',hosted()?'Можно скачать копию отчёта. Чтобы учитель увидел работу, нажми «Сдать ДЗ».':'Сайт не отправляет отчёт. Файл остаётся на твоём устройстве.'));
     if(hosted())content.append(submissionCard(a,session,!viewing&&n===total));
   }else{
     const p=a.parts[part], qs=el('div','questions');
-    append(content,el('p','eyebrow',`ЧАСТЬ ${part+1} ИЗ ${a.parts.length}`),el('h2','',p.title),el('p','lesson-intro',p.intro));
-    const details=append(el('details','table-details'),el('summary','','Таблица для заданий этой части'));
-    details.addEventListener('toggle',()=>{if(details.open&&details.childElementCount===1)details.append(makeTable(true,[...new Set(p.questions.flatMap(q=>q.elements??[]))]))});
-    content.append(details,qs);
+    append(content,el('p','eyebrow',`ЧАСТЬ ${part+1} ИЗ ${a.parts.length}`+(p.minutes?' · '+p.minutes+' мин':'')),el('h2','',p.title),el('p','lesson-intro',p.intro));
+    if(!biology){
+      const details=append(el('details','table-details'),el('summary','','Таблица для заданий этой части'));
+      details.addEventListener('toggle',()=>{if(details.open&&details.childElementCount===1)details.append(makeTable(true,[...new Set(p.questions.flatMap(q=>q.elements??[]))]))});
+      content.append(details);
+    }
+    content.append(qs);
     for(const [i,q] of p.questions.entries())qs.append(makeQuestion(a,q,i,refresh,preview));
     const controls=el('div','lesson-bottom');
     if(part>0) controls.append(link('Предыдущая часть',base+part,'button'));
@@ -840,23 +865,27 @@ function showTeacher(){
     link(hosted()?'Посмотреть задания':'Открыть в режиме ученика',`#homework/${current.id}`,'button'));
   const topics=append(el('section','archive-card'),el('h2','','Сводка для подготовки ДЗ'),
     el('p','muted','Что проверялось в опубликованных работах и какие темы остались за рамками.'));
-  for(const a of [current,...assignments.filter(x=>x!==current)]){
+  const bio=session.biologyHomework;
+  const catalog=[...assignments,...(teacherDraft?[teacherDraft]:[]),...(bio?[bio]:[])];
+  for(const a of [current,...assignments.filter(x=>x!==current),...(bio?[bio]:[])]){
     const details=el('details','archive-item teacher-topics');details.open=a===current;
-    append(details,el('summary','',`ДЗ ${a.number} · ${a.title}`),el('h3','','Что проверяется'),list(a.coverage),
+    append(details,el('summary','',`${a.subject==='biology'?'Биология':'Химия'} · ДЗ ${a.number} · ${a.title}`),el('h3','','Что проверяется'),list(a.coverage),
       el('h3','','Что не проверялось'),list(a.unchecked));
     topics.append(details);
   }
   const exit=btn('Выйти из кабинета',()=>chooseRole(false));
-  if(hosted())target.replaceChildren(header,append(el('div','archive-grid'),studentAccounts(),currentCard,...(teacherDraft?[draftCard()]:[])),teacherReports(teacherDraft?[...assignments,teacherDraft]:assignments,current),topics,accountActions());
+  if(hosted())target.replaceChildren(header,append(el('div','archive-grid'),studentAccounts(),currentCard,...(teacherDraft?[draftCard()]:[]),...(bio?[biologyCard(bio)]:[])),teacherReports(catalog,current),topics,accountActions());
   else target.replaceChildren(header,append(el('div','archive-grid'),currentCard,topics),append(el('div','teacher-actions'),exit));
 }
 async function route(){
   const version=++routing,pieces=location.hash.slice(1).split('/');
   const [raw,id,part]=pieces;
+  const bioTask=raw==='biology'&&id==='homework';
 
   const egeSubject=id==='ege'&&['chemistry','biology','physics'].includes(raw)?raw:null;
   let active=['biology','physics','archive','homework','teacher','login','account'].includes(raw)?raw:'table';
   if(hosted()&&subjectFor(active)&&!canStudy(subjectFor(active))){navigate('#'+firstSubject());return;}
+  if(bioTask&&!session.biologyHomework){navigate('#biology');return}
   if((egeSubject&&!enabled(egeSubject,'ege'))||
      (raw==='chemistry'&&id==='lab'&&!chemistryAccess('lab'))||
      (raw==='physics'&&id==='atlas'&&!enabled('physics','atlas'))||
@@ -893,7 +922,7 @@ async function route(){
   const subject=active==='biology'||active==='physics'?active:'chemistry';
   const brandSubject=canStudy(subject)?subject:subjectFor(firstSubject());
   document.body.dataset.subject=brandSubject??'biology';
-  if(subject!=='biology'||egeSubject)biologyExplorer?.pause();
+  if(subject!=='biology'||egeSubject||bioTask)biologyExplorer?.pause();
   const logo=$('#subject-logo'), logoPath=brandSubject?'art/brand/'+brandSubject+'.webp':'icon.svg';
   if(logo.getAttribute('src')!==logoPath)logo.setAttribute('src',logoPath);
   logo.closest('a').href='#'+firstSubject();
@@ -906,10 +935,11 @@ async function route(){
   $('#mode-student').setAttribute('aria-pressed',String(!teacher));
   $('#mode-teacher').setAttribute('aria-pressed',String(teacher));
   const atlas=active==='physics'&&id==='atlas';
-  const view=(session.teacher||session.sections)&&raw==='biology'&&id==='intro'?'intro':chem?'chemistry-'+id:atlas?'physics-atlas':egeSubject?'ege':active;
+  const view=bioTask?'homework':(session.teacher||session.sections)&&raw==='biology'&&id==='intro'?'intro':chem?'chemistry-'+id:atlas?'physics-atlas':egeSubject?'ege':active;
   for(const name of ['intro','chemistry-lab','physics-atlas','ege','table','biology','physics','homework','archive','teacher','login','account'])$('#view-'+name)?.toggleAttribute('hidden',name!==view);
   document.querySelectorAll('[data-nav]').forEach(n=>{if(n.dataset.nav===active||(n.dataset.nav==='table'&&['homework','archive'].includes(active)))n.setAttribute('aria-current','page');else n.removeAttribute('aria-current')});
   if(!chem)updateReturn?.(view);
+  if(bioTask)return openHomework(session.biologyHomework,part,version);
   if(view==='intro'){
     const {mountIntro}=await import('./biology-intro.js');
     if(version===routing)mountIntro($('#view-intro'),session.teacher,session.living);
@@ -961,6 +991,10 @@ async function route(){
   }else if(active==='biology'){
     const mountOge=biologyAccess('oge')?(await import('./biology-oge.js')).mountOge:null;
     if(!biologyAccess('explore')){
+      if(!mountOge&&biologyAccess('homework')){
+        const task=session.biologyHomework;
+        $('#biology-explorer').replaceChildren(task?biologyCard(task):el('p','intro','Открытых работ по биологии пока нет.'));
+      }
       if(mountOge&&!biologyExplorer){
         const course=mountOge($('#biology-explorer'),{online:hosted()});
         biologyExplorer={pause(){},openPreparation:()=>course.load()};
@@ -989,23 +1023,16 @@ async function route(){
       $('#view-homework').replaceChildren(el('p','intro','Работа недоступна.'),link('К текущей работе','#homework','button'));
       return;
     }
-    if(hosted()&&!session.teacher){
-      const a=assignments.find(x=>x.id===id)||current,target=$('#view-homework');
-      target.replaceChildren(el('p','muted','Загружаем ответы…'));
-      try{
-        const {answers,comments}=await api('student/draft?assignment='+encodeURIComponent(a.id));
-        if(version!==routing)return;
-        work(a).answers=answers;work(a).comments=comments;
-      }catch(e){if(version===routing)target.replaceChildren(el('p','feedback',e.message),btn('Попробовать снова',route));return}
-    }
-    showHomework(id,part);
+    const a=teacherDraft&&id===teacherDraft.id?teacherDraft:assignments.find(x=>x.id===id)||current;
+    return openHomework(a,part,version);
   }else if(active==='teacher')showTeacher();
   else if(active==='login'){
     $('#view-login').replaceChildren(el('p','eyebrow','ЛИЧНЫЙ ДОСТУП'),el('h1','section-title','Учебный аккаунт'),loginCard(wantedRole,studentTarget));
   }else if(active==='account'){
     const {firstName,lastName}=session.profile;
     $('#view-account').replaceChildren(el('p','eyebrow','РЕЖИМ УЧЕНИКА'),el('h1','section-title','Мой аккаунт'),
-      append(el('section','archive-card account-row'),el('h2','',firstName+' '+lastName),...(canStudy('chemistry')&&chemistryAccess('homework')?[link('Открыть домашнюю работу','#homework','button primary')]:[])),
+      append(el('section','archive-card account-row'),el('h2','',firstName+' '+lastName),...(canStudy('chemistry')&&chemistryAccess('homework')?[link('Открыть домашнюю работу','#homework','button primary')]:[]),
+        ...(session.biologyHomework?[link('ДЗ по биологии','#biology/homework','button primary')]:[])),
       journalPanel(),accountActions());
   }else showArchive();
 }
@@ -1052,6 +1079,11 @@ try{
     if(!session.signedIn){location.reload();throw new Error('Войди снова.');}
   }
   bindEarthMode();
+  if(session.biologyHomework&&(biologyAccess('explore')||biologyAccess('oge'))){
+    const entry=link('ДЗ','#biology/homework','exam-entry');
+    entry.setAttribute('aria-label','Домашняя работа по биологии');
+    $('.bio-courses')?.append(entry);
+  }
   if(hosted())(await import('./admission.js')).attachMaps(session);
   if(session.sections){
     if(!chemistryAccess('substances'))document.body.dataset.noSubstances='';

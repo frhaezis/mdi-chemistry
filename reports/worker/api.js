@@ -177,7 +177,7 @@ async function readSummary(request,env,courses){
   return json({firstName:pupil.firstName,subjects,lesson:tableLesson(pupil)?'chemistry-table':intro(pupil)?'systematics':null,progress});
 }
 const feedbackKey=(job,owner)=>`teacher/feedback/v1/${job}/${owner}`;
-function chemistryHistory(answer){
+function choiceHistory(answer){
   if(!answer)return [];
   if(answer.history)return answer.history;
   const rows=[];
@@ -187,7 +187,24 @@ function chemistryHistory(answer){
 }
 const biologyJob='living';
 const secondJob='bond-02';
-const jobSettings=(p,key)=>p.jobs?.[key]??{open:key!==secondJob,due:''};
+const jobSubject=key=>key===biologyJob||key===metabolism.id?'biology':'chemistry';
+const jobSettings=(p,key)=>p.jobs?.[key]??{open:key!==secondJob&&key!==metabolism.id,due:''};
+const canReadHomework=(user,key)=>user.teacher||(
+  permits(user,jobSubject(key),'homework')&&jobSettings(user,key).open
+);
+
+// Keep the answer key on the server. An open subject alone does not release this assignment.
+function biologyHomework(user){
+  if(!user||!canReadHomework(user,metabolism.id))return;
+  if(user.teacher)return metabolism;
+  const {id,number,title,subject,duration,description,unchecked,parts}=metabolism;
+  return {id,number,title,subject,duration,description,unchecked,due:jobSettings(user,id).due,
+    parts:parts.map(p=>({...p,questions:p.questions.map(({id,title,prompt,options})=>({id,title,prompt,options}))}))};
+}
+function checkedAnswer(assignment,q,answer){
+  if(assignment.id!==metabolism.id)return answer;
+  return {...answer,feedback:answer.correct?q.explain:q.hint,evidence:answer.correct?q.evidence:undefined};
+}
 async function asViewer(request,env){
   const owner=await currentUser(request,env);
   const target=request.headers.get('X-Preview-Student')??new URL(request.url).searchParams.get('preview');
@@ -219,24 +236,24 @@ async function setArchived(env,id,archive){
 export function application(assets,catalog){
   const assignments=new Map(catalog.assignments.map(a=>[a.id,a]));
   async function resolveJob(bucket,user,key){
-    if(!user.teacher&&!jobSettings(user,key).open)return null;
-    const a=key===secondJob?await record(bucket,'teacher/homework/bond-02'):assignments.get(key);
+    if(!canReadHomework(user,key))return null;
+    const a=key===metabolism.id?metabolism:key===secondJob?await record(bucket,'teacher/homework/bond-02'):assignments.get(key);
     return a&&{...a,due:jobSettings(user,key).due};
   }
   async function pupilJobs(bucket,pupil,studentId){
     const who=await keyFor(studentId),jobs=[];
-    if(permits(pupil,'chemistry','homework')){
-      for(const key of [...assignments.keys(),secondJob]){
-        const a=await resolveJob(bucket,{teacher:true},key);
-        if(!a)continue;
-        const answers=await record(bucket,`draft/v1/${key}/${who}`)??{};
-        const sent=await record(bucket,`submission/v1/${key}/${who}`);
-        const questions=qs(a);
-        jobs.push({key,title:'Химия · №'+a.number+' · '+a.title,...jobSettings(pupil,key),
-          mistakes:questions.filter(q=>Number.isInteger(answers[q.id]?.firstChoice)&&answers[q.id].firstChoice!==q.answer).map(q=>q.title),
-          total:questions.length,done:questions.filter(q=>answers[q.id]?.correct).length,
-          first:questions.filter(q=>answers[q.id]?.firstChoice===q.answer).length,submittedAt:sent?.submittedAt});
-      }
+    for(const key of [...assignments.keys(),secondJob,metabolism.id]){
+      const subject=jobSubject(key);
+      if(!permits(pupil,subject,'homework'))continue;
+      const a=await resolveJob(bucket,{teacher:true},key);
+      if(!a)continue;
+      const answers=await record(bucket,`draft/v1/${key}/${who}`)??{};
+      const sent=await record(bucket,`submission/v1/${key}/${who}`);
+      const questions=qs(a);
+      jobs.push({key,title:(subject==='biology'?'Биология':'Химия')+' · №'+a.number+' · '+a.title,...jobSettings(pupil,key),
+        mistakes:questions.filter(q=>Number.isInteger(answers[q.id]?.firstChoice)&&answers[q.id].firstChoice!==q.answer).map(q=>q.title),
+        total:questions.length,done:questions.filter(q=>answers[q.id]?.correct).length,
+        first:questions.filter(q=>answers[q.id]?.firstChoice===q.answer).length,submittedAt:sent?.submittedAt});
     }
     if(permits(pupil,'biology','intro')&&(pupil.sections||intro(pupil))){
       const w=await record(bucket,'living-lesson/v1/'+who);
@@ -316,7 +333,7 @@ export function application(assets,catalog){
         return await passwordAuth(request,env,path,input,json,fail);
       }
       const user=await asViewer(request,env),teacher=user?.teacher??false;
-      if(path==='/api/session'&&method==='GET')return json({signedIn:!!user,teacher,living:user&&!teacher?jobSettings(user,biologyJob):undefined,profile:user&&!teacher?{firstName:user.firstName,lastName:user.lastName}:null,subjects:user?subjectsOf(user):[],sections:user?.sections??(tableLesson(user)?{chemistry:tableSet}:undefined)});
+      if(path==='/api/session'&&method==='GET')return json({signedIn:!!user,teacher,biologyHomework:biologyHomework(user),living:user&&!teacher?jobSettings(user,biologyJob):undefined,profile:user&&!teacher?{firstName:user.firstName,lastName:user.lastName}:null,subjects:user?subjectsOf(user):[],sections:user?.sections??(tableLesson(user)?{chemistry:tableSet}:undefined)});
       if(!user)return fail('Сначала войдите с индивидуальным паролем.',401);
       if(path.startsWith('/api/teacher/')&&!teacher)return fail('Этот раздел доступен только учителю.',403);
       if(path==='/api/admission')return await admissionMap(request,user,env.BUCKET);
@@ -336,7 +353,7 @@ export function application(assets,catalog){
         if(!pupil||pupil.alias||pupil.archivedAt)return fail('Ученик не найден.',404);
         const biology=job===biologyJob;
         const assignment=biology?null:await resolveJob(bucket,user,job);
-        if(biology?!permits(pupil,'biology','intro'):!assignment||!permits(pupil,'chemistry','homework'))
+        if(biology?!permits(pupil,'biology','intro'):!assignment||!permits(pupil,jobSubject(job),'homework'))
           return fail('Работа недоступна.',404);
         const owner=await keyFor(target),key=feedbackKey(job,owner);
         const questions=biology?firstLesson.map((q,i)=>({...q,id:String(i)})).concat({
@@ -367,7 +384,7 @@ export function application(assets,catalog){
               rows:entries.map((values,j)=>row(j+1,values)),partial:selected.length<correct.length,
               limited:!!work?.truncated?.[i]||(!changes.length&&selected.length>0)};
           }
-          const a=work?.[q.id],history=chemistryHistory(a);
+          const a=work?.[q.id],history=choiceHistory(a);
           return {...item,key:q.options[q.answer],reason:q.explain,hint:q.hint,attempts:a?.attempts??0,
             limited:history.length<(a?.attempts??0),rows:history.map(([n,v])=>row(n,[v]))};
         })});
@@ -520,7 +537,7 @@ export function application(assets,catalog){
       }
       if(path.startsWith('/api/student/')){
         if(teacher)return fail('Войдите как ученик.',403);
-        if(!permits(user,'chemistry','homework'))return fail('Доступ к химии не открыт.',403);
+        if(!permits(user,'chemistry','homework')&&!permits(user,'biology','homework'))return fail('Доступ к ДЗ не открыт.',403);
       }
       if(path==='/api/teacher/students/archive'&&method==='POST'){
         let input;try{input=await tinyJSON(request)}catch{return fail('Неверные данные.',400)}
@@ -597,7 +614,14 @@ export function application(assets,catalog){
         const assignment=await resolveJob(bucket,user,input?.assignment??url.searchParams.get('assignment'));
         if(!assignment)return fail('Работа не найдена.',404);
         const key=`draft/v1/${assignment.id}/${id}`;
-        if(method==='GET')return json({answers:await record(bucket,key)??{},comments:await record(bucket,feedbackKey(assignment.id,id))??{}});
+        if(method==='GET'){
+          const answers=await record(bucket,key)??{},comments=await record(bucket,feedbackKey(assignment.id,id))??{};
+          if(assignment.id!==metabolism.id)return json({answers,comments});
+          for(const q of qs(assignment)){
+            if(answers[q.id])answers[q.id]=checkedAnswer(assignment,q,answers[q.id]);
+          }
+          return json({answers,comments,memo:resultsFor(assignment,answers)?assignment.memo:undefined});
+        }
         if(method==='POST'){
           const q=qs(assignment).find(q=>q.id===input.question),a=input.answer;
           if(!q||!a||!Number.isInteger(a.choice)||a.choice<0||a.choice>=q.options.length||
@@ -609,12 +633,12 @@ export function application(assets,catalog){
           for(let retry=0;retry<5;retry++){
             const prior=await readObject(bucket,key);
             const answers=prior?.value??{},old=answers[q.id];
-            if(old?.correct||old&&old.attempts>=next.attempts)return json({answer:old});
+            if(old?.correct||old&&old.attempts>=next.attempts)return json({answer:checkedAnswer(assignment,q,old)});
             if(next.attempts!==(old?.attempts??0)+1||old?.firstChoice!=null&&next.firstChoice!==old.firstChoice)
               return fail('Обнови страницу, чтобы продолжить с последней попытки.',409);
-            next.history=[...chemistryHistory(old),[next.attempts,next.choice]];
+            next.history=[...choiceHistory(old),[next.attempts,next.choice]];
             answers[q.id]=next;
-            if(await bucket.put(key,JSON.stringify(answers),{onlyIf:headersFor(prior)}))return json({answer:next});
+            if(await bucket.put(key,JSON.stringify(answers),{onlyIf:headersFor(prior)}))return json({answer:checkedAnswer(assignment,q,next)});
           }
           return fail('Не удалось сохранить ответ. Попробуйте ещё раз.',503);
         }

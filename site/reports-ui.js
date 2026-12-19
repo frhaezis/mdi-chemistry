@@ -350,7 +350,10 @@ export function studentAccounts(){
             },'tool-btn'));
           }
           if(s==='chemistry')preset('Только таблица, вещества и ДЗ по химии',tableSet,true);
-          if(s==='biology')preset('Только первый урок ОГЭ',['intro'],true);
+          if(s==='biology'){
+            preset('Только ДЗ по биологии',['homework']);
+            preset('Только первый урок ОГЭ',['intro'],true);
+          }
           preset('Открыть все',Object.keys(sectionNames[s]));
           preset('Закрыть все',[]);
           for(const [key,label] of Object.entries(sectionNames[s])){
@@ -460,7 +463,7 @@ export function teacherReports(catalog,current){
   const label=el('label','service-field');
   add(label,el('span','','Домашняя работа'),select);
   const outlet=el('div'), status=notice();
-  for(const a of catalog){const o=el('option','',`ДЗ ${a.number} · ${a.title}`);o.value=a.id;select.append(o)}
+  for(const a of catalog){const o=el('option','',(a.subject==='biology'?'Биология · ':'Химия · ')+`ДЗ ${a.number} · ${a.title}`);o.value=a.id;select.append(o)}
   select.value=current.id;
   const refresh=button('Обновить',load);
   add(box,el('h2','','Отчёты учеников'),

@@ -43,7 +43,8 @@ assets['/data/service.json']={type:types['.json'],body:JSON.stringify({mode:'hos
 const auth=await readFile(join(root,'worker/auth.js'),'utf8');
 const worker=assets['/access.js'].body.replace(/^export /gm,'')+'\n'+await readFile(join(root,'worker/api.js'),'utf8')+'\n'+await readFile(join(root,'worker/journal.js'),'utf8')+'\n'+await readFile(join(root,'worker/admission.js'),'utf8');
 const firstLesson=JSON.stringify(livingCases.slice(0,5).map(c=>({title:c.title,prompt:c.prompt,reason:c.reason,options:c.options,answer:[].concat(c.answer)})));
-const source='const firstLesson='+firstLesson+';\n'+(await readFile(join(root,'worker/gmail.js'),'utf8'))+'\n'+auth+'\n'+worker+'\nconst assets = '+JSON.stringify(assets)+';\n';
+const metabolism=JSON.stringify(JSON.parse(await readFile(join(root,'worker/metabolism.json'),'utf8')));
+const source='const metabolism='+metabolism+';\nconst firstLesson='+firstLesson+';\n'+(await readFile(join(root,'worker/gmail.js'),'utf8'))+'\n'+auth+'\n'+worker+'\nconst assets = '+JSON.stringify(assets)+';\n';
 const app='application(assets, JSON.parse(assets["/data/homework.json"].body))';
 if(pagesDir){
   const dir=join(dist,pagesDir);

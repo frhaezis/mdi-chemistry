@@ -36,7 +36,7 @@ async function lessonJournal(request,user,bucket,pupilJobs){
   const previous=await readObject(bucket,key);
   const {entries,revision}=previous?.value??{entries:[],revision:0};
   const jobs=(await pupilJobs(bucket,pupil,target)).filter(j=>teacher||j.open)
-    .map(j=>({...j,subject:j.key===biologyJob?'biology':'chemistry'}));
+    .map(j=>({...j,subject:jobSubject(j.key)}));
   if(method==='GET'){
     const visible=teacher?entries:entries.filter(e=>allowed.includes(e.subject)).map(e=>{
       const {id,subject,start,duration,topic,materials,materialUrl,mode,grade,call,repeat}=e;

@@ -1,7 +1,7 @@
 // The same policy is bundled into the Worker and imported by the teacher form.
 export const sectionNames={
   chemistry:{table:'Таблица Менделеева',substances:'Вещества и сравнение',homework:'Домашние задания',lab:'Лаборатория',ege:'Курс ЕГЭ',game:'Игра «Угадай элемент»'},
-  biology:{intro:'Систематика и критерии живого',explore:'Интерактивная биология и игры',oge:'Курс ОГЭ',ege:'Курс ЕГЭ'},
+  biology:{homework:'Домашние задания',intro:'Систематика и критерии живого',explore:'Интерактивная биология и игры',oge:'Курс ОГЭ',ege:'Курс ЕГЭ'},
   physics:{explore:'Космос и игры',atlas:'Атлас школьной физики',ege:'Курс ЕГЭ'}
 };
 export const tableSet=['table','substances','homework'];
