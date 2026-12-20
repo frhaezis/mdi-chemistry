@@ -82,13 +82,6 @@ body:not(.studio) #section-plane{display:none}
   .layers label{font-size:11px}
   .studio #scale,#studio .zoom{bottom:calc(4vh + 121px)}
 }
-#studio nav [hidden],#dna[hidden]{display:none}
-#dna{font-size:12px;padding:5px 12px;color:#ffddbd}
-#studio .guide{display:flex;align-items:center;gap:12px}
-@media(max-width:670px){
-  #studio nav:has([data-view=window]:not([hidden])) button{font-size:min(2.64vw,12px);padding:8px 1vw}
-  #studio .guide{gap:4px}#dna{font-size:11px;padding:4px 8px;white-space:nowrap}
-}
 </style>
 <canvas aria-label="Объёмная модель животной клетки и плазматической мембраны"></canvas>
 <header><b>science_sicktion <small>ДЕМО</small></b>
@@ -107,11 +100,10 @@ body:not(.studio) #section-plane{display:none}
 <nav aria-label="Остановки"><button>Клетка</button><button>Поверхность</button><button>Бислой</button><button>Изнутри</button></nav>
 </footer>
 <footer id="studio">
-<div class="guide"><div id="studio-help">Тяните для вращения · Колесо или два пальца для приближения</div><button id="dna" hidden>К мтДНК</button></div>
+<div id="studio-help">Тяните для вращения · Колесо или два пальца для приближения</div>
 <nav aria-label="Ракурс митохондрии">
 <button data-view="whole">Обзор</button><button data-view="folds">Кристы</button>
 <button data-view="end">С торца</button><button data-view="slice">Сечение</button><button data-view="neck">Устье кристы</button>
-<button data-view="window" hidden>Окно</button>
 </nav>
 <div class="layers" role="group" aria-label="Видимость мембран">
 <label>Наружная мембрана<output for="outer"></output><input id="outer" type="range" min="0" max="100" value="28" aria-label="Видимость наружной мембраны"></label>

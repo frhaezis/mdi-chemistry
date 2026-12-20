@@ -49,16 +49,6 @@ async function surfaces(id){
   return [...layers,granules,count,mobile?new Uint8Array(buffer,offset,count+carriers):null];
 }
 
-// The window stays fixed in the local frame as the organelle turns.
-const cutaway=`
-  uniform bool opened;
-  float cutDistance(vec3 p){
-    float z=.081*sin(3.1*p.x+.2)+.014*cos(p.x*9.);
-    float shelf=.103*exp(-pow(abs((p.x+.41)*3.2),2.));
-    float face=p.z-.52*z+.42*p.y-shelf-.168;
-    return max(abs(p.x-.015)-.905,-face);
-  }`;
-
 // Small coherent flexion plus local, bounded motion relative to each site.
 const bend=`
   uniform float elapsed;
@@ -97,7 +87,6 @@ const vertexShader=`
   }`;
 
 const fragmentShader=`
-  ${cutaway}
   varying vec3 P,N,V;
   varying vec2 field;
   uniform highp sampler3D grain;
@@ -107,14 +96,6 @@ const fragmentShader=`
   void main(){
     float depth=V.z-plane;
     if(slice && depth<section)discard;
-    float edge=0.;
-    if(opened){
-      edge=cutDistance(P);
-      #ifndef INSIDE
-        edge-=.038;
-      #endif
-      if(edge<0.)discard;
-    }
     // The crista bodies, necks and boundary are one mesh. For inspection
     // we can transmit light through just the near boundary of this mesh.
     #ifdef INSIDE
@@ -122,7 +103,7 @@ const fragmentShader=`
       #ifdef FILM
         if(slice || field.x>.4)discard;
       #else
-        if(!slice && !opened && gl_FrontFacing && field.x<=.4)discard;
+        if(!slice && gl_FrontFacing && field.x<=.4)discard;
       #endif
     #else
       if(shell<=0.)discard;
@@ -190,6 +171,11 @@ const fragmentShader=`
       #ifdef V2
         color=mix(color,vec3(.19,.167,.246),.19)+ice*(rim*.14+back*.11);
         alpha*=.77+.11*rim;
+        // A grazing highlight separates the film from the warm cristae.
+        if(!slice){
+          color=mix(color,color*vec3(.69,.86,1.)+ice*.16,.46+.36*rim);
+          alpha=clamp(alpha+shell*(1.-shell)*.28*rim,0.,1.);
+        }
       #endif
       if(!gl_FrontFacing)alpha*=.54;
     #endif
@@ -204,16 +190,6 @@ const fragmentShader=`
         // behind it to keep the intermembrane space distinct.
         color=mix(color*vec3(.30,.45,.65),vec3(.64,.82,1.),lip);
         alpha=max(alpha,lip*shell);
-      #endif
-    }
-    if(opened){
-      float lip=1.-smoothstep(.001,.004+min(.01,fwidth(edge)),edge);
-      #ifdef INSIDE
-        color=mix(color,vec3(1.,.78,.44),lip);
-        alpha=lining;
-      #else
-        color=mix(color*vec3(.66,.75,.98)+vec3(.025,.055,.10),vec3(.65,.87,1.),lip);
-        alpha=shell;
       #endif
     }
     // Soft shoulder retains colour at grazing angles and on the cut rim.
@@ -257,14 +233,13 @@ function matrixDetails(group,points,uniforms,random,limits){
       uniforms,transparent:true,depthWrite:true,
       vertexShader:`
         ${bend}
-        ${cutaway}
         #ifdef USE_INSTANCING
           attribute vec4 anchor;
         #else
           attribute vec3 dnaCentre;
         #endif
         varying vec3 normalView,tint;
-        varying float depth,edge;
+        varying float depth;
         void main(){
           #ifdef USE_INSTANCING
             vec3 centre=anchor.xyz;
@@ -289,7 +264,6 @@ function matrixDetails(group,points,uniforms,random,limits){
           n.xy=rot*n.xy;
           if(dna)q.z+=.0014*sin(q.x*113.+q.y*86.+elapsed*.9);
           vec3 p=centre+q+drift(seed,dna?.37:.89,limit);
-          edge=opened?cutDistance(dna?centre:p):1.;
           vec4 mv=modelViewMatrix*vec4(bendPoint(p),1.);
           gl_Position=projectionMatrix*mv;
           normalView=normalMatrix*n;
@@ -297,12 +271,12 @@ function matrixDetails(group,points,uniforms,random,limits){
         }`,
       fragmentShader:`
         varying vec3 normalView,tint;
-        varying float depth,edge;
+        varying float depth;
         uniform float lining,plane,section;
         uniform bool slice;
         void main(){
           float z=depth-plane;
-          if(lining<=0.||edge<0.||(slice&&z<section))discard;
+          if(lining<=0.||(slice&&z<section))discard;
           vec3 n=normalize(normalView);
           float key=max(0.,dot(n,normalize(vec3(-.6,.7,.5))));
           vec3 c=tint*(.48+key*.69)+vec3(.31,.22,.11)*pow(key,8.);
@@ -370,7 +344,7 @@ export async function createStudio(renderer,scaleBar,id){
   noise.magFilter=T.LinearFilter;noise.minFilter=T.LinearMipmapLinearFilter;
   noise.generateMipmaps=true;noise.needsUpdate=true;
   backdrop(scene,noise);
-  const uniforms={opened:{value:false},elapsed:{value:0},grain:{value:noise},plane:{value:0},section:{value:0},slice:{value:false},
+  const uniforms={elapsed:{value:0},grain:{value:noise},plane:{value:0},section:{value:0},slice:{value:false},
     shell:{value:0},lining:{value:0}};
   function surface(geo,defines,side,order){
     if(dynamic)defines.V2=1;
@@ -401,8 +375,7 @@ export async function createStudio(renderer,scaleBar,id){
     vertexShader:`
     ${bend}
     ${dynamic?'attribute float travel;':''}
-    ${cutaway}
-    varying float carrier,edge,clipDepth;
+    varying float carrier,clipDepth;
     uniform float plane,pixels;
     varying float seed;
     void main(){
@@ -413,7 +386,6 @@ export async function createStudio(renderer,scaleBar,id){
         carrier=float(gl_VertexID>=${count-443});
         p+=drift(seed,mix(1.4,2.4,carrier),min(.016,travel));
       `:''}
-      edge=opened?cutDistance(p):1.;
       gl_Position=projectionMatrix*modelViewMatrix*vec4(bendPoint(p),1.);
       clipDepth=gl_Position.w-plane;
       float size=mix(.002+.008*seed*seed,.004,carrier);
@@ -421,16 +393,16 @@ export async function createStudio(renderer,scaleBar,id){
     }`,
     fragmentShader:`
     uniform float lining,section;
-    uniform bool slice,opened;
-    varying float seed,carrier,edge,clipDepth;
+    uniform bool slice;
+    varying float seed,carrier,clipDepth;
     void main(){
       vec2 d=gl_PointCoord*2.-1.;
       float r=dot(d,d);
-      if(r>1.||edge<0.||(slice&&clipDepth<section))discard;
+      if(r>1.||(slice&&clipDepth<section))discard;
       float shine=pow(max(0.,1.-length(d+.26)),3.);
       vec3 rgb=mix(vec3(.32,.175,.186),vec3(.947,.65,.42),seed)+shine*.5;
       rgb=mix(rgb,vec3(.55,.91,.92)+shine*.28,carrier);
-      float alpha=mix(${dynamic?'(opened?.145:.25)':'.53'},.82,carrier);
+      float alpha=mix(${dynamic?'.25':'.53'},.82,carrier);
       gl_FragColor=vec4(rgb,(1.-smoothstep(.55,1.,r))*alpha*lining);
     }`
   }));
@@ -438,7 +410,6 @@ export async function createStudio(renderer,scaleBar,id){
   group.add(scatter);
   if(dynamic)matrixDetails(group,granules,uniforms,random,limits);
   const section=$('#section-plane'),help=$('#studio-help');
-  const dna=$('#dna');
   const hint='Тяните для вращения · Колесо или два пальца для приближения';
   let dirty=true,magnification=1,endOn=false;
   function movePlane(){
@@ -454,47 +425,25 @@ export async function createStudio(renderer,scaleBar,id){
     dirty=true;
   }
 
-  function view(name,closeUp=false){
-    const opened=name==='window';
-    uniforms.opened.value=opened;
-    dna.hidden=!opened;
-    dna.textContent=closeUp?'К окну':'К мтДНК';
-    dna.onclick=()=>view('window',!closeUp);
+  function view(name){
     for(const b of buttons)b.setAttribute('aria-pressed',b.dataset.view===name);
     const neck=name==='neck',slice=name==='slice'||neck,folds=name==='folds';
     endOn=name==='end';
-    film.visible=!slice&&!opened;
+    film.visible=!slice;
     scatter.visible=dynamic||!slice;
     section.hidden=!slice;
     section.value=0;
     movePlane();
-    help.textContent=opened?(closeUp?'Кольцевая мтДНК в нуклеоиде · Условная укладка':'Учебный вырез · Бирюзовые точки — цитохром c'):
-      neck?'Голубой край — наружная мембрана · Золотой — внутренняя':
+    help.textContent=neck?'Голубой край — наружная мембрана · Золотой — внутренняя':
       slice?'Ползунок справа смещает плоскость сечения':hint;
     uniforms.slice.value=slice;
     if(slice)uniforms.elapsed.value=0;
-    outer.value=slice?88:folds?0:dynamic?37:31;
+    outer.value=slice?88:folds?0:dynamic?58:31;
     inner.value=slice?100:folds?40:61;
     offset.set(0,0);
     magnification=folds?1.54:1;
     pivot.set(0,0,0);
-    if(opened){
-      inner.value=100;
-      outer.value=96;
-      if(closeUp){
-        pivot.fromArray(granules,0);
-        orientation.setFromEuler(new T.Euler(-.49,.06,.04));
-        magnification=Math.min(22,14*Math.max(1,1.4*innerHeight/innerWidth));
-      }else{
-        orientation.setFromEuler(new T.Euler(-.18,-.21,.20,'ZXY'));
-        magnification=1.05;
-      }
-    }else if(dynamic&&neck){
-      // Follow the centreline through the first pocket in group four.
-      pivot.set(.07233,.07617,-.25257);
-      orientation.setFromEuler(new T.Euler(.60,.27,.12,'YXZ'));
-      magnification=Math.min(6.6,4.2*Math.max(1,1.35*innerHeight/innerWidth));
-    }else if(neck){
+    if(neck){
       // Longitudinal section through the curved junction of fold 13.
       // Centre rotation here so a small turn doesn't lose the aperture.
       pivot.set(.045,.447,.016);
@@ -522,7 +471,7 @@ export async function createStudio(renderer,scaleBar,id){
   }
   function zoom(log,x=innerWidth*.5,y=innerHeight*.46){
     const old=magnification;
-    magnification=clamp(old*Math.exp(log),.48,uniforms.opened.value?26:7);
+    magnification=clamp(old*Math.exp(log),.48,dynamic?26:7);
     const ratio=magnification/old;
     pan((offset.x*innerWidth+innerWidth*.5-x)*(ratio-1),
         (offset.y*innerHeight+innerHeight*.46-y)*(ratio-1));
@@ -535,12 +484,14 @@ export async function createStudio(renderer,scaleBar,id){
     dynamic,
     // Both studios share controls. Only the selected scene binds handlers.
     activate(){
-      $('[data-view=window]').hidden=!dynamic;
+      for(const button of buttons){
+        button.hidden=dynamic&&!['whole','slice'].includes(button.dataset.view);
+        button.onclick=()=>view(button.dataset.view);
+      }
       $('#plus').onclick=()=>zoom(.26);
       $('#minus').onclick=()=>zoom(-.26);
       section.oninput=movePlane;
       outer.oninput=inner.oninput=layers;
-      for(const button of buttons)button.onclick=()=>view(button.dataset.view);
       view('whole');
     },
     invalidate(){dirty=true},
