@@ -18,7 +18,7 @@ async function walk(path,prefix=''){
     else{
       const ext=extname(x.name),key=prefix+'/'+x.name;
       // Serve the large carousel and globe textures as Pages assets, outside the Worker bundle.
-      if(pagesDir && (key==='/physics/earth/cell.bin' || prefix==='/physics/earth/images' || prefix==='/physics/carousel' || prefix.startsWith('/physics/carousel/')) && binaryTypes[ext]){
+      if(pagesDir && (/^\/physics\/earth\/cell(?:-v2)?\.bin$/.test(key) || prefix==='/physics/earth/images' || prefix==='/physics/carousel' || prefix.startsWith('/physics/carousel/')) && binaryTypes[ext]){
         const target=join(dist,pagesDir,prefix);
         await mkdir(target,{recursive:true});
         await copyFile(join(path,x.name),join(target,x.name));

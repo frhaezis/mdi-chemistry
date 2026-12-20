@@ -1,9 +1,11 @@
 """blender -b /workspace/cell-cycles/Animal-cell.blend -t 4 --python-exit-code 1 -P scripts/export-cell.py
+Append -- v2 to export the redesigned organelles.
 Pack the turntable in object space and the surrounding tissue in world space.
 The original meshes are wrapped quad grids. Keeping their dimensions allows
 the viewer to reconstruct indices and normals without shipping either.
 """
 from pathlib import Path
+import sys
 import struct
 import math
 import bpy
@@ -66,6 +68,12 @@ for ob in sorted(scene.objects,key=lambda o:o.name):
 # full sphere, as cisternae are visible from either side. Keep the key light
 # mostly dynamic, so contact shadows stay put when the specimen turns.
 solid={'nucleus','er','matrix','crista','golgi'}
+v2 = sys.argv[-2:] == ['--','v2']
+if v2:
+    sys.path.insert(0,str(Path(__file__).resolve().parent))
+    from cell_organelles import remodel
+    remodel(blocks)
+    solid.update({'nucleolus','smooth'})
 points=[]
 faces=[]
 for name,vs,n,k in blocks:
@@ -91,7 +99,7 @@ def bake(pt):
             if d.y-d.x>.55:key+=1-distance/.54
     return round(255*(1-blocked/32)),round(255*(1-key/sum(d.y-d.x>.55 for d in rays)))
 
-dest=Path('site/physics/earth/cell.bin')
+dest=Path('site/physics/earth')/('cell-v2.bin' if v2 else 'cell.bin')
 with dest.open('wb') as out:
     out.write(struct.pack('<4sI',b'SSC1',len(blocks)))
     for name,vs,n,k in blocks:

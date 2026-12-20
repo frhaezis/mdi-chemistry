@@ -73,37 +73,50 @@ function start(){
   renderer.setClearColor(0x161b30);
   const lensPass=lens(renderer);
   const mem=membraneWorld(),cam=new T.PerspectiveCamera(42,1,.04,110);
-  const versions=$('#versions'),newButton=$('#blender'),oldButton=$('#current');
-  let cell,current,model,pending;
-  async function select(next){
+  const versions=$('#versions'),ruler=$('#scale');
+  const choices=[...versions.querySelectorAll('button')];
+  const models=new Map();
+  let cell,pending,original;
+  async function select(button){
+    const id=button.id;
     $('#warning').textContent='';
-    if(next&&!model){
-      newButton.setAttribute('aria-busy','true');
-      newButton.textContent='Загрузка…';
-      const job=import('./demo-blender.js').then(m=>m.blenderWorld());
-      pending=job;
-      try{
-        const loaded=await job;
-        if(pending!==job)return;
-        model=loaded;
-      }catch(error){
-        if(pending!==job)return;
-        console.error(error);
-        $('#warning').textContent='Модель не загрузилась. Нажмите «Новая», чтобы повторить.';
-        next=false;
-      }
+    if(!models.has(id)){
+      const job=id==='current'?Promise.resolve(cellWorld()):
+        import('./demo-blender.js').then(m=>m.blenderWorld(id==='v2'));
+      models.set(id,job);
+      job.catch(()=>models.delete(id));
     }
-    pending=null;
-    newButton.removeAttribute('aria-busy');
-    newButton.textContent='Новая';
-    if(!next)current??=cellWorld();
-    cell=next?model:current;
-    oldButton.setAttribute('aria-pressed',!next);
-    newButton.setAttribute('aria-pressed',next);
-    dirty=true;
+    pending=button;
+    button.setAttribute('aria-busy','true');
+    try{
+      const model=await models.get(id);
+      if(pending!==button)return;
+      if(id==='current')original=model;
+      cell=model;
+      for(const b of choices)b.setAttribute('aria-pressed',b===button);
+      dirty=true;
+    }catch(error){
+      if(pending!==button)return;
+      console.error(error);
+      if(!cell&&id!=='current')await select($('#current'));
+      $('#warning').textContent='Модель не загрузилась. Нажмите «'+button.textContent+'», чтобы повторить.';
+    }finally{
+      button.removeAttribute('aria-busy');
+      if(pending===button)pending=null;
+    }
   }
-  newButton.onclick=()=>{if(!pending)select(true)};
-  oldButton.onclick=()=>select(false);
+  for(const button of choices)button.onclick=()=>select(button);
+  // Screen length at the plane through the subject, perpendicular to the
+  // viewing direction. The two scenes have different physical units.
+  function scaleBar(distance,unit){
+    const pixels=innerHeight*cam.projectionMatrix.elements[5]/(2*distance*unit);
+    const limit=Math.min(innerWidth*.19,145)/pixels;
+    const power=10**Math.floor(Math.log10(limit));
+    const nm=power*(limit>=5*power?5:limit>=2*power?2:1);
+    const text=nm>=1000?nm/1000+' мкм':nm+' нм';
+    if(ruler.textContent!==text)ruler.textContent=text;
+    ruler.style.width=(nm*pixels)+'px';
+  }
   function resize(){
     const w=innerWidth,h=innerHeight;
     const k=Math.min(devicePixelRatio,1.65,Math.sqrt(2350000/(w*h)));
@@ -130,7 +143,9 @@ function start(){
     const blend=smooth(d,.229,.442);
     if(versions.hidden!==(blend===1))versions.hidden=blend===1;
     if(+versions.style.opacity!==1-blend)versions.style.opacity=1-blend;
-    const useModel=cell===model && blend<1;
+    const useModel=cell!==original && blend<1;
+    // No single scale is valid during the optical crossfade.
+    ruler.hidden=blend>0&&blend<1;
     const fov=useModel?mix(20,42,smooth(d,.08,.28)):42;
     if(cam.fov!==fov){cam.fov=fov;cam.updateProjectionMatrix()}
     if(blend<1){
@@ -144,6 +159,7 @@ function start(){
       const scale=useModel?Math.tan(T.MathUtils.degToRad(10))/Math.tan(T.MathUtils.degToRad(fov/2)):1;
       const z=surface+.16+(fit-surface-.16)*scale*travel;
       cam.up.set(0,1,0);cam.position.set(0,0,z);cam.lookAt(0,0,0);
+      if(!blend)scaleBar(z-surface*smooth(d,0,.229),1000);
       cell.prepare(renderer,cam);
       lensPass.draw(0,cell.scene,cam,z-surface+.27,mix(5,1,smooth(d,.05,.22)));
     }
@@ -161,12 +177,13 @@ function start(){
       // Move the near edge out of the sight line before the eye reaches the head groups.
       cut.value=mix(1.3,29,Math.pow(smooth(Math.abs(theta-Math.PI/2),.08,.61),2));
       for(const strand of mem.strands)strand.visible=d>.68;
+      if(blend===1)scaleBar(dist,1);
       lensPass.draw(1,mem.scene,cam,dist-2.35,9-5*side+3*inside);
     }
     lensPass.finish(blend);dirty=false;
     $('#notice').hidden=true;
   }
-  select(true);
+  select($('#v2'));
   renderer.setAnimationLoop(draw);
 }
 try{start()}catch(e){

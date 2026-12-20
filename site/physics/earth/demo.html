@@ -40,15 +40,23 @@ button[aria-current=true]{background:#ffe0cc;color:#241e2e}
 @media(max-width:780px) and (min-height:541px){#versions{top:calc(clamp(20px,4.7vh,65px) + 52px)}}
 @media(max-height:540px){b small{display:none}#versions button{height:27px;font-size:12px;padding:0 11px}}
 @media(max-height:540px) and (max-width:620px){b{visibility:hidden}#versions{left:16px;transform:none}}
+#scale{position:absolute;z-index:1;bottom:calc(4vh + 12px);left:clamp(22px,3.8vw,82px);text-align:center;
+  letter-spacing:.08em;font:12px/2.1 system-ui;text-shadow:0 1px 5px #000;white-space:nowrap;pointer-events:none}
+#scale::after{content:'';display:block;height:5px;border:solid #fff;border-width:0 1px 1px;box-shadow:0 2px 3px #0113}
+@media(max-width:780px){#scale{bottom:calc(4vh + 102px);left:50%;transform:translateX(-50%)}}
+@media(max-height:540px) and (max-width:780px){#scale{bottom:calc(4vh + 51px)}}
+@media(max-width:430px){#versions button{padding:0 12px}}
 </style>
 <canvas aria-label="Объёмная модель животной клетки и плазматической мембраны"></canvas>
 <header><b>science_sicktion <small>ДЕМО</small></b>
 <div id="versions" role="group" aria-label="Версия модели клетки">
 <button id="current" aria-pressed="true">Текущая</button>
 <button id="blender" aria-pressed="false" title="Модель из Blender">Новая</button>
+<button id="v2" aria-pressed="false" title="Обновлённые органеллы">v2</button>
 </div>
 <button id="reset" aria-label="Начать сначала" title="Начать сначала">↺</button><button id="play"></button></header>
 <input id="depth" type="range" min="0" max="3" step=".001" value="0" aria-label="Глубина погружения">
+<div id="scale" hidden></div>
 <footer>
 <span id="mouse">Тяните мышью для обзора · Крутите колесо для погружения</span>
 <span id="touch">В сторону — обзор · Вверх — погружение</span>

@@ -3,7 +3,7 @@ import {immersion} from './demo-optics.js';
 
 // See scripts/export-cell.py. Merge surfaces of the same material into one
 // draw call. Rebuild the closed rows and keep the two baked light channels.
-function unpack(buffer){
+function unpack(buffer,v2){
   const view=new DataView(buffer);
   if(view.getUint32(0)!==0x53534331)throw Error('Cell bundle version');
   const batches=new Map(),decode=new TextDecoder();
@@ -27,6 +27,9 @@ function unpack(buffer){
   for(const [name,parts] of batches){
     const count=parts.reduce((s,p)=>s+p.data.length/4,0);
     const positions=new Float32Array(count*3),values=new Float32Array(count*2);
+    // The inflated rims of the cisternae catch grazing light. Recover
+    // distance to the rim from the wrapped profile of each sheet.
+    const rims=v2&&['er','golgi'].includes(name)?new Float32Array(count):null;
     const lines=['actin','cable','branch'].includes(name);
     const surface=parts[0].rows>0;
     const indices=[];
@@ -36,6 +39,7 @@ function unpack(buffer){
         const id=base+j,extra=data[j*4+3];
         for(let c=0;c<3;c++)positions[3*id+c]=data[4*j+c]/2048;
         if(surface){
+          if(rims)rims[id]=Math.abs(Math.sin(2*Math.PI*(j%cols)/cols))**10;
           values[id*2]=(extra&255)/255;
           values[id*2+1]=(extra>>>8&255)/255;
           if(j<rows*cols){
@@ -51,6 +55,7 @@ function unpack(buffer){
     const geometry=new T.BufferGeometry();
     geometry.setAttribute('position',new T.BufferAttribute(positions,3));
     geometry.setAttribute('baked',new T.BufferAttribute(values,2));
+    if(rims)geometry.setAttribute('rim',new T.BufferAttribute(rims,1));
     if(indices.length)geometry.setIndex(indices);
     if(surface)geometry.computeVertexNormals();
     groups.push({name,geometry,lines,surface});
@@ -59,16 +64,24 @@ function unpack(buffer){
 }
 
 const vertex=`
-  varying vec3 P,N,V;
+  varying vec3 P,N,V,localView;
   varying vec2 lighting;
   attribute vec2 baked;
+  #ifdef SHEET
+    attribute float rim;
+    varying float lip;
+  #endif
   uniform vec2 pixel;
   void main(){
     P=position;
     N=normalMatrix*normal;
     V=-(modelViewMatrix*vec4(position,1.)).xyz;
+    localView=V*mat3(modelViewMatrix);
     gl_Position=projectionMatrix*vec4(-V,1.);
     lighting=baked;
+    #ifdef SHEET
+      lip=rim;
+    #endif
     #ifdef BEAD
       float diameter=baked.x*projectionMatrix[1][1]/(V.z*pixel.y);
       gl_PointSize=clamp(diameter,1.3,96.);
@@ -77,7 +90,7 @@ const vertex=`
   }`;
 
 const common=`
-  varying vec3 P,N,V;
+  varying vec3 P,N,V,localView;
   varying vec2 lighting;
   uniform vec2 pixel;
   uniform float stage;
@@ -91,7 +104,13 @@ const common=`
 
 const anatomy=common+`
   uniform vec3 tone;
+  #ifdef NUCLEUS
+    uniform mat3 normalMatrix;
+  #endif
   uniform float opacity;
+  #ifdef SHEET
+    varying float lip;
+  #endif
   void main(){
     vec3 n=normalize(N),v=normalize(V);
     float alpha=opacity;
@@ -101,12 +120,25 @@ const anatomy=common+`
       if(rr>1.)discard;
       n=vec3(xy.x,-xy.y,sqrt(1.-rr));
       vec3 rgb=tone*(.59+.42*dot(n,key))+.18*pow(max(0.,dot(n,normalize(key+v))),10.);
+      #ifdef VESICLE
+        rgb=mix(rgb,tone*1.21,pow(rr,3.)*.86);
+        alpha*=.63+.37*rr;
+      #endif
       alpha*=lighting.x*(1.-smoothstep(.72,1.,rr));
     #elif defined(STRAND)
       vec3 rgb=tone*(.86+.38*noiseAt(P*10.));
     #else
       if(!gl_FrontFacing)n=-n;
       float grain=.6*noiseAt(P*36.)+.48*noiseAt(P*94.)+.28*noiseAt(P*225.);
+      #ifdef V2
+        // Object-space relief is fixed to the membranes as they rotate.
+        float height=.64*noiseAt(P*15.)+grain;
+        vec3 a=dFdx(-V),b=dFdy(-V);
+        vec3 u=cross(b,n),w=cross(n,a);
+        float det=dot(a,u);
+        vec3 grad=sign(det)*(u*dFdx(height)+w*dFdy(height));
+        n=normalize(n-.009*grad/(abs(det)+.026*length(grad)+1.e-10));
+      #endif
       float sun=clamp(.48+.54*dot(n,key)+.18*grain,0.,1.);
       float contour=pow(1.-abs(dot(n,v)),2.);
       float shine=pow(max(0.,dot(n,normalize(key+v))),18.);
@@ -115,7 +147,40 @@ const anatomy=common+`
       vec3 rgb=tone*(vec3(.425,.45,.53)+sun*vec3(.58,.51,.51)+grain*.29);
       rgb+=rose*(.098*contour+.13*shine)*(.47+sun);
       rgb*=contact*sky;
-      #ifdef RETICULUM
+      #ifdef V2
+        #ifdef SHEET
+          rgb*=.56+grain*.27;
+          rgb+=tone*lip*(.37+.31*sun+grain*.34);
+          rgb+=vec3(.99,.88,.86)*(.48*contour+.27*shine)*(.42+.64*sun);
+        #endif
+        #ifdef DENSE
+          rgb*=.53+.60*noiseAt(P*34.);
+        #endif
+        #ifdef NUCLEUS
+          // Soft domains of chromatin at different depths in interphase.
+          vec3 ray=normalize(localView);
+          vec3 q=P-.18*ray;
+          float domains=.66*noiseAt(q*5.)+.6*noiseAt(q*15.)+
+                        .49*noiseAt((P-.48*ray)*26.)+grain*.46;
+          rgb=mix(vec3(.426,.226,.389),vec3(.913,.599,.577),smoothstep(-.38,.38,domains));
+          rgb*=.55+.53*sun+.23*grain;
+          // Transmitted light falls off towards the shaded side of the nucleus.
+          if(!gl_FrontFacing){
+            float lit=dot(normalize(normalMatrix*(P-vec3(-1.15,.72,.42))),key);
+            rgb*=.82+.53*lit;
+          }
+          rgb+=vec3(.36,.26,.33)*contour+.24*shine;
+          alpha=clamp(opacity+.29*contour+.25*domains,.3,.81);
+        #endif
+        #ifdef MITO
+          alpha+=.31*contour+.11*grain;
+          rgb+=vec3(.28,.22,.21)*contour;
+        #endif
+        #ifdef FOLD
+          rgb*=.86+.49*grain;
+          rgb+=vec3(.67,.48,.29)*contour;
+        #endif
+      #elif defined(RETICULUM)
         rgb=mix(rgb,vec3(.39,.28,.40),.26);
       #endif
       #ifdef ENVELOPE
@@ -164,8 +229,19 @@ const film=common+`
         body+=texture2D(organelles,q).rgb;
       }
       body/=9.;
+      #ifdef V2
+        body=mix(body,texture2D(organelles,uv).rgb,.72);
+        farSide*=.48;
+        glow*=vec3(.59,.66,.82);
+      #endif
       vec3 haze=vec3(.221,.253,.313)+vec3(.209,.132,.093)*sun;
       float weight=(1.-edge*.92)*(.706-.465*farSide);
+      #ifdef V2
+        weight=(1.-edge*.79)*(.825-.54*farSide);
+        haze=vec3(.211,.279,.35)+vec3(.24,.23,.234)*sun;
+        glow+=vec3(.115,.16,.20)*edge;
+        haze+=.075*low+.155*grain;
+      #endif
       vec3 c=mix(haze,body,weight)+glow;
       c=mix(c,vec3(dot(c,vec3(.23,.57,.20))),.115)+vec3(.017,.027,.039);
       c+=.022*low+.051*grain+vec3(.035,.044,.072)*edge;
@@ -182,13 +258,20 @@ const paints={
   cable:[0x997059,.184],actin:[0x937583,.141],branch:[0xba95a4,.25],sugar:[0xb595a4,.38]
 };
 
-export async function blenderWorld(){
-  const url=new URL('cell.bin',location.href);
+const pigmentsV2={
+  nucleus:[0xe991a1,.39],nucleolus:[0x67304b],granule:[0x9b5768,.94],
+  er:[0xbb92c5],smooth:[0x837ea0],golgi:[0xf19368],vesicle:[0xe3aa87,.74],
+  crista:[0xd3865e],outer:[0x8c4c33,.16],boundary:[0x72371e,.18],
+  ribosome:[0xf7c7ad,.99],cable:[0xc19371,.255],pore:[0xeea7a4,.57],
+};
+
+export async function blenderWorld(v2=false){
+  const url=new URL(v2?'cell-v2.bin':'cell.bin',location.href);
   const preview=new URLSearchParams(location.search).get('preview');
   if(preview)url.searchParams.set('preview',preview);
   const response=await fetch(url);
   if(!response.ok)throw Error('Cell model HTTP '+response.status);
-  const {groups,texture}=unpack(await response.arrayBuffer());
+  const {groups,texture}=unpack(await response.arrayBuffer(),v2);
   const scene=new T.Scene(),cell=new T.Group(),inside=new T.Scene();
   scene.add(cell);
   inside.background=new T.Color(0x080a11);
@@ -201,15 +284,24 @@ export async function blenderWorld(){
     const fibre=name==='cable'||name==='actin';
     const outside=fibre||name==='sugar'||name==='branch';
     const isFilm=name==='skin'||name==='tissue';
-    const [color,alpha=1]=paints[name]||[0];
+    const [color,alpha=1]=v2&&pigmentsV2[name]||paints[name]||[0];
     const defines={};
+    if(v2){
+      defines.V2=1;
+      if(name==='nucleus')defines.NUCLEUS=1;
+      if(name==='nucleolus')defines.DENSE=1;
+      if(name==='boundary'||name==='outer')defines.MITO=1;
+      if(name==='crista')defines.FOLD=1;
+      if(name==='golgi'||name==='er')defines.SHEET=1;
+      if(name==='vesicle')defines.VESICLE=1;
+    }
     if(name==='tissue')defines.NEIGHBOUR=1;
-    if(name==='er')defines.RETICULUM=1;
+    if(name==='er'&&!v2)defines.RETICULUM=1;
     if(outside)defines.EXTERNAL=1;
     if(fibre)defines.FIBRE=1;
     if(lines)defines.STRAND=1;
     else if(!surface)defines.BEAD=1;
-    if(name==='outer')defines.ENVELOPE=1;
+    if(name==='outer'&&!v2)defines.ENVELOPE=1;
     const mat=new T.ShaderMaterial({defines,
       uniforms:{...shared,tone:{value:new T.Color(color).convertLinearToSRGB()},opacity:{value:alpha}},
       transparent:alpha<1,depthWrite:alpha===1,side:isFilm||name==='outer'?T.FrontSide:T.DoubleSide,
@@ -217,8 +309,17 @@ export async function blenderWorld(){
     });
     const object=surface?new T.Mesh(geometry,mat):lines?new T.LineSegments(geometry,mat):new T.Points(geometry,mat);
     object.name=name;
+    if(v2 && ['nucleus','outer','boundary'].includes(name)){
+      // The opaque back wall occludes deeper structures. Draw the contents
+      // before the translucent front, which records depth for the cytosol.
+      const back=new T.ShaderMaterial({defines,uniforms:mat.uniforms,side:T.BackSide,
+        vertexShader:vertex,fragmentShader:anatomy});
+      inside.add(new T.Mesh(geometry,back));
+      mat.side=T.FrontSide;mat.depthWrite=true;
+      object.renderOrder=name==='outer'?3:2;
+    }
     if(fibre)mat.depthTest=false;
-    if(name==='outer')object.renderOrder=1;
+    if(!v2&&name==='outer')object.renderOrder=1;
     if(name==='skin')skin=object;
     (name==='tissue'?scene:outside||isFilm?cell:inside).add(object);
   }
