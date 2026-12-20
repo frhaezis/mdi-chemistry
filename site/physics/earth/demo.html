@@ -46,21 +46,69 @@ button[aria-current=true]{background:#ffe0cc;color:#241e2e}
 @media(max-width:780px){#scale{bottom:calc(4vh + 102px);left:50%;transform:translateX(-50%)}}
 @media(max-height:540px) and (max-width:780px){#scale{bottom:calc(4vh + 51px)}}
 @media(max-width:430px){#versions button{padding:0 12px}}
+#section-plane{position:absolute;right:3.8vw;top:31%;height:34%;writing-mode:vertical-lr;touch-action:none;accent-color:#ffd0a6}
+body:not(.studio) #section-plane{display:none}
+#studio{display:none}
+.studio #studio{display:flex}
+.studio #cell-controls,.studio #depth{display:none}
+#studio{gap:12px;padding-top:6vh}
+#studio nav button{padding:9px 16px}
+#studio nav [aria-pressed=true]{background:#ffe0cc;color:#241e2e}
+#studio nav button:hover:not([aria-pressed=true]){background:#ffffff1a}
+#studio .layers{display:flex;align-items:center;gap:24px;pointer-events:auto}
+.layers label{display:grid;grid-template-columns:1fr auto;column-gap:12px;align-items:center;cursor:pointer;font-size:13px}
+.layers output{color:#ffd2af;font-variant-numeric:tabular-nums}
+.layers input{display:block;grid-column:span 2;width:100%;margin:0;height:22px;accent-color:#ffc69b;touch-action:none}
+#studio-help{font-size:13px;color:#eee6e4}
+#studio .zoom{display:flex;gap:6px;position:fixed;right:3.8vw;bottom:4vh}
+#studio .zoom button{height:40px;width:40px;font-size:20px}
+.studio #warning{top:48%}
+.studio #scale{bottom:4vh}
+@media(max-width:890px){#studio .layers{gap:12px}#studio nav button{padding:8px 11px}.layers label{font-size:12px}}
+@media(max-width:780px){
+  .studio #scale{left:18px;transform:none;bottom:calc(4vh + 137px)}
+  #studio .zoom{bottom:calc(4vh + 135px)}
+  #studio-help{font-size:12px}
+  .layers{width:min(94vw,420px)}.layers label{flex:1;column-gap:3px}
+}
+@media(max-height:540px){
+  #studio{gap:3px;padding-bottom:7px}#studio-help{display:none}
+  .studio #scale,#studio .zoom{bottom:9px}
+}
+@media(max-width:560px){
+  #studio-help{max-width:95vw;font-size:10px;text-align:center}
+  #studio nav{max-width:98vw}#studio nav button{white-space:nowrap}
+  #studio nav button{font-size:min(3vw,12px);padding:8px 1.35vw}
+  .layers label{font-size:11px}
+  .studio #scale,#studio .zoom{bottom:calc(4vh + 121px)}
+}
 </style>
 <canvas aria-label="Объёмная модель животной клетки и плазматической мембраны"></canvas>
 <header><b>science_sicktion <small>ДЕМО</small></b>
-<div id="versions" role="group" aria-label="Версия модели клетки">
-<button id="current" aria-pressed="true">Текущая</button>
-<button id="blender" aria-pressed="false" title="Модель из Blender">Новая</button>
-<button id="v2" aria-pressed="false" title="Обновлённые органеллы">v2</button>
+<div id="versions" role="group" aria-label="Модель">
+<button id="v2" aria-pressed="true">Клетка v2</button>
+<button id="mito" aria-pressed="false">Митохондрия</button>
 </div>
 <button id="reset" aria-label="Начать сначала" title="Начать сначала">↺</button><button id="play"></button></header>
 <input id="depth" type="range" min="0" max="3" step=".001" value="0" aria-label="Глубина погружения">
+<input id="section-plane" type="range" min="-350" max="350" step="1" value="0" aria-label="Положение сечения, нм" title="Положение сечения" hidden>
 <div id="scale" hidden></div>
-<footer>
+<footer id="cell-controls">
 <span id="mouse">Тяните мышью для обзора · Крутите колесо для погружения</span>
 <span id="touch">В сторону — обзор · Вверх — погружение</span>
 <nav aria-label="Остановки"><button>Клетка</button><button>Поверхность</button><button>Бислой</button><button>Изнутри</button></nav>
+</footer>
+<footer id="studio">
+<div id="studio-help">Тяните для вращения · Колесо или два пальца для приближения</div>
+<nav aria-label="Ракурс митохондрии">
+<button data-view="whole">Обзор</button><button data-view="folds">Кристы</button>
+<button data-view="end">С торца</button><button data-view="slice">Сечение</button><button data-view="neck">Устье кристы</button>
+</nav>
+<div class="layers" role="group" aria-label="Видимость мембран">
+<label>Наружная мембрана<output for="outer"></output><input id="outer" type="range" min="0" max="100" value="28" aria-label="Видимость наружной мембраны"></label>
+<label>Внутренняя мембрана<output for="inner"></output><input id="inner" type="range" min="0" max="100" value="58" aria-label="Видимость внутренней мембраны"></label>
+</div>
+<div class="zoom"><button id="minus" aria-label="Отдалить">−</button><button id="plus" aria-label="Приблизить">+</button></div>
 </footer>
 <div id="warning" role="status"></div>
 <div id="notice" role="status">Загружаю клетку…</div>

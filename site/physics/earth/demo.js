@@ -1,11 +1,12 @@
 import * as T from '../../engine/three.module.min.js';
-import {cellWorld,membraneWorld} from './demo-life.js';
+import {membraneWorld} from './demo-life.js';
 import {clock,immersion,cut,lens} from './demo-optics.js';
 
 const $=s=>document.querySelector(s),canvas=$('canvas'),range=$('#depth');
-const buttons=[...document.querySelectorAll('nav button')];
+const buttons=[...document.querySelectorAll('#cell-controls nav button')];
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const clamp=T.MathUtils.clamp,smooth=T.MathUtils.smoothstep,mix=T.MathUtils.lerp;
+let studio,showStudio=false,studioLive=false;
 let target=0,yaw=0,pitch=0,running=!reduced;
 function dive(value){
   target=clamp(value,0,3);
@@ -22,12 +23,19 @@ buttons.forEach((button,i)=>{
 });
 range.oninput=()=>dive(range.valueAsNumber);
 function play(){
-  $('#play').textContent=running?'Ⅱ':'▷';
-  $('#play').title=running?'Приостановить движение':'Возобновить движение';
+  const active=showStudio?studioLive:running;
+  $('#play').textContent=active?'Ⅱ':'▷';
+  $('#play').title=showStudio?(active?'Остановить вращение':'Автовращение'):
+    running?'Приостановить движение':'Возобновить движение';
   $('#play').setAttribute('aria-label',$('#play').title);
 }
-$('#play').onclick=()=>{running=!running;play()};
-$('#reset').onclick=()=>{yaw=pitch=0;dive(0)};
+function stopStudio(){
+  if(studioLive){studioLive=false;play()}
+}
+$('#studio').addEventListener('pointerdown',stopStudio);
+$('#studio').addEventListener('keydown',stopStudio);
+$('#play').onclick=()=>{if(showStudio)studioLive=!studioLive;else running=!running;play()};
+$('#reset').onclick=()=>{if(showStudio){studio?.reset();stopStudio();return}yaw=pitch=0;dive(0)};
 play();dive(0);
 const points=new Map();
 function distance(){
@@ -35,6 +43,7 @@ function distance(){
   return Math.hypot(a.x-b.x,a.y-b.y);
 }
 canvas.onpointerdown=e=>{
+  if(showStudio)stopStudio();
   canvas.setPointerCapture(e.pointerId);
   points.set(e.pointerId,{x:e.clientX,y:e.clientY});
 };
@@ -44,6 +53,13 @@ canvas.onpointermove=e=>{
   const dx=e.clientX-p.x,dy=e.clientY-p.y;
   const old=points.size===2?distance():0;
   p.x=e.clientX;p.y=e.clientY;
+  if(showStudio){
+    if(!studio)return;
+    if(points.size===2&&old>4)studio.zoom(Math.log(Math.max(4,distance())/old));
+    else if(e.shiftKey||e.buttons===2)studio.pan(dx,dy);
+    else studio.turn(dx,dy);
+    return;
+  }
   if(points.size===2){
     if(old>4)dive(target+Math.log(Math.max(4,distance())/old));
   }else if(e.pointerType==='touch'&&Math.abs(dy)>Math.abs(dx)){
@@ -53,12 +69,22 @@ canvas.onpointermove=e=>{
     pitch=clamp(pitch+dy*3/innerHeight,-1.23,1.23);
   }
 };
+canvas.oncontextmenu=e=>{if(showStudio)e.preventDefault()};
+canvas.ondblclick=e=>{if(showStudio)studio?.focus(e.clientX,e.clientY)};
 window.addEventListener('wheel',e=>{
   e.preventDefault();
+  if(showStudio){
+    studio?.zoom(clamp(-e.deltaY*(e.deltaMode?16:1)*.0015,-.4,.4),e.clientX,e.clientY);
+    return;
+  }
   dive(target+clamp(e.deltaY*(e.deltaMode?16:1)*.00115,-.22,.22));
 },{passive:false});
 window.onkeydown=e=>{
-  if(e.target===range)return;
+  if(e.target instanceof HTMLInputElement&&e.key!=='Escape')return;
+  if(showStudio&&e.key!=='Escape'){
+    if(studio?.key(e.key)){stopStudio();e.preventDefault()}
+    return;
+  }
   if(e.key==='ArrowRight')yaw+=.27;
   else if(e.key==='ArrowLeft')yaw-=.27;
   else if(e.key==='ArrowUp')dive(target-.12);
@@ -71,45 +97,63 @@ window.onkeydown=e=>{
 function start(){
   const renderer=new T.WebGLRenderer({canvas,powerPreference:'high-performance'});
   renderer.setClearColor(0x161b30);
-  const lensPass=lens(renderer);
-  const mem=membraneWorld(),cam=new T.PerspectiveCamera(42,1,.04,110);
+  let lensPass,mem;
+  const cam=new T.PerspectiveCamera(42,1,.04,110);
   const versions=$('#versions'),ruler=$('#scale');
   const choices=[...versions.querySelectorAll('button')];
-  const models=new Map();
-  let cell,pending,original;
+  let cell,requested;
+  const jobs=new Map();
   async function select(button){
     const id=button.id;
+    requested=id;
     $('#warning').textContent='';
-    if(!models.has(id)){
-      const job=id==='current'?Promise.resolve(cellWorld()):
-        import('./demo-blender.js').then(m=>m.blenderWorld(id==='v2'));
-      models.set(id,job);
-      job.catch(()=>models.delete(id));
+    if(!jobs.has(id)){
+      const job=id==='mito'
+        ?import('./mito-studio.js').then(m=>m.createStudio(renderer,scaleBar))
+        :import('./demo-blender.js').then(m=>m.blenderWorld());
+      jobs.set(id,job);
+      job.catch(()=>jobs.delete(id));
     }
-    pending=button;
     button.setAttribute('aria-busy','true');
+    $('#notice').textContent=id==='mito'?'Загружаю митохондрию…':'Загружаю клетку…';
+    $('#notice').hidden=false;
     try{
-      const model=await models.get(id);
-      if(pending!==button)return;
-      if(id==='current')original=model;
-      cell=model;
+      const model=await jobs.get(id);
+      if(id!==requested)return;
+      showStudio=id==='mito';
+      if(showStudio){
+        studio=model;
+        studio.invalidate();
+      }else{
+        cell=model;
+        mem??=membraneWorld();
+        lensPass??=lens(renderer);
+        lensPass.size(canvas.width,canvas.height);
+      }
+      points.clear();
+      document.body.classList.toggle('studio',showStudio);
+      canvas.setAttribute('aria-label',showStudio?'Митохондрия в 3D':'Клетка и плазматическая мембрана');
       for(const b of choices)b.setAttribute('aria-pressed',b===button);
+      if(window.frameElement){
+        const route=showStudio?'#physics/demo/mito':'#physics/demo';
+        parent.history.replaceState(null,'',route);
+      }
       dirty=true;
+      play();
     }catch(error){
-      if(pending!==button)return;
+      if(id!==requested)return;
       console.error(error);
-      if(!cell&&id!=='current')await select($('#current'));
       $('#warning').textContent='Модель не загрузилась. Нажмите «'+button.textContent+'», чтобы повторить.';
     }finally{
       button.removeAttribute('aria-busy');
-      if(pending===button)pending=null;
+      if(requested===id)$('#notice').hidden=true;
     }
   }
   for(const button of choices)button.onclick=()=>select(button);
   // Screen length at the plane through the subject, perpendicular to the
   // viewing direction. The two scenes have different physical units.
-  function scaleBar(distance,unit){
-    const pixels=innerHeight*cam.projectionMatrix.elements[5]/(2*distance*unit);
+  function scaleBar(distance,unit,projection=cam.projectionMatrix.elements[5]){
+    const pixels=innerHeight*projection/(2*distance*unit);
     const limit=Math.min(innerWidth*.19,145)/pixels;
     const power=10**Math.floor(Math.log10(limit));
     const nm=power*(limit>=5*power?5:limit>=2*power?2:1);
@@ -121,7 +165,8 @@ function start(){
     const w=innerWidth,h=innerHeight;
     const k=Math.min(devicePixelRatio,1.65,Math.sqrt(2350000/(w*h)));
     renderer.setSize(w*k,h*k,false);
-    lensPass.size(canvas.width,canvas.height);
+    lensPass?.size(canvas.width,canvas.height);
+    studio?.invalidate();
     cam.aspect=w/h;cam.updateProjectionMatrix();
   }
   window.addEventListener('resize',resize);resize();
@@ -129,8 +174,14 @@ function start(){
   let prev=0,d=0,a=0,b=0,dirty=true;
   window.addEventListener('resize',()=>dirty=true);
   function draw(ms){
-    if(!cell)return;
     const dt=clamp((ms-prev)*.001,0,.065);prev=ms;
+    if(showStudio){
+      versions.hidden=false;versions.style.opacity=1;
+      ruler.hidden=false;
+      studio.draw(dt,studioLive);
+      return;
+    }
+    if(!cell)return;
     if(!dirty&&!running&&d===target&&a===yaw&&b===pitch)return;
     const ease=(x,y,k)=>reduced||Math.abs(x-y)<.00015?y:mix(x,y,1-Math.exp(-dt*k));
     a=ease(a,yaw,11);b=ease(b,pitch,11);
@@ -143,7 +194,7 @@ function start(){
     const blend=smooth(d,.229,.442);
     if(versions.hidden!==(blend===1))versions.hidden=blend===1;
     if(+versions.style.opacity!==1-blend)versions.style.opacity=1-blend;
-    const useModel=cell!==original && blend<1;
+    const useModel=blend<1;
     // No single scale is valid during the optical crossfade.
     ruler.hidden=blend>0&&blend<1;
     const fov=useModel?mix(20,42,smooth(d,.08,.28)):42;
@@ -152,11 +203,11 @@ function start(){
       // Whole cell coordinates in micrometres. Approach the facing patch.
       cell.cell.rotation.set(b+.07*Math.sin(t*.3),a+.04*Math.sin(t*.4),.193,'YXZ');
       // The imported shot uses a longer macro lens. Match its scale at the molecular handoff.
-      const fit=useModel?Math.max(24.6,39/cam.aspect):Math.max(13.5,16.9/cam.aspect);
+      const fit=Math.max(24.6,39/cam.aspect);
       cell.cell.updateMatrixWorld();
-      const surface=d===0&&useModel?3.92:probe.intersectObject(cell.skin,false)[0]?.point.z??4.25;
+      const surface=d===0?3.92:probe.intersectObject(cell.skin,false)[0]?.point.z??4.25;
       const travel=Math.pow(.004,smooth(d,0,.55));
-      const scale=useModel?Math.tan(T.MathUtils.degToRad(10))/Math.tan(T.MathUtils.degToRad(fov/2)):1;
+      const scale=Math.tan(T.MathUtils.degToRad(10))/Math.tan(T.MathUtils.degToRad(fov/2));
       const z=surface+.16+(fit-surface-.16)*scale*travel;
       cam.up.set(0,1,0);cam.position.set(0,0,z);cam.lookAt(0,0,0);
       if(!blend)scaleBar(z-surface*smooth(d,0,.229),1000);
@@ -181,9 +232,8 @@ function start(){
       lensPass.draw(1,mem.scene,cam,dist-2.35,9-5*side+3*inside);
     }
     lensPass.finish(blend);dirty=false;
-    $('#notice').hidden=true;
   }
-  select($('#v2'));
+  select($(new URLSearchParams(location.search).get('mode')==='mito'?'#mito':'#v2'));
   renderer.setAnimationLoop(draw);
 }
 try{start()}catch(e){

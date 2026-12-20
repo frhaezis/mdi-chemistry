@@ -1064,6 +1064,7 @@ function bindEarthMode(){
     frame.title=cell?demo.title:'Интерактивная Земля';
     frame.allowFullscreen=true;
     const url=new URL(cell?'physics/earth/demo.html':'physics/earth/scene.html',location.href);
+    if(cell&&location.hash==='#physics/demo/mito')url.searchParams.set('mode','mito');
     if(trigger===atlas)url.searchParams.set('atlas','2');
     if(viewing)url.searchParams.set('preview',viewing);
     frame.src=url.href;
@@ -1072,7 +1073,7 @@ function bindEarthMode(){
     window.addEventListener('hashchange',leave);
     modal.onclose=()=>{
       window.removeEventListener('hashchange',leave);
-      if(cell&&location.hash==='#physics/demo')history.replaceState(null,'','#physics');
+      if(cell&&['#physics/demo','#physics/demo/mito'].includes(location.hash))history.replaceState(null,'','#physics');
       modal.remove();
       trigger.focus({preventScroll:true});
     };
