@@ -1064,7 +1064,7 @@ function bindEarthMode(){
     frame.title=cell?demo.title:'Интерактивная Земля';
     frame.allowFullscreen=true;
     const url=new URL(cell?'physics/earth/demo.html':'physics/earth/scene.html',location.href);
-    if(cell&&['#physics/demo/mito','#physics/demo/mito-v2'].includes(location.hash))url.searchParams.set('mode',location.hash.split('/').pop());
+    if(cell&&['#physics/demo/mito','#physics/demo/mito-v2','#physics/demo/v3','#physics/demo/golgi'].includes(location.hash))url.searchParams.set('mode',location.hash.split('/').pop());
     if(trigger===atlas)url.searchParams.set('atlas','2');
     if(viewing)url.searchParams.set('preview',viewing);
     frame.src=url.href;
@@ -1073,7 +1073,7 @@ function bindEarthMode(){
     window.addEventListener('hashchange',leave);
     modal.onclose=()=>{
       window.removeEventListener('hashchange',leave);
-      if(cell&&['#physics/demo','#physics/demo/mito','#physics/demo/mito-v2'].includes(location.hash))history.replaceState(null,'','#physics');
+      if(cell&&['#physics/demo','#physics/demo/mito','#physics/demo/mito-v2','#physics/demo/v3','#physics/demo/golgi'].includes(location.hash))history.replaceState(null,'','#physics');
       modal.remove();
       trigger.focus({preventScroll:true});
     };

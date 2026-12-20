@@ -38,7 +38,7 @@ input:not([type=radio]){background:#0d1728;color:inherit}button{background:#a3c4
 <noscript>Для входа нужен JavaScript.</noscript></main>
 <script>
 const form=document.querySelector('form'), status=form.querySelector('[role=status]'), button=form.querySelector('button');
-if(['#physics/demo','#physics/demo/mito','#physics/demo/mito-v2'].includes(location.hash)||location.hash==='#teacher'||location.hash==='#login/teacher')form.elements.role.value='teacher';
+if(['#physics/demo','#physics/demo/mito','#physics/demo/mito-v2','#physics/demo/v3','#physics/demo/golgi'].includes(location.hash)||location.hash==='#teacher'||location.hash==='#login/teacher')form.elements.role.value='teacher';
 form.addEventListener('submit',async event=>{
   event.preventDefault();button.disabled=true;status.textContent='';
   try{
@@ -48,7 +48,7 @@ form.addEventListener('submit',async event=>{
     if(!r.ok){const body=await r.json().catch(()=>({}));throw new Error(body.error||'Вход сейчас недоступен.');}
     form.elements.password.value='';
     const hash=location.hash;
-    const examLink=['#physics/demo','#physics/demo/mito','#physics/demo/mito-v2'].includes(hash)||/^#chemistry\/lab(?:\/[a-z]+)?$/.test(hash)||/^#(?:chemistry|biology|physics)\/ege$/.test(hash);
+    const examLink=['#physics/demo','#physics/demo/mito','#physics/demo/mito-v2','#physics/demo/v3','#physics/demo/golgi'].includes(hash)||/^#chemistry\/lab(?:\/[a-z]+)?$/.test(hash)||/^#(?:chemistry|biology|physics)\/ege$/.test(hash);
     const route=examLink?hash:role==='teacher'?'#teacher':/^#(?:table|biology|physics|homework|archive)(?:\/[^#]*)?$/.test(hash)?hash:'';
     if(location.pathname==='/'||location.pathname==='/index.html'){
       history.replaceState(null,'','/'+route);location.reload();

@@ -279,7 +279,7 @@ def atlas(teacher):
 def demo(browser):
     path = '#physics/demo'
     assets = ['demo.html', 'demo.js', 'demo-life.js', 'demo-optics.js', 'mito-studio.js',
-              'demo-blender.js', 'mito.bin', 'mito-v2.bin', 'cell-v2.bin', 'channel-mesh.js']
+              'demo-blender.js', 'golgi.js', 'golgi.bin', 'mito-cell.bin', 'mito-v2.bin', 'cell-v2.bin', 'channel-mesh.js']
     page = browser.new_page(viewport=dict(width=1024, height=768),
                             has_touch=True, reduced_motion='reduce')
     page.set_default_timeout(60000)
@@ -289,7 +289,7 @@ def demo(browser):
         assert page.request.get(url+'physics/earth/'+asset).status == 401
     downloads = []
     page.on('response', lambda response: downloads.append((response.url.split('/')[-1], response.status))
-            if response.url.endswith(('/mito.bin','/mito-v2.bin','/cell-v2.bin','/cell.bin')) else None)
+            if response.url.endswith(('/mito-cell.bin','/golgi.bin','/mito-v2.bin','/cell-v2.bin','/cell.bin')) else None)
     page.goto(url+path)
     page.fill('[name=password]', 'teacher-test-90')
     page.click('button[type=submit]:visible')
@@ -302,8 +302,8 @@ def demo(browser):
     expect(v2).to_have_attribute('aria-pressed','true')
     expect(ruler).to_have_text('1 мкм')
     initial_width = ruler.bounding_box()['width']
-    studio = frame.locator('#mito')
-    expect(frame.locator('#current,#blender')).to_have_count(0)
+    studio = frame.locator('#mito-v2 + #golgi')
+    expect(frame.locator('#current,#blender,#mito')).to_have_count(0)
     screenshot(page, 'cell-front')
     page.mouse.move(400, 320)
     page.mouse.down()
@@ -314,12 +314,25 @@ def demo(browser):
     depth = frame.locator('#depth').input_value()
     screenshot(page, 'cell-turned')
     assert ruler.bounding_box()['width'] > initial_width
+    v3 = frame.locator('#v2 + #v3')
+    expect(v3).to_have_text('Клетка v3')
+    v3.tap()
+    expect(v3).to_have_attribute('aria-pressed','true',timeout=30000)
+    expect(page).to_have_url(url+path+'/v3')
+    frame.locator('#reset').tap()
+    screenshot(page, 'cell-v3')
+    frame.locator('#cross').tap()
+    expect(frame.locator('#depth')).to_have_value('0.145')
+    screenshot(page, 'cell-v3-section')
+    frame.locator('#depth').evaluate("(e,v)=>{e.value=v;e.dispatchEvent(new Event('input'))}",depth)
+    expect(studio).to_have_text('Аппарат Гольджи')
     studio.tap()
     expect(studio).to_have_attribute('aria-pressed','true',timeout=30000)
-    expect(page).to_have_url(url+path+'/mito')
+    expect(page).to_have_url(url+path+'/golgi')
     expect(frame.locator('#cell-controls')).to_be_hidden()
     expect(frame.locator('#studio')).to_be_visible()
-    expect(ruler).to_have_text('200 нм',timeout=20000)
+    expect(frame.locator('#studio [data-view]')).to_have_text(['Обзор','Сечение'])
+    expect(frame.locator('#outer')).to_have_value('100')
     screenshot(page,'studio-front')
     page.mouse.move(380,310)
     page.mouse.down()
@@ -328,17 +341,16 @@ def demo(browser):
     before=ruler.bounding_box()['width']
     frame.locator('#plus').tap()
     frame.wait_for_function("w=>document.querySelector('#scale').getBoundingClientRect().width>w",arg=before)
-    frame.locator('[data-view="neck"]').tap()
-    expect(ruler).to_have_text('100 нм',timeout=20000)
-    screenshot(page,'studio-neck')
     frame.locator('[data-view="slice"]').tap()
     plane=frame.locator('#section-plane')
     expect(plane).to_be_visible()
+    expect(plane).to_have_attribute('max','550')
     plane.press('ArrowDown')
     assert plane.input_value()!='0'
     screenshot(page,'studio-section')
-    frame.locator('[data-view="folds"]').tap()
+    frame.locator('[data-view="whole"]').tap()
     expect(plane).to_be_hidden()
+    frame.locator('#outer').press('Home')
     expect(frame.locator('#outer')).to_have_value('0')
     frame.locator('#outer').press('End')
     frame.locator('#inner').press('Home')
@@ -346,7 +358,7 @@ def demo(browser):
     expect(frame.locator('#inner')).to_have_value('0')
     frame.locator('#reset').tap()
     expect(frame.locator('[data-view="whole"]')).to_have_attribute('aria-pressed','true')
-    second=frame.locator('#mito + #mito-v2')
+    second=frame.locator('#v3 + #mito-v2')
     expect(second).to_have_text('M-v2')
     second.tap()
     expect(second).to_have_attribute('aria-pressed','true',timeout=30000)
@@ -362,12 +374,13 @@ def demo(browser):
     frame.locator('[data-view="slice"]').tap()
     expect(plane).to_be_visible()
     expect(frame.locator('#outer')).to_have_value('88')
+    expect(plane).to_have_attribute('max','350')
     screenshot(page,'m-v2-slice')
     frame.locator('[data-view="whole"]').tap()
     expect(plane).to_be_hidden()
     expect(frame.locator('#outer')).to_have_value('58')
     studio.tap()
-    expect(views).to_have_count(5)
+    expect(views).to_have_count(2)
     expect(studio).to_have_attribute('aria-pressed','true')
     expect(plane).to_be_hidden()
     frame.locator('[data-view="slice"]').tap()
@@ -399,7 +412,7 @@ def demo(browser):
     frame.get_by_text('Клетка', exact=True).tap()
     expect(v2).to_be_visible(timeout=30000)
     expect(v2).to_have_attribute('aria-pressed','true')
-    assert downloads == [('cell-v2.bin',200), ('mito.bin',200), ('mito-v2.bin',200)], downloads
+    assert sorted(downloads) == [(f,200) for f in ['cell-v2.bin','golgi.bin','mito-cell.bin','mito-v2.bin']], downloads
     page.click('#earth-close')
     expect(page).to_have_url(url+'#physics')
     for w in [1440,1024,820]:

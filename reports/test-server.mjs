@@ -31,7 +31,7 @@ if(process.env.TEST_HOMEWORK_DRAFT_JSON){
 }
 const pagesAssets={async fetch(request){
   const path=new URL(request.url).pathname;
-  if(!(/^\/physics\/earth\/(?:cell-v2|mito|mito-v2)\.bin$/.test(path)||/^\/physics\/earth\/images\/[a-z0-9-]+\.(?:webp|jpg)$/.test(path)||/^\/physics\/carousel\/(?:(?:v2\/(?:cosmos\/)?)?[a-z0-9-]+\.webp|v3\/[a-z0-9-]+\.(?:webp|jpg))$/.test(path)))return new Response(null,{status:404});
+  if(!(/^\/physics\/earth\/(?:cell-v2|mito-cell|mito-v2|golgi)\.bin$/.test(path)||/^\/physics\/earth\/images\/[a-z0-9-]+\.(?:webp|jpg)$/.test(path)||/^\/physics\/carousel\/(?:(?:v2\/(?:cosmos\/)?)?[a-z0-9-]+\.webp|v3\/[a-z0-9-]+\.(?:webp|jpg))$/.test(path)))return new Response(null,{status:404});
   const dir=pagesR2?'pages-r2':'pages';
   try {
     const file=await readFile(new URL('./dist/'+dir+path,import.meta.url));

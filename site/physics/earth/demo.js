@@ -4,6 +4,7 @@ import {clock,immersion,cut,lens} from './demo-optics.js';
 
 const $=s=>document.querySelector(s),canvas=$('canvas'),range=$('#depth');
 const buttons=[...document.querySelectorAll('#cell-controls nav button')];
+const crossDepth=.145,stops=[0,crossDepth,1,2,3];
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const clamp=T.MathUtils.clamp,smooth=T.MathUtils.smoothstep,mix=T.MathUtils.lerp;
 let studio,showStudio=false,studioLive=false;
@@ -11,22 +12,22 @@ let target=0,yaw=0,pitch=0,running=!reduced;
 function dive(value){
   target=clamp(value,0,3);
   range.value=target;
-  buttons.forEach((b,i)=>b.setAttribute('aria-current',Math.round(target)===i));
+  const current=!$('#cross').hidden&&target>=.082&&target<=.219?crossDepth:Math.round(target);
+  buttons.forEach((b,i)=>b.setAttribute('aria-current',stops[i]===current));
 }
 buttons.forEach((button,i)=>{
   // Touch browsers can suppress the click immediately after a swipe.
   // Only accept a release that still lands on the original stop.
   button.onpointerup=e=>{
-    if(e.isPrimary&&e.pointerType==='touch'&&document.elementFromPoint(e.clientX,e.clientY)===button)dive(i);
+    if(e.isPrimary&&e.pointerType==='touch'&&document.elementFromPoint(e.clientX,e.clientY)===button)dive(stops[i]);
   };
-  button.onclick=()=>{if(target!==i)dive(i)};
+  button.onclick=()=>{if(target!==stops[i])dive(stops[i])};
 });
 range.oninput=()=>dive(range.valueAsNumber);
 function play(){
   const active=showStudio?studioLive:running;
   $('#play').textContent=active?'Ⅱ':'▷';
-  $('#play').title=showStudio&&studio.dynamic?(active?'Остановить движение':'Включить движение'):
-    showStudio?(active?'Остановить вращение':'Автовращение'):
+  $('#play').title=showStudio?(active?'Остановить движение':'Включить движение'):
     running?'Приостановить движение':'Возобновить движение';
   $('#play').setAttribute('aria-label',$('#play').title);
 }
@@ -34,7 +35,7 @@ function stopStudio(){
   if(studioLive){studioLive=false;play()}
 }
 function pauseForInspection(event){
-  if(!studio?.dynamic||event.target.matches('[data-view=neck],[data-view=slice],#section-plane'))stopStudio();
+  if(event.target.matches('[data-view=slice],#section-plane'))stopStudio();
 }
 $('#studio').addEventListener('pointerdown',pauseForInspection);
 $('#studio').addEventListener('keydown',pauseForInspection);
@@ -47,7 +48,6 @@ function distance(){
   return Math.hypot(a.x-b.x,a.y-b.y);
 }
 canvas.onpointerdown=e=>{
-  if(showStudio&&!studio.dynamic)stopStudio();
   canvas.setPointerCapture(e.pointerId);
   points.set(e.pointerId,{x:e.clientX,y:e.clientY});
 };
@@ -81,12 +81,16 @@ window.addEventListener('wheel',e=>{
     studio?.zoom(clamp(-e.deltaY*(e.deltaMode?16:1)*.0015,-.4,.4),e.clientX,e.clientY);
     return;
   }
-  dive(target+clamp(e.deltaY*(e.deltaMode?16:1)*.00115,-.22,.22));
+  const step=clamp(e.deltaY*(e.deltaMode?16:1)*.00115,-.22,.22);
+  const next=target+step;
+  const atCross=!$('#cross').hidden&&target!==crossDepth&&
+    ((target-crossDepth)*(next-crossDepth)<0||Math.abs(next-crossDepth)<.035&&Math.abs(step)>.04);
+  dive(atCross?crossDepth:next);
 },{passive:false});
 window.onkeydown=e=>{
   if(e.target instanceof HTMLInputElement&&e.key!=='Escape')return;
   if(showStudio&&e.key!=='Escape'){
-    if(studio?.key(e.key)){if(!studio.dynamic)stopStudio();e.preventDefault()}
+    if(studio?.key(e.key))e.preventDefault();
     return;
   }
   if(e.key==='ArrowRight')yaw+=.27;
@@ -108,39 +112,41 @@ function start(){
   let cell,requested;
   const jobs=new Map();
   async function select(button){
-    const id=button.id;
+    const id=button.id,isStudio=id==='mito-v2'||id==='golgi';
     requested=id;
     $('#warning').textContent='';
     if(!jobs.has(id)){
-      const job=id!=='v2'
+      const job=isStudio
         ?import('./mito-studio.js').then(m=>m.createStudio(renderer,scaleBar,id))
-        :import('./demo-blender.js').then(m=>m.blenderWorld());
+        :import('./demo-blender.js').then(m=>m.blenderWorld(id==='v3'));
       jobs.set(id,job);
       job.catch(()=>jobs.delete(id));
     }
     button.setAttribute('aria-busy','true');
-    $('#notice').textContent=id!=='v2'?'Загружаю митохондрию…':'Загружаю клетку…';
+    $('#notice').textContent=id==='golgi'?'Загружаю аппарат Гольджи…':isStudio?'Загружаю митохондрию…':'Загружаю клетку…';
     $('#notice').hidden=false;
     try{
       const model=await jobs.get(id);
       if(id!==requested)return;
-      showStudio=id!=='v2';
+      showStudio=isStudio;
       if(showStudio){
         studio=model;
         studio.activate();
-        studioLive=studio.dynamic&&!reduced;
+        studioLive=!reduced;
       }else{
         cell=model;
+        $('#cross').hidden=id!=='v3';
+        dive(target);
         mem??=membraneWorld();
         lensPass??=lens(renderer);
         lensPass.size(canvas.width,canvas.height);
       }
       points.clear();
       document.body.classList.toggle('studio',showStudio);
-      canvas.setAttribute('aria-label',showStudio?'Митохондрия в 3D':'Клетка и плазматическая мембрана');
+      canvas.setAttribute('aria-label',id==='golgi'?'Аппарат Гольджи в 3D':showStudio?'Митохондрия в 3D':'Клетка и плазматическая мембрана');
       for(const b of choices)b.setAttribute('aria-pressed',b===button);
       if(window.frameElement){
-        const route=showStudio?'#physics/demo/'+id:'#physics/demo';
+        const route=id!=='v2'?'#physics/demo/'+id:'#physics/demo';
         parent.history.replaceState(null,'',route);
       }
       dirty=true;
@@ -176,6 +182,7 @@ function start(){
   }
   window.addEventListener('resize',resize);resize();
   const probe=new T.Raycaster(new T.Vector3(0,0,9),new T.Vector3(0,0,-1));
+  const anchor=new T.Vector3();
   let prev=0,d=0,a=0,b=0,dirty=true;
   window.addEventListener('resize',()=>dirty=true);
   function draw(ms){
@@ -191,7 +198,8 @@ function start(){
     const ease=(x,y,k)=>reduced||Math.abs(x-y)<.00015?y:mix(x,y,1-Math.exp(-dt*k));
     a=ease(a,yaw,11);b=ease(b,pitch,11);
     // Bound the travel rate even on a direct jump to the cytoplasmic side.
-    d=ease(d,d+clamp(target-d,-.19,.19),5.5);
+    const pace=cell.anchor&&d<.23 ? .07 : .19;
+    d=ease(d,d+clamp(target-d,-pace,pace),5.5);
     if(reduced)d=target;
     immersion.value=d;
     if(running)clock.value+=dt;
@@ -202,6 +210,9 @@ function start(){
     const useModel=blend<1;
     // No single scale is valid during the optical crossfade.
     ruler.hidden=blend>0&&blend<1;
+    // A short macro stop before the existing molecular descent. Track the
+    // same organelle during orbit and return to the membrane on either side.
+    const focus=cell.anchor?smooth(d,0,crossDepth)*(1-smooth(d,crossDepth,.229)):0;
     const fov=useModel?mix(20,42,smooth(d,.08,.28)):42;
     if(cam.fov!==fov){cam.fov=fov;cam.updateProjectionMatrix()}
     if(blend<1){
@@ -213,11 +224,15 @@ function start(){
       const surface=d===0?3.92:probe.intersectObject(cell.skin,false)[0]?.point.z??4.25;
       const travel=Math.pow(.004,smooth(d,0,.55));
       const scale=Math.tan(T.MathUtils.degToRad(10))/Math.tan(T.MathUtils.degToRad(fov/2));
-      const z=surface+.16+(fit-surface-.16)*scale*travel;
-      cam.up.set(0,1,0);cam.position.set(0,0,z);cam.lookAt(0,0,0);
-      if(!blend)scaleBar(z-surface*smooth(d,0,.229),1000);
-      cell.prepare(renderer,cam);
-      lensPass.draw(0,cell.scene,cam,z-surface+.27,mix(5,1,smooth(d,.05,.22)));
+      if(cell.anchor)anchor.copy(cell.anchor).applyQuaternion(cell.cell.quaternion);
+      const macro=Math.max(2.84,3.8/cam.aspect)/(2*Math.tan(T.MathUtils.degToRad(fov/2)));
+      const z=mix(surface+.16+(fit-surface-.16)*scale*travel,anchor.z+macro,focus);
+      cam.up.set(0,1,0);cam.position.set(anchor.x*focus,anchor.y*focus,z);
+      cam.quaternion.identity();
+      const cutDepth=focus>.68?Math.max(0,z-anchor.z-8*(1-smooth(focus,.68,1))):0;
+      if(!blend)scaleBar(z-mix(surface*smooth(d,0,.229),anchor.z,focus),1000);
+      cell.prepare(renderer,cam,focus,cutDepth);
+      lensPass.draw(0,cell.scene,cam,z-surface+.27,mix(5,1,smooth(d,.05,.22))*(1-focus));
     }
     if(blend>0){
       // Molecular coordinates in nanometres. Orbit the same pentamer through the dive.
@@ -239,7 +254,7 @@ function start(){
     lensPass.finish(blend);dirty=false;
   }
   const mode=new URLSearchParams(location.search).get('mode');
-  select(choices.find(b=>b.id===mode)||$('#v2'));
+  select(choices.find(b=>b.id===(mode==='mito'?'mito-v2':mode))||$('#v2'));
   renderer.setAnimationLoop(draw);
 }
 try{start()}catch(e){

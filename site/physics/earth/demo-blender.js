@@ -1,9 +1,9 @@
 import * as T from '../../engine/three.module.min.js';
-import {immersion} from './demo-optics.js';
+import {immersion,clock} from './demo-optics.js';
 
 // See scripts/export-cell.py. Merge surfaces of the same material into one
 // draw call. Rebuild the closed rows and keep the two baked light channels.
-function unpack(buffer){
+function unpack(buffer,v3){
   const view=new DataView(buffer);
   if(view.getUint32(0)!==0x53534331)throw Error('Cell bundle version');
   const batches=new Map(),decode=new TextDecoder();
@@ -13,7 +13,9 @@ function unpack(buffer){
     const rows=view.getUint16(off+12,true),cols=view.getUint16(off+14,true);
     const count=view.getUint32(off+16,true);
     off+=20;
-    const block={rows,cols,data:new Int16Array(buffer,off,count*4)};
+    // Only the first 60 vesicles belong to the legacy stack (cell_organelles.py).
+    const skip=v3&&name==='vesicle'?60:0;
+    const block={rows,cols,data:new Int16Array(buffer,off+skip*8,(count-skip)*4)};
     if(!batches.has(name))batches.set(name,[]);
     batches.get(name).push(block);
     off+=count*8;
@@ -25,6 +27,7 @@ function unpack(buffer){
   texture.generateMipmaps=true;texture.needsUpdate=true;
   const groups=[];
   for(const [name,parts] of batches){
+    if(v3&&['outer','crista','boundary','golgi'].includes(name))continue;
     const count=parts.reduce((s,p)=>s+p.data.length/4,0);
     const positions=new Float32Array(count*3),values=new Float32Array(count*2);
     // The inflated rims of the cisternae catch grazing light. Recover
@@ -93,7 +96,7 @@ const common=`
   varying vec3 P,N,V,localView;
   varying vec2 lighting;
   uniform vec2 pixel;
-  uniform float stage;
+  uniform float stage,cutDepth,focus;
   uniform highp sampler3D field;
   float noiseAt(vec3 p){
     return texture(field,p/64.).r-.5;
@@ -112,6 +115,7 @@ const anatomy=common+`
     varying float lip;
   #endif
   void main(){
+    if(V.z<cutDepth)discard;
     vec3 n=normalize(N),v=normalize(V);
     float alpha=opacity;
     #ifdef BEAD
@@ -232,6 +236,7 @@ const film=common+`
       c+=.022*low+.051*grain+vec3(.035,.044,.072)*edge;
       float small=noiseAt(p*330.)+.67*noiseAt(p*779.);
       c=mix(c,vec3(.413,.381,.519)+.22*small+.13*grain+.065*low,smoothstep(.118,.35,stage));
+      c=mix(c,body,focus*.78);
     #endif
     gl_FragColor=vec4(c,1.);
   }`;
@@ -244,19 +249,25 @@ const paints={
   ribosome:[0xf7c7ad,.99],cable:[0xc19371,.255],pore:[0xeea7a4,.57],
 };
 
-export async function blenderWorld(){
+let cellData;
+async function loadCell(){
   const url=new URL('cell-v2.bin',location.href);
   const preview=new URLSearchParams(location.search).get('preview');
   if(preview)url.searchParams.set('preview',preview);
   const response=await fetch(url);
   if(!response.ok)throw Error('Cell model HTTP '+response.status);
-  const {groups,texture}=unpack(await response.arrayBuffer());
+  return response.arrayBuffer();
+}
+
+export async function blenderWorld(v3){
+  cellData??=loadCell().catch(error=>{cellData=null;throw error});
+  const {groups,texture}=unpack(await cellData,v3);
   const scene=new T.Scene(),cell=new T.Group(),inside=new T.Scene();
   scene.add(cell);
   inside.background=new T.Color(0x080a11);
   const target=new T.WebGLRenderTarget(1,1,{depthTexture:new T.DepthTexture(1,1)});
   const pixel={value:new T.Vector2()},clip={value:new T.Vector2()};
-  const shared={pixel,clip,stage:immersion,field:{value:texture},
+  const shared={pixel,clip,cutDepth:{value:0},focus:{value:0},stage:immersion,field:{value:texture},
     organelles:{value:target.texture},distances:{value:target.depthTexture}};
   let skin;
   for(const {name,geometry,lines,surface} of groups){
@@ -296,9 +307,13 @@ export async function blenderWorld(){
     if(name==='skin')skin=object;
     (name==='tissue'?scene:outside||isFilm?cell:inside).add(object);
   }
-  return {scene,cell,skin,prepare(renderer,camera){
+  const organelles=v3?await (await import('./mito-studio.js')).populateCell(inside,texture):null;
+  return {scene,cell,skin,anchor:organelles?.anchor,prepare(renderer,camera,focus,depth){
+    shared.focus.value=focus;
+    shared.cutDepth.value=depth;
     inside.quaternion.copy(cell.quaternion);
     const {width:w,height:h}=renderer.domElement;
+    organelles?.update(camera,clock.value,depth,h);
     target.setSize(w,h);clip.value.set(camera.near,camera.far);
     pixel.value.set(1/w,1/h);
     renderer.setRenderTarget(target);renderer.render(inside,camera);
