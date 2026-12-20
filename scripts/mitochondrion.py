@@ -251,6 +251,35 @@ def mesh(field,budget,inner):
     return buf+indices,v,f
 
 
+def mobile_contents(v1,f1,v2,f2,specks):
+    """Sample both the peripheral gap and the continuous crista lumina.
+    Each centre gets a bounded travel radius in units of 0.1 nm, computed
+    against the same quantised, simplified surfaces that WebGL receives.
+    """
+    rng=np.random.default_rng(744)
+    matrix=specks.astype(float)/20000
+    candidates=rng.uniform(-1,1,(75000,3))*[1.45,.69,.58]
+    candidates=np.rint(candidates*20000)/20000
+    candidates=candidates[igl.fast_winding_number(v1,f1,candidates)>.9]
+    candidates=candidates[igl.fast_winding_number(v2,f2,candidates)<.1]
+    d1=np.sqrt(igl.point_mesh_squared_distance(candidates,v1,f1)[0])
+    d2=np.sqrt(igl.point_mesh_squared_distance(candidates,v2,f2)[0])
+    margin=np.minimum(d1,d2)
+    valid=(margin>.005)&(d2<.012)
+    ims=candidates[valid]
+    assert len(ims)>500 and np.any(d1[valid]>.06)
+    distance=np.sqrt(igl.point_mesh_squared_distance(matrix,v2,f2)[0])
+    # Nucleoid, two-subunit mitoribosome, matrix speck and cytochrome c.
+    distance[:3]-=.032
+    distance[3:443]-=.012
+    distance[443:]-=.005
+    distance=np.concatenate((distance,margin[valid]-.002))
+    radius=np.clip(np.floor(distance*10000),0,255).astype('u1')
+    print(len(matrix),'matrix sites and',len(ims),'intermembrane sites')
+    return (struct.pack('<II',len(matrix),len(ims))+specks.tobytes()
+            +np.rint(ims*20000).astype('<i2').tobytes()+radius.tobytes())
+
+
 if __name__=='__main__':
     parser=argparse.ArgumentParser()
     parser.add_argument('--v2',action='store_true')
@@ -278,5 +307,8 @@ if __name__=='__main__':
         assert np.all(igl.fast_winding_number(v1,f1,paths)>.5)
         assert np.all(igl.fast_winding_number(v2,f2,paths)<.5)
         assert np.all(igl.fast_winding_number(v2,f2,specks.astype(float)/20000)>.5)
-    OUT.write_bytes(gzip.compress(b'MIT2'+a+b+specks.tobytes(),compresslevel=6,mtime=0))
+        payload=b'MIT3'+a+b+mobile_contents(v1,f1,v2,f2,specks)
+    else:
+        payload=b'MIT2'+a+b+specks.tobytes()
+    OUT.write_bytes(gzip.compress(payload,compresslevel=6,mtime=0))
     print('Verified two disjoint closed surfaces.',OUT.stat().st_size,'bytes')

@@ -25,7 +25,7 @@ range.oninput=()=>dive(range.valueAsNumber);
 function play(){
   const active=showStudio?studioLive:running;
   $('#play').textContent=active?'Ⅱ':'▷';
-  $('#play').title=showStudio&&studio.dynamic?(active?'Остановить изгиб':'Включить изгиб'):
+  $('#play').title=showStudio&&studio.dynamic?(active?'Остановить движение':'Включить движение'):
     showStudio?(active?'Остановить вращение':'Автовращение'):
     running?'Приостановить движение':'Возобновить движение';
   $('#play').setAttribute('aria-label',$('#play').title);
@@ -33,8 +33,11 @@ function play(){
 function stopStudio(){
   if(studioLive){studioLive=false;play()}
 }
-$('#studio').addEventListener('pointerdown',stopStudio);
-$('#studio').addEventListener('keydown',stopStudio);
+function pauseForInspection(event){
+  if(!studio?.dynamic||event.target.matches('[data-view=neck],[data-view=slice],#section-plane'))stopStudio();
+}
+$('#studio').addEventListener('pointerdown',pauseForInspection);
+$('#studio').addEventListener('keydown',pauseForInspection);
 $('#play').onclick=()=>{if(showStudio)studioLive=!studioLive;else running=!running;play()};
 $('#reset').onclick=()=>{if(showStudio){studio?.reset();stopStudio();return}yaw=pitch=0;dive(0)};
 play();dive(0);
@@ -83,7 +86,7 @@ window.addEventListener('wheel',e=>{
 window.onkeydown=e=>{
   if(e.target instanceof HTMLInputElement&&e.key!=='Escape')return;
   if(showStudio&&e.key!=='Escape'){
-    if(studio?.key(e.key)){stopStudio();e.preventDefault()}
+    if(studio?.key(e.key)){if(!studio.dynamic)stopStudio();e.preventDefault()}
     return;
   }
   if(e.key==='ArrowRight')yaw+=.27;
