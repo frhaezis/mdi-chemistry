@@ -37,16 +37,16 @@ button[aria-current=true]{background:#ffe0cc;color:#241e2e}
 #versions button:focus-visible{outline:2px solid white;outline-offset:3px}
 #versions [aria-busy=true]{opacity:.64}
 #warning{position:absolute;top:24%;left:10%;width:80%;text-align:center;pointer-events:none;text-shadow:0 1px 5px #090a1b}
-@media(max-width:940px){#versions button{padding:0 9px;font-size:13px}}
-@media(max-width:780px) and (min-height:541px){#versions{top:calc(clamp(20px,4.7vh,65px) + 52px)}}
+@media(max-width:1080px){#versions button{padding:0 8px;font-size:13px}}
+@media(max-width:850px) and (min-height:541px){#versions{top:calc(clamp(20px,4.7vh,65px) + 52px)}}
 @media(max-height:540px){b small{display:none}#versions button{height:27px;font-size:12px;padding:0 11px}}
-@media(max-height:540px) and (max-width:690px){b{visibility:hidden}#versions{left:16px;transform:none}}
+@media(max-height:540px) and (max-width:760px){b{visibility:hidden}#versions{left:16px;transform:none}}
 #scale{position:absolute;z-index:1;bottom:calc(4vh + 12px);left:clamp(22px,3.8vw,82px);text-align:center;
   letter-spacing:.08em;font:12px/2.1 system-ui;text-shadow:0 1px 5px #000;white-space:nowrap;pointer-events:none}
 #scale::after{content:'';display:block;height:5px;border:solid #fff;border-width:0 1px 1px;box-shadow:0 2px 3px #0113}
 @media(max-width:780px){#scale{bottom:calc(4vh + 102px);left:50%;transform:translateX(-50%)}}
 @media(max-height:540px) and (max-width:780px){#scale{bottom:calc(4vh + 51px)}}
-@media(max-width:520px){#versions button{padding:0 1.35vw;font-size:min(12px,3.1vw)}}
+@media(max-width:520px){#versions button{padding:0 1.15vw;font-size:min(12px,3vw)}}
 #section-plane{position:absolute;right:3.8vw;top:31%;height:34%;writing-mode:vertical-lr;touch-action:none;accent-color:#ffd0a6}
 body:not(.studio) #section-plane{display:none}
 #studio{display:none}
@@ -84,7 +84,7 @@ body:not(.studio) #section-plane{display:none}
   .studio #scale,#studio .zoom{bottom:calc(4vh + 121px)}
 }
 @media(max-width:520px){#cell-controls nav button{padding:10px 1.65vw;font-size:3.1vw}}
-@media(max-height:540px) and (max-width:520px){#versions{top:54px;left:50%;transform:translateX(-50%)}}
+@media(max-height:540px) and (max-width:570px){#versions{top:54px;left:50%;transform:translateX(-50%)}}
 </style>
 <canvas aria-label="Объёмная модель животной клетки и плазматической мембраны"></canvas>
 <header><b>science_sicktion <small>ДЕМО</small></b>
@@ -93,6 +93,7 @@ body:not(.studio) #section-plane{display:none}
 <button id="v3" aria-pressed="false">Клетка v3</button>
 <button id="mito-v2" aria-pressed="false">M-v2</button>
 <button id="golgi" aria-pressed="false">Аппарат Гольджи</button>
+<button id="er" aria-pressed="false">ЭПС</button>
 </div>
 <button id="reset" aria-label="Начать сначала" title="Начать сначала">↺</button><button id="play"></button></header>
 <input id="depth" type="range" min="0" max="3" step=".001" value="0" aria-label="Глубина погружения">

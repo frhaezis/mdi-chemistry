@@ -4,24 +4,55 @@ import {clock,immersion,cut,lens} from './demo-optics.js';
 
 const $=s=>document.querySelector(s),canvas=$('canvas'),range=$('#depth');
 const buttons=[...document.querySelectorAll('#cell-controls nav button')];
-const crossDepth=.145,stops=[0,crossDepth,1,2,3];
+const stops=[0,-1,1,2,3];
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const clamp=T.MathUtils.clamp,smooth=T.MathUtils.smoothstep,mix=T.MathUtils.lerp;
 let studio,showStudio=false,studioLive=false;
 let target=0,yaw=0,pitch=0,running=!reduced;
+// A cell zoom is purely optical. Only the named controls can switch
+// specimens or start the molecular view. Keep the two scales independent.
+let view=0,zoomLog=0;
+const center=new T.Vector2();
+let redraw=true;
 function dive(value){
-  target=clamp(value,0,3);
-  range.value=target;
-  const current=!$('#cross').hidden&&target>=.082&&target<=.219?crossDepth:Math.round(target);
-  buttons.forEach((b,i)=>b.setAttribute('aria-current',stops[i]===current));
+  if(view>0){
+    target=clamp(value,1,3);
+    view=Math.round(target);
+  }else{
+    zoomLog=clamp(value,0,3);
+    const bound=.5*(Math.exp(zoomLog*.77)-1);
+    center.clampScalar(-bound,bound);
+  }
+  range.value=view>0?target:zoomLog;
+  buttons.forEach((b,i)=>b.setAttribute('aria-current',stops[i]===view));
+  redraw=true;
+}
+function choose(stop){
+  view=stop;
+  range.min=stop>0?1:0;
+  range.setAttribute('aria-label',stop>0?'Глубина в мембране':'Приближение');
+  $('#mouse').textContent=stop>0?'Тяните для обзора · Колесо меняет глубину':'Тяните для обзора · Колесо для приближения';
+  $('#touch').textContent=stop>0?'В сторону — обзор · Вверх — погружение':'Тяните для обзора · Разведите пальцы для приближения';
+  if(stop<=0)center.set(0,0);
+  dive(Math.max(0,stop));
+}
+function magnify(step,x=innerWidth*.5,y=innerHeight*.5){
+  if(view>0){
+    if(target===1&&step<0)choose(0);
+    else dive(target+step);
+    return;
+  }
+  const next=clamp(zoomLog+step,0,3);
+  const ratio=Math.exp((next-zoomLog)*.77);
+  center.x+=(center.x+x/innerWidth-.5)*(ratio-1);
+  center.y+=(center.y+y/innerHeight-.5)*(ratio-1);
+  dive(next);
 }
 buttons.forEach((button,i)=>{
-  // Touch browsers can suppress the click immediately after a swipe.
-  // Only accept a release that still lands on the original stop.
   button.onpointerup=e=>{
-    if(e.isPrimary&&e.pointerType==='touch'&&document.elementFromPoint(e.clientX,e.clientY)===button)dive(stops[i]);
+    if(e.isPrimary&&e.pointerType==='touch'&&document.elementFromPoint(e.clientX,e.clientY)===button)choose(stops[i]);
   };
-  button.onclick=()=>{if(target!==stops[i])dive(stops[i])};
+  button.onclick=()=>choose(stops[i]);
 });
 range.oninput=()=>dive(range.valueAsNumber);
 function play(){
@@ -40,8 +71,8 @@ function pauseForInspection(event){
 $('#studio').addEventListener('pointerdown',pauseForInspection);
 $('#studio').addEventListener('keydown',pauseForInspection);
 $('#play').onclick=()=>{if(showStudio)studioLive=!studioLive;else running=!running;play()};
-$('#reset').onclick=()=>{if(showStudio){studio?.reset();stopStudio();return}yaw=pitch=0;dive(0)};
-play();dive(0);
+$('#reset').onclick=()=>{if(showStudio){studio?.reset();stopStudio();return}yaw=pitch=0;choose(0)};
+play();choose(0);
 const points=new Map();
 function distance(){
   const [a,b]=points.values();
@@ -65,15 +96,21 @@ canvas.onpointermove=e=>{
     return;
   }
   if(points.size===2){
-    if(old>4)dive(target+Math.log(Math.max(4,distance())/old));
-  }else if(e.pointerType==='touch'&&Math.abs(dy)>Math.abs(dx)){
-    dive(target-dy/(innerHeight*.59));
+    if(old>4){
+      const [u,v]=points.values();
+      magnify(Math.log(Math.max(4,distance())/old)/.77,(u.x+v.x)*.5,(u.y+v.y)*.5);
+    }
+  }else if(view>0&&e.pointerType==='touch'&&Math.abs(dy)>Math.abs(dx)){
+    magnify(-dy/(innerHeight*.59));
+  }else if(view<=0&&zoomLog>0&&(e.pointerType==='touch'||e.shiftKey||e.buttons===2)){
+    center.x-=dx/innerWidth;center.y-=dy/innerHeight;
+    dive(zoomLog);
   }else{
     yaw+=dx*5/innerWidth;
     pitch=clamp(pitch+dy*3/innerHeight,-1.23,1.23);
   }
 };
-canvas.oncontextmenu=e=>{if(showStudio)e.preventDefault()};
+canvas.oncontextmenu=e=>{if(showStudio||view<=0)e.preventDefault()};
 canvas.ondblclick=e=>{if(showStudio)studio?.focus(e.clientX,e.clientY)};
 window.addEventListener('wheel',e=>{
   e.preventDefault();
@@ -82,10 +119,7 @@ window.addEventListener('wheel',e=>{
     return;
   }
   const step=clamp(e.deltaY*(e.deltaMode?16:1)*.00115,-.22,.22);
-  const next=target+step;
-  const atCross=!$('#cross').hidden&&target!==crossDepth&&
-    ((target-crossDepth)*(next-crossDepth)<0||Math.abs(next-crossDepth)<.035&&Math.abs(step)>.04);
-  dive(atCross?crossDepth:next);
+  magnify(step,e.clientX,e.clientY);
 },{passive:false});
 window.onkeydown=e=>{
   if(e.target instanceof HTMLInputElement&&e.key!=='Escape')return;
@@ -95,8 +129,8 @@ window.onkeydown=e=>{
   }
   if(e.key==='ArrowRight')yaw+=.27;
   else if(e.key==='ArrowLeft')yaw-=.27;
-  else if(e.key==='ArrowUp')dive(target-.12);
-  else if(e.key==='ArrowDown')dive(target+.12);
+  else if(e.key==='ArrowUp')magnify(-.12);
+  else if(e.key==='ArrowDown')magnify(.12);
   else if(e.key==='Escape')window.frameElement?.closest('dialog')?.close();
   else return;
   e.preventDefault();
@@ -112,7 +146,7 @@ function start(){
   let cell,requested;
   const jobs=new Map();
   async function select(button){
-    const id=button.id,isStudio=id==='mito-v2'||id==='golgi';
+    const id=button.id,isStudio=id==='mito-v2'||id==='golgi'||id==='er';
     requested=id;
     $('#warning').textContent='';
     if(!jobs.has(id)){
@@ -123,7 +157,7 @@ function start(){
       job.catch(()=>jobs.delete(id));
     }
     button.setAttribute('aria-busy','true');
-    $('#notice').textContent=id==='golgi'?'Загружаю аппарат Гольджи…':isStudio?'Загружаю митохондрию…':'Загружаю клетку…';
+    $('#notice').textContent=id==='er'?'Загружаю ЭПС…':id==='golgi'?'Загружаю аппарат Гольджи…':isStudio?'Загружаю митохондрию…':'Загружаю клетку…';
     $('#notice').hidden=false;
     try{
       const model=await jobs.get(id);
@@ -136,20 +170,20 @@ function start(){
       }else{
         cell=model;
         $('#cross').hidden=id!=='v3';
-        dive(target);
+        if(view<0&&id==='v2')choose(0);
         mem??=membraneWorld();
         lensPass??=lens(renderer);
         lensPass.size(canvas.width,canvas.height);
       }
       points.clear();
       document.body.classList.toggle('studio',showStudio);
-      canvas.setAttribute('aria-label',id==='golgi'?'Аппарат Гольджи в 3D':showStudio?'Митохондрия в 3D':'Клетка и плазматическая мембрана');
+      canvas.setAttribute('aria-label',id==='er'?'Эндоплазматическая сеть в 3D':id==='golgi'?'Аппарат Гольджи в 3D':showStudio?'Митохондрия в 3D':'Клетка и плазматическая мембрана');
       for(const b of choices)b.setAttribute('aria-pressed',b===button);
       if(window.frameElement){
         const route=id!=='v2'?'#physics/demo/'+id:'#physics/demo';
         parent.history.replaceState(null,'',route);
       }
-      dirty=true;
+      redraw=true;
       play();
     }catch(error){
       if(id!==requested)return;
@@ -183,8 +217,8 @@ function start(){
   window.addEventListener('resize',resize);resize();
   const probe=new T.Raycaster(new T.Vector3(0,0,9),new T.Vector3(0,0,-1));
   const anchor=new T.Vector3();
-  let prev=0,d=0,a=0,b=0,dirty=true;
-  window.addEventListener('resize',()=>dirty=true);
+  let prev=0,d=0,a=0,b=0;
+  window.addEventListener('resize',()=>redraw=true);
   function draw(ms){
     const dt=clamp((ms-prev)*.001,0,.065);prev=ms;
     if(showStudio){
@@ -194,47 +228,35 @@ function start(){
       return;
     }
     if(!cell)return;
-    if(!dirty&&!running&&d===target&&a===yaw&&b===pitch)return;
+    if(!redraw&&!running&&(view<=0||d===target)&&a===yaw&&b===pitch)return;
     const ease=(x,y,k)=>reduced||Math.abs(x-y)<.00015?y:mix(x,y,1-Math.exp(-dt*k));
     a=ease(a,yaw,11);b=ease(b,pitch,11);
-    // Bound the travel rate even on a direct jump to the cytoplasmic side.
-    const pace=cell.anchor&&d<.23 ? .07 : .19;
-    d=ease(d,d+clamp(target-d,-pace,pace),5.5);
-    if(reduced)d=target;
-    immersion.value=d;
     if(running)clock.value+=dt;
     const t=clock.value;
-    const blend=smooth(d,.229,.442);
-    if(versions.hidden!==(blend===1))versions.hidden=blend===1;
-    if(+versions.style.opacity!==1-blend)versions.style.opacity=1-blend;
-    const useModel=blend<1;
-    // No single scale is valid during the optical crossfade.
-    ruler.hidden=blend>0&&blend<1;
-    // A short macro stop before the existing molecular descent. Track the
-    // same organelle during orbit and return to the membrane on either side.
-    const focus=cell.anchor?smooth(d,0,crossDepth)*(1-smooth(d,crossDepth,.229)):0;
-    const fov=useModel?mix(20,42,smooth(d,.08,.28)):42;
-    if(cam.fov!==fov){cam.fov=fov;cam.updateProjectionMatrix()}
-    if(blend<1){
-      // Whole cell coordinates in micrometres. Approach the facing patch.
+    const molecular=view>0;
+    d=molecular?ease(Math.max(1,d),target,6):0;
+    immersion.value=d;
+    versions.hidden=molecular;
+    ruler.hidden=false;
+    const focus=view<0?1:0;
+    cam.fov=molecular?42:20;
+    cam.zoom=molecular?1:Math.exp(zoomLog*.77);
+    if(!molecular){
       cell.cell.rotation.set(b+.07*Math.sin(t*.3),a+.04*Math.sin(t*.4),.193,'YXZ');
-      // The imported shot uses a longer macro lens. Match its scale at the molecular handoff.
-      const fit=Math.max(24.6,39/cam.aspect);
       cell.cell.updateMatrixWorld();
-      const surface=d===0?3.92:probe.intersectObject(cell.skin,false)[0]?.point.z??4.25;
-      const travel=Math.pow(.004,smooth(d,0,.55));
-      const scale=Math.tan(T.MathUtils.degToRad(10))/Math.tan(T.MathUtils.degToRad(fov/2));
+      cam.setViewOffset(innerWidth,innerHeight,center.x*innerWidth,center.y*innerHeight,innerWidth,innerHeight);
+      const fit=Math.max(24.6,39/cam.aspect);
+      const surface=probe.intersectObject(cell.skin,false)[0]?.point.z??3.92;
       if(cell.anchor)anchor.copy(cell.anchor).applyQuaternion(cell.cell.quaternion);
-      const macro=Math.max(2.84,3.8/cam.aspect)/(2*Math.tan(T.MathUtils.degToRad(fov/2)));
-      const z=mix(surface+.16+(fit-surface-.16)*scale*travel,anchor.z+macro,focus);
+      const macro=Math.max(2.84,3.8/cam.aspect)/(2*Math.tan(T.MathUtils.degToRad(10)));
+      const z=focus?anchor.z+macro:fit;
       cam.up.set(0,1,0);cam.position.set(anchor.x*focus,anchor.y*focus,z);
       cam.quaternion.identity();
-      const cutDepth=focus>.68?Math.max(0,z-anchor.z-8*(1-smooth(focus,.68,1))):0;
-      if(!blend)scaleBar(z-mix(surface*smooth(d,0,.229),anchor.z,focus),1000);
-      cell.prepare(renderer,cam,focus,cutDepth);
-      lensPass.draw(0,cell.scene,cam,z-surface+.27,mix(5,1,smooth(d,.05,.22))*(1-focus));
-    }
-    if(blend>0){
+      scaleBar(focus?macro:z,1000);
+      cell.prepare(renderer,cam,focus,focus?macro:0);
+      lensPass.draw(0,cell.scene,cam,z-surface+.27,focus?0:5);
+    }else{
+      cam.clearViewOffset();
       // Molecular coordinates in nanometres. Orbit the same pentamer through the dive.
       const surface=smooth(d,.26,1),side=smooth(d,1,2),inside=smooth(d,2,3);
       const focus=2.23-.39*surface-1.04*side-2.66*inside;
@@ -248,10 +270,10 @@ function start(){
       // Move the near edge out of the sight line before the eye reaches the head groups.
       cut.value=mix(1.3,29,Math.pow(smooth(Math.abs(theta-Math.PI/2),.08,.61),2));
       for(const strand of mem.strands)strand.visible=d>.68;
-      if(blend===1)scaleBar(dist,1);
+      scaleBar(dist,1);
       lensPass.draw(1,mem.scene,cam,dist-2.35,9-5*side+3*inside);
     }
-    lensPass.finish(blend);dirty=false;
+    lensPass.finish(molecular?1:0);redraw=false;
   }
   const mode=new URLSearchParams(location.search).get('mode');
   select(choices.find(b=>b.id===(mode==='mito'?'mito-v2':mode))||$('#v2'));

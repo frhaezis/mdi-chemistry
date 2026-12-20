@@ -2,20 +2,27 @@ import * as T from '../../engine/three.module.min.js';
 
 // The seven lumen boundaries are the same closed surfaces in both views.
 // Only the camera-facing clipping plane changes for a section.
+// A vesicle and its cargo follow exactly the same trajectory, including
+// when the cell is rotated, paused or intersected by the section plane.
+const motion=`
+  uniform float elapsed;
+  vec3 drift(float k){
+    float t=elapsed*(.62+.19*cos(k*8.));
+    return .011*vec3(sin(k*3.+t),cos(k*9.-t*.7),sin(2.42*k+t*.81));
+  }`;
 const vertex=`
   attribute vec2 detail;
   varying vec3 P,N,V;
   varying vec2 info;
-  uniform float elapsed;
+  ${motion}
   void main(){
     vec3 p=position;
     info=detail;
     N=normalMatrix*normal;
     #ifdef BUBBLE
       float k=float(gl_InstanceID);
-      float t=elapsed*(.62+.19*cos(k*8.));
       p=(instanceMatrix*vec4(position,1.)).xyz;
-      p+=.011*vec3(sin(k*3.+t),cos(k*9.-t*.7),sin(2.42*k+t*.81));
+      p+=drift(k);
       info=vec2(7.,.1);
     #endif
     P=p;
@@ -63,7 +70,7 @@ const fragment=`
     if(lumen)color=color*.39+vec3(.069,.024,.044);
     color=mix(color,vec3(.105,.066,.132),smoothstep(-.28,.6,depth)*.60);
     #ifdef BUBBLE
-      alpha*=.63+.37*rim;
+      alpha*=lumen?.19:(.31+.64*rim);
     #endif
     if(slice){
       float lip=1.-smoothstep(.001,.0035+min(.006,fwidth(depth)),depth-section);
@@ -103,6 +110,53 @@ export function buildGolgi(buffer,group,uniforms){
   }
   buds.renderOrder=2;
   group.add(buds);
+  // Illustrative soluble cargo in each free vesicle. Offsets, displacements
+  // and sphere radii together never exceed the lumen radius.
+  const packets=[],seeds=[];
+  for(let i=0;i<count;i++){
+    const [x,y,z,r]=sites.subarray(i*4,i*4+4);
+    const total=5+Math.round(22*(r/.058)**3);
+    for(let j=0;j<total;j++){
+      const h=1-2*(j+.5)/total,a=j*2.39996+i*7.31;
+      const t=r*(.41+.24*Math.cos(8.11*j+i));
+      const w=t*Math.sqrt(1-h*h);
+      packets.push(x+w*Math.cos(a),y+w*Math.sin(a),z+t*h);
+      seeds.push(i,r);
+    }
+  }
+  const contents=new T.BufferGeometry();
+  contents.setAttribute('position',new T.Float32BufferAttribute(packets,3));
+  contents.setAttribute('owner',new T.Float32BufferAttribute(seeds,2));
+  const soluble=new T.Points(contents,new T.ShaderMaterial({
+    uniforms,transparent:true,depthWrite:false,
+    vertexShader:`
+      ${motion}
+      uniform float plane,pixels;
+      attribute vec2 owner;
+      varying float depth,seed;
+      void main(){
+        seed=fract(float(gl_VertexID)*.61803);
+        float a=seed*52.+elapsed*(1.1+seed);
+        vec3 p=position+drift(owner.x)+.051*owner.y*vec3(sin(a),cos(a*1.1),sin(1.32*a));
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
+        gl_PointSize=clamp(owner.y*(.24+.17*seed)*pixels*projectionMatrix[1][1]/gl_Position.w,1.,48.);
+        depth=gl_Position.w-plane;
+      }`,
+    fragmentShader:`
+      varying float depth,seed;
+      uniform float section,lining;
+      uniform bool slice;
+      void main(){
+        vec2 d=gl_PointCoord*2.-1.;
+        float r=dot(d,d);
+        if((slice&&depth<section)||r>1.)discard;
+        float shine=pow(max(0.,1.-length(d+.28)),2.);
+        vec3 c=mix(vec3(.94,.53,.21),vec3(1.,.88,.59),seed)*(.99-.45*r)+.65*shine;
+        gl_FragColor=vec4(c,lining*(1.-smoothstep(.59,1.,r)));
+      }`
+  }));
+  soluble.renderOrder=1.5;
+  group.add(soluble);
   const points=new T.BufferGeometry();
   points.setAttribute('position',new T.BufferAttribute(new Float32Array(buffer,off+8+count*16,cargo*3),3));
   const parcels=new T.Points(points,new T.ShaderMaterial({

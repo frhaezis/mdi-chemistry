@@ -279,7 +279,7 @@ def atlas(teacher):
 def demo(browser):
     path = '#physics/demo'
     assets = ['demo.html', 'demo.js', 'demo-life.js', 'demo-optics.js', 'mito-studio.js',
-              'demo-blender.js', 'golgi.js', 'golgi.bin', 'mito-cell.bin', 'mito-v2.bin', 'cell-v2.bin', 'channel-mesh.js']
+              'demo-blender.js', 'er.js', 'er.bin', 'golgi.js', 'golgi.bin', 'mito-cell.bin', 'mito-v2.bin', 'cell-v2.bin', 'channel-mesh.js']
     page = browser.new_page(viewport=dict(width=1024, height=768),
                             has_touch=True, reduced_motion='reduce')
     page.set_default_timeout(60000)
@@ -289,7 +289,7 @@ def demo(browser):
         assert page.request.get(url+'physics/earth/'+asset).status == 401
     downloads = []
     page.on('response', lambda response: downloads.append((response.url.split('/')[-1], response.status))
-            if response.url.endswith(('/mito-cell.bin','/golgi.bin','/mito-v2.bin','/cell-v2.bin','/cell.bin')) else None)
+            if response.url.endswith(('/mito-cell.bin','/er.bin','/golgi.bin','/mito-v2.bin','/cell-v2.bin','/cell.bin')) else None)
     page.goto(url+path)
     page.fill('[name=password]', 'teacher-test-90')
     page.click('button[type=submit]:visible')
@@ -321,9 +321,20 @@ def demo(browser):
     expect(page).to_have_url(url+path+'/v3')
     frame.locator('#reset').tap()
     screenshot(page, 'cell-v3')
+    home = frame.get_by_text('Клетка', exact=True)
+    page.mouse.move(474, 440)
+    page.mouse.wheel(0, 170)
+    frame.wait_for_function('document.querySelector("#depth").valueAsNumber>0')
+    expect(home).to_have_attribute('aria-current','true')
+    frame.locator('#depth').press('End')
+    expect(frame.locator('#depth')).to_have_value('3')
+    expect(home).to_have_attribute('aria-current','true')
+    expect(v3).to_be_visible()
+    home.tap()
     frame.locator('#cross').tap()
-    expect(frame.locator('#depth')).to_have_value('0.145')
+    expect(frame.locator('#cross')).to_have_attribute('aria-current','true')
     screenshot(page, 'cell-v3-section')
+    home.tap()
     frame.locator('#depth').evaluate("(e,v)=>{e.value=v;e.dispatchEvent(new Event('input'))}",depth)
     expect(studio).to_have_text('Аппарат Гольджи')
     studio.tap()
@@ -358,6 +369,18 @@ def demo(browser):
     expect(frame.locator('#inner')).to_have_value('0')
     frame.locator('#reset').tap()
     expect(frame.locator('[data-view="whole"]')).to_have_attribute('aria-pressed','true')
+    er=frame.locator('#golgi + #er')
+    er.tap()
+    expect(er).to_have_attribute('aria-pressed','true',timeout=30000)
+    expect(page).to_have_url(url+path+'/er')
+    expect(frame.locator('#inner')).to_have_attribute('aria-label','Видимость рибосом')
+    screenshot(page,'er-whole')
+    frame.locator('[data-view="slice"]').tap()
+    expect(plane).to_have_attribute('max','3100')
+    expect(plane).to_be_visible()
+    screenshot(page,'er-slice')
+    plane.press('ArrowDown')
+    assert plane.input_value()!='0'
     second=frame.locator('#v3 + #mito-v2')
     expect(second).to_have_text('M-v2')
     second.tap()
@@ -398,6 +421,10 @@ def demo(browser):
     frame.get_by_text('Поверхность', exact=True).tap()
     expect(frame.locator('#versions')).to_be_hidden(timeout=30000)
 
+    page.mouse.move(440,340)
+    page.mouse.wheel(0,-120)
+    expect(home).to_have_attribute('aria-current','true')
+    frame.get_by_text('Поверхность', exact=True).tap()
     session = page.context.new_cdp_session(page)
     for event,y in [('touchStart', 430), ('touchMove', 240), ('touchEnd', None)]:
         session.send('Input.dispatchTouchEvent', dict(type=event,
@@ -412,7 +439,7 @@ def demo(browser):
     frame.get_by_text('Клетка', exact=True).tap()
     expect(v2).to_be_visible(timeout=30000)
     expect(v2).to_have_attribute('aria-pressed','true')
-    assert sorted(downloads) == [(f,200) for f in ['cell-v2.bin','golgi.bin','mito-cell.bin','mito-v2.bin']], downloads
+    assert sorted(downloads) == [(f,200) for f in ['cell-v2.bin','er.bin','golgi.bin','mito-cell.bin','mito-v2.bin']], downloads
     page.click('#earth-close')
     expect(page).to_have_url(url+'#physics')
     for w in [1440,1024,820]:

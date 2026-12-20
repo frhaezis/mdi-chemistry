@@ -1,0 +1,141 @@
+import * as T from '../../engine/three.module.min.js';
+
+// The RET1 surface bounds the perinuclear space and the entire ER lumen.
+// A common displacement keeps attached ribosomes with the membrane.
+const vertex=`
+  attribute float occlusion;
+  uniform float elapsed;
+  varying float shadow;
+  varying vec3 P,V,N;
+  void main(){
+    vec3 p=position;
+    #if defined(RIBOSOME) || defined(PORE)
+      p=(instanceMatrix*vec4(position,1.)).xyz;
+    #endif
+    P=p;
+    float t=.47*elapsed;
+    p+=.011*smoothstep(2.,3.2,length(p))*sin(p.yzx*4.2+vec3(t,-t*.86,t*.55));
+    shadow=occlusion;
+    N=normalMatrix*normal;
+    V=-(modelViewMatrix*vec4(p,1.)).xyz;
+    gl_Position=projectionMatrix*vec4(-V,1.);
+  }`;
+
+const fragment=`
+  varying vec3 P,V,N;
+  varying float shadow;
+  uniform mat4 modelMatrix;
+  uniform highp sampler3D grain;
+  uniform float shell,lining,plane,section;
+  uniform bool slice;
+  float noise3(vec3 p){return texture(grain,p/64.).r-.5;}
+  void main(){
+    float depth=V.z-plane;
+    if(slice&&depth<section)discard;
+    vec3 n=normalize(N)*(gl_FrontFacing?1.:-1.);
+    vec3 v=normalize(V);
+    vec3 key=normalize(vec3(-.62,.76,.44));
+    #ifdef CORE
+      // The visible interior lies on the cut, not the far wall of a sphere.
+      vec3 q=P;
+      if(slice&&!gl_FrontFacing){
+        vec3 eye=(vec4(V,0.)*viewMatrix*modelMatrix).xyz;
+        q+=eye*((depth-section)/V.z);
+      }
+    #endif
+    float low=noise3(P*6.)+.55*noise3(P*17.);
+    float high=noise3(P*73.)+.58*noise3(P*152.)+.29*noise3(P*326.);
+    float relief=low*.46+high*.38+.49*noise3(P*33.);
+    vec3 dx=dFdx(-V),dy=dFdy(-V);
+    vec3 u=cross(dy,n),w=cross(n,dx);
+    float det=dot(dx,u);
+    vec3 grad=sign(det)*(u*dFdx(relief)+w*dFdy(relief));
+    n=normalize(n-.005*grad/(abs(det)+.009*length(grad)+1.e-9));
+    float rim=pow(1.-clamp(dot(n,v),0.,1.),2.);
+    float sun=clamp(.52+.54*dot(n,key)+.15*low,0.,1.);
+    float glint=pow(max(0.,dot(n,normalize(key+v))),19.);
+    float r=length(P);
+    vec3 ice=vec3(.69,.78,1.);
+    vec3 gold=vec3(1.,.79,.65);
+    float alpha=1.;
+    vec3 c;
+    #ifdef RIBOSOME
+      c=mix(vec3(.32,.16,.24),vec3(.97,.73,.60),sun)+.29*glint+.16*rim;
+      alpha=lining*shell;
+    #elif defined(PORE)
+      c=mix(vec3(.29,.13,.24),vec3(.86,.59,.56),sun)+.19*rim+.18*glint;
+    #elif defined(CORE)
+      // Interior colour is illustrative. The true cut through the shell
+      // remains visible around it, including the perinuclear gap.
+      float clumps=noise3(q*3.6)+.61*noise3(q*8.)+.42*noise3(q*18.)+.31*noise3(q*43.);
+      c=mix(vec3(.27,.12,.25),vec3(.81,.44,.49),smoothstep(-.6,.6,clumps));
+      c*=.92+.19*noise3(q*85.);
+      float body=length(q-vec3(-.34,.16,-.15))+.035*noise3(q*38.)+.064*noise3(q*8.);
+      c=mix(c,vec3(.25,.105,.23)+.14*noise3(q*32.)+.18*noise3(q*89.),1.-smoothstep(.42,.46,body));
+    #else
+      float er=smoothstep(1.96,2.04,r);
+      float smoothER=smoothstep(2.94,3.15,r);
+      vec3 lilac=mix(vec3(.65,.52,.76),vec3(.40,.63,.79),smoothER);
+      vec3 color=mix(vec3(.81,.48,.54),lilac,er);
+      c=color*(.37+.73*sun+.20*high+.18*low);
+      c+=gold*(glint*.27+rim*.29)+ice*(rim*.16+.055);
+      c*=1.-.49*shadow;
+      if(!gl_FrontFacing)c=c*.34+vec3(.049,.028,.052);
+      alpha=mix(1.,shell,er);
+    #endif
+    if(alpha<=.001)discard;
+    c=mix(c,vec3(.09,.065,.16),smoothstep(-.52,2.9,depth)*.61);
+    #if !defined(RIBOSOME) && !defined(PORE) && !defined(CORE)
+      if(slice){
+        float edge=1.-smoothstep(.004,.012+min(.018,fwidth(depth)),depth-section);
+        c=mix(c,vec3(1.,.82,.73),edge);
+      }
+    #endif
+    vec3 over=max(c-.77,vec3(0.));
+    gl_FragColor=vec4(min(c,vec3(.77))+.23*over/(.23+over),alpha);
+  }`;
+
+export function buildER(buffer,group,uniforms){
+  const view=new DataView(buffer);
+  if(view.getUint32(0)!==0x52455431)throw Error('ER mesh version');
+  const n=view.getUint32(4,true),triangles=view.getUint32(8,true),count=view.getUint32(12,true);
+  const position=Float32Array.from(new Int16Array(buffer,16,n*3),x=>x/7000);
+  const occ=Float32Array.from(new Uint16Array(buffer,16+n*6,n),x=>x/255);
+  const body=new T.BufferGeometry();
+  body.setAttribute('position',new T.BufferAttribute(position,3));
+  body.setAttribute('occlusion',new T.BufferAttribute(occ,1));
+  body.setIndex(new T.BufferAttribute(new Uint32Array(buffer,16+n*8,triangles*3),1));
+  body.computeVertexNormals();
+  const sites=new Float32Array(buffer,16+n*8+triangles*12,count*3);
+  const paint=defines=>new T.ShaderMaterial({defines,uniforms,vertexShader:vertex,fragmentShader:fragment,
+    transparent:true,depthWrite:true,side:T.DoubleSide});
+  const shell=new T.Mesh(body,paint({}));
+  const sphere=new T.SphereGeometry(1.856,96,64);
+  const bead=new T.IcosahedronGeometry(.021,0);
+  for(const geo of [sphere,bead])geo.setAttribute('occlusion',new T.BufferAttribute(new Float32Array(geo.attributes.position.count),1));
+  const core=new T.Mesh(sphere,paint({CORE:1}));
+  const ribosomes=new T.InstancedMesh(bead,paint({RIBOSOME:1}),count);
+  ribosomes.material.side=T.FrontSide;
+  const m=new T.Matrix4();
+  for(let i=0;i<count;i++){
+    const [x,y,z]=sites.subarray(i*3,i*3+3);
+    ribosomes.setMatrixAt(i,m.makeRotationFromEuler(new T.Euler(i*87,i*35,i*52)).setPosition(x,y,z));
+  }
+  shell.renderOrder=1;ribosomes.renderOrder=2;
+  // Eightfold outer rims leave the actual openings in the envelope unobstructed.
+  const axes=new Float32Array(buffer,sites.byteOffset+sites.byteLength);
+  const pore=new T.InstancedMesh(bead,paint({PORE:1}),8*axes.length/3);
+  const up=new T.Vector3(0,0,1),axis=new T.Vector3(),p=new T.Vector3(),rotation=new T.Quaternion();
+  for(let i=0;i<axes.length/3;i++){
+    axis.fromArray(axes,i*3);
+    rotation.setFromUnitVectors(up,axis);
+    for(let j=0;j<8;j++){
+      const angle=Math.PI*j/4;
+      p.set(.066*Math.cos(angle),.066*Math.sin(angle),1.946).applyQuaternion(rotation);
+      pore.setMatrixAt(i*8+j,m.makeScale(1.28,1.28,1.28).setPosition(p));
+    }
+  }
+  pore.renderOrder=2;
+  group.add(core,shell,ribosomes,pore);
+  return {scatter:ribosomes};
+}

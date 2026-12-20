@@ -407,12 +407,12 @@ function buildMito([outside,inside,granules,count,limits],group,uniforms,random)
 }
 
 export async function createStudio(renderer,scaleBar,id){
-  const golgi=id==='golgi';
+  const golgi=id==='golgi',er=id==='er';
   const $=s=>document.querySelector(s),clamp=T.MathUtils.clamp;
   const outer=$('#outer'),inner=$('#inner');
   const scene=new T.Scene(),group=new T.Group();
   scene.add(group);
-  const camera=new T.PerspectiveCamera(24,1,.05,30);
+  const camera=new T.PerspectiveCamera(24,1,.05,120);
   const random=sequence(5791);
   const noise=new T.Data3DTexture(Uint8Array.from({length:64**3},()=>random()*256),64,64,64);
   noise.format=T.RedFormat;noise.wrapS=noise.wrapT=noise.wrapR=T.RepeatWrapping;
@@ -421,10 +421,18 @@ export async function createStudio(renderer,scaleBar,id){
   backdrop(scene,noise);
   const uniforms={elapsed:{value:0},grain:{value:noise},plane:{value:0},section:{value:0},slice:{value:false},
     pixels:{value:1},shell:{value:0},lining:{value:0}};
-  const payload=golgi?await golgiData():await surfaces(id);
-  const {film,scatter}=golgi
-    ?payload[0].buildGolgi(payload[1],group,uniforms)
-    :buildMito(payload,group,uniforms,random);
+  async function build(){
+    if(er){
+      const [{buildER},data]=await Promise.all([import('./er.js'),bufferFor(id)]);
+      return buildER(data,group,uniforms);
+    }
+    if(golgi){
+      const [{buildGolgi},data]=await golgiData();
+      return buildGolgi(data,group,uniforms);
+    }
+    return buildMito(await surfaces(id),group,uniforms,random);
+  }
+  const {film,scatter}=await build();
   const section=$('#section-plane'),help=$('#studio-help');
   const hint='Тяните для вращения · Колесо или два пальца для приближения';
   let dirty=true,magnification=1;
@@ -452,11 +460,12 @@ export async function createStudio(renderer,scaleBar,id){
     help.textContent=slice?'Ползунок справа смещает плоскость сечения':hint;
     uniforms.slice.value=slice;
     if(slice)uniforms.elapsed.value=0;
-    outer.value=golgi?100:slice?88:58;
-    inner.value=golgi?95:slice?100:61;
+    outer.value=er||golgi?100:slice?88:58;
+    inner.value=er?100:golgi?95:slice?100:61;
     offset.set(0,0);
     magnification=1;
-    orientation.setFromEuler(new T.Euler(slice?0:golgi ? .32 : -.32,slice?0:golgi?-.21:.05,
+    if(er)orientation.setFromEuler(new T.Euler(slice?0:-.13,slice?0:-.18,.06,'ZXY'));
+    else orientation.setFromEuler(new T.Euler(slice?0:golgi ? .32 : -.32,slice?0:golgi?-.21:.05,
       golgi?(slice?0:.06):.105,'ZXY'));
     layers();
   }
@@ -487,14 +496,14 @@ export async function createStudio(renderer,scaleBar,id){
   return {
     // Both studios share controls. Only the selected scene binds handlers.
     activate(){
-      section.max=golgi?550:350;
+      section.max=er?3100:golgi?550:350;
       section.min=-section.max;
-      $('#studio nav').setAttribute('aria-label',golgi?'Ракурс аппарата Гольджи':'Ракурс митохондрии');
-      $('#studio .layers').setAttribute('aria-label',golgi?'Видимость структур':'Видимость мембран');
-      outer.parentElement.firstChild.nodeValue=golgi?'Цистерны':'Наружная мембрана';
-      inner.parentElement.firstChild.nodeValue=golgi?'Пузырьки':'Внутренняя мембрана';
-      outer.setAttribute('aria-label',golgi?'Видимость цистерн':'Видимость наружной мембраны');
-      inner.setAttribute('aria-label',golgi?'Видимость пузырьков':'Видимость внутренней мембраны');
+      $('#studio nav').setAttribute('aria-label',er?'Ракурс ЭПС':golgi?'Ракурс аппарата Гольджи':'Ракурс митохондрии');
+      $('#studio .layers').setAttribute('aria-label',er||golgi?'Видимость структур':'Видимость мембран');
+      outer.parentElement.firstChild.nodeValue=er?'ЭПС':golgi?'Цистерны':'Наружная мембрана';
+      inner.parentElement.firstChild.nodeValue=er?'Рибосомы':golgi?'Пузырьки':'Внутренняя мембрана';
+      outer.setAttribute('aria-label',er?'Видимость ЭПС':golgi?'Видимость цистерн':'Видимость наружной мембраны');
+      inner.setAttribute('aria-label',er?'Видимость рибосом':golgi?'Видимость пузырьков':'Видимость внутренней мембраны');
       for(const button of buttons){
         button.onclick=()=>view(button.dataset.view);
       }
@@ -537,11 +546,15 @@ export async function createStudio(renderer,scaleBar,id){
       submitted=now;
       group.quaternion.copy(orientation);
       const w=innerWidth,h=innerHeight,aspect=w/h;
-      const span=golgi?Math.max(2.07,2.50/aspect):Math.max(2.35,3.32/aspect);
+      const span=er?Math.max(8.9,8.0/aspect):golgi?Math.max(2.07,2.50/aspect):Math.max(2.35,3.32/aspect);
       const distance=span/(2*Math.tan(Math.PI/15));
       uniforms.pixels.value=renderer.domElement.height*.5;
       camera.position.z=distance;
       camera.zoom=magnification;
+      if(er){
+        group.position.set(-.66,.52,0).applyQuaternion(orientation);
+        group.position.z=0;
+      }
       camera.setViewOffset(w,h,-w*offset.x,h*(.04-offset.y),w,h);
       uniforms.plane.value=distance;
       scaleBar(distance,1000,camera.projectionMatrix.elements[5]);
