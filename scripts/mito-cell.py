@@ -47,7 +47,7 @@ def reduce_layer(data, offset, budget):
     return offset, buf + indices, pos.astype(float)/20000, f
 
 
-def flex(p, phase, time):
+def flex(p, phase, time, live=True):
     """Match the deformation in mito-studio.js at representative phases."""
     x, y, z = p.T.copy()
     y += .004*(np.sin(2.94*x+time*.27)-np.sin(2.94*x)) + .0015*x*np.sin(time*.23)
@@ -56,6 +56,9 @@ def flex(p, phase, time):
     x += .0026*(np.sin(a+time*.59)-np.sin(a))*np.cos(z*6)
     y += .084*np.sin(phase)*np.cos(2.7*x+phase)
     z += .046*np.sin(phase*.68)*np.sin(3.4*x+phase)
+    if live:
+        y += .061*np.sin(2.3*x+.89*time) + .032*x*np.cos(time*.76)
+        z += .041*np.cos(2.6*x-time*.58)
     x += .021*np.sin(6*x+phase)*np.sin(phase)
     return np.column_stack([x,y,z])
 
@@ -65,12 +68,13 @@ def fair(vertices, faces):
     lap = igl.adjacency_matrix(faces).tocsr()
     for _ in range(10):
         touched = []
-        for phase in np.arange(6)*2.39:
-            for t in (0, phase, phase+5):
-                v = flex(vertices, phase, t)
-                hits = remesh_self_intersections(v, faces, detect_only=True)[2]
-                if len(hits):
-                    touched.extend(faces[hits.ravel()].ravel())
+        for live, count in ((False, 6), (True, 11)):
+            for phase in np.arange(count)*2.39:
+                for t in (0, phase, phase+2, phase+5):
+                    v = flex(vertices, phase, t, live)
+                    hits = remesh_self_intersections(v, faces, detect_only=True)[2]
+                    if len(hits):
+                        touched.extend(faces[hits.ravel()].ravel())
         ids = np.unique(touched)
         print('Vertices to smooth', len(ids))
         if not len(ids):
@@ -85,6 +89,34 @@ def update_positions(buf, points):
     return buf[:8] + np.rint(points*20000).astype('<i2').tobytes() + buf[8+len(points)*6:]
 
 
+def suspended_sites(data, offset, vertices, fa, fb, split):
+    """Recheck a subset of the studio's tracer sites on the reduced surfaces."""
+    matrix, gap = struct.unpack_from('<II', data, offset)
+    coords = np.frombuffer(data, '<i2', 3*(matrix+gap), offset+8).reshape(-1, 3)
+    coords = coords.astype(float)/20000
+    a, b = vertices[:split], vertices[split:]
+    def select(p, outside, radius, count):
+        side = igl.fast_winding_number(b, fb, p)
+        valid = side < .1 if outside else side > .9
+        if outside:
+            valid &= igl.fast_winding_number(a, fa, p) > .9
+        p = p[valid]
+        d = np.sqrt(igl.point_mesh_squared_distance(p, b, fb)[0])
+        if outside:
+            d = np.minimum(d, np.sqrt(igl.point_mesh_squared_distance(p, a, fa)[0]))
+        valid = d > radius + .002
+        return p[valid][:count], d[valid][:count] - radius
+
+    # Use the ordinary matrix granules after the 443 nucleoid/ribosome sites.
+    granules, travel = select(coords[443:matrix], False, .005, 1600)
+    carriers, margin = select(coords[matrix:], True, .002, 420)
+    assert len(granules) > 500 and len(carriers) > 100
+    sites = np.vstack([granules, carriers])
+    limits = np.clip(np.floor(np.r_[travel, margin]*10000), 0, 255).astype('u1')
+    return (struct.pack('<II', len(granules), len(carriers)) +
+            np.rint(sites*20000).astype('<i2').tobytes() + limits.tobytes())
+
+
 root = Path(__file__).resolve().parents[1] / 'site/physics/earth'
 source = gzip.decompress((root / 'mito-v2.bin').read_bytes())
 assert source[:4] == b'MIT3'
@@ -94,4 +126,5 @@ vertices = np.vstack([a, b])
 fair(vertices, np.vstack([fa, fb+len(a)]))
 outer = update_positions(outer, vertices[:len(a)])
 inner = update_positions(inner, vertices[len(a):])
-(root / 'mito-cell.bin').write_bytes(gzip.compress(b'MIT2' + outer + inner, mtime=0))
+sites = suspended_sites(source, off, vertices, fa, fb, len(a))
+(root / 'mito-cell.bin').write_bytes(gzip.compress(b'MIT3' + outer + inner + sites, mtime=0))

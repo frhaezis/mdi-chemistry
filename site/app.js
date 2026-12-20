@@ -1051,21 +1051,29 @@ function bindEarthMode(){
   demo.id='cell-demo';demo.type='button';demo.hidden=true;
   demo.textContent='[демо]';demo.title='Погружение в клетку';
   atlas.after(demo);
-  for(const trigger of [open,atlas,demo])trigger.onclick=()=>{
+  for(const trigger of [open,atlas,demo])trigger.onclick=()=>showEarth(trigger);
+  function showEarth(trigger,source,host){
     const cell=trigger===demo;
     const modal=el('dialog','earth-mode');
     modal.setAttribute('aria-label',cell?demo.title:'Земля');
     const close=btn('×',()=>modal.close(),'earth-close');
-    close.id='earth-close';
-    close.title='Вернуться к занятию';
+    close.id=source?'cell-return':'earth-close';
+    close.title=source?'Вернуться к атласу':'Вернуться к занятию';
     close.setAttribute('aria-label',close.title);
     const frame=el('iframe');
-    frame.name=cell?'cell-demo-view':trigger===atlas?'atlas':'earth';
+    frame.name=source?'atlas-cell':cell?'cell-demo-view':trigger===atlas?'atlas':'earth';
     frame.title=cell?demo.title:'Интерактивная Земля';
     frame.allowFullscreen=true;
     const url=new URL(cell?'physics/earth/demo.html':'physics/earth/scene.html',location.href);
     if(cell&&/^#physics\/demo\/[a-z0-9-]+$/.test(location.hash))url.searchParams.set('mode',location.hash.split('/').pop());
-    if(trigger===atlas)url.searchParams.set('atlas','2');
+    if(source)url.searchParams.set('mode',host);
+    if(trigger===atlas){
+      url.searchParams.set('atlas','2');
+      frame.addEventListener('explore-cell',event=>{
+        if(!modal.open||demo.hidden||!['v4','forest','taiga','magadi','ocean','australia'].includes(event.detail))return;
+        showEarth(demo,frame,event.detail);
+      });
+    }
     if(viewing)url.searchParams.set('preview',viewing);
     frame.src=url.href;
     frame.onload=()=>{if(modal.open)frame.focus({preventScroll:true})};
@@ -1075,7 +1083,8 @@ function bindEarthMode(){
       window.removeEventListener('hashchange',leave);
       if(cell&&/^#physics\/demo(?:\/[a-z0-9-]+)?$/.test(location.hash))history.replaceState(null,'','#physics');
       modal.remove();
-      trigger.focus({preventScroll:true});
+      if(source)source.dispatchEvent(new Event('return-to-atlas'));
+      (source||trigger).focus({preventScroll:true});
     };
     document.body.append(append(modal,close,frame));
     modal.showModal();

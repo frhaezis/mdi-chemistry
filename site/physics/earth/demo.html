@@ -169,15 +169,28 @@ body:not(.studio) #section-plane{display:none}
 }
 #flight-help:not([hidden])~span{display:none}
 #flight-help{text-align:center;text-wrap:balance;font-size:clamp(11px,2.4vw,14px)}
+.opening :is(#cell-controls,#versions,#depth){visibility:hidden}
+.living #versions button:not(#library){display:none}
+#cell-type{pointer-events:auto;font:500 14px system-ui;color:#251f2b;background:#ffddc6;border:0;border-radius:22px;padding:7px 12px;cursor:pointer;max-width:57vw}
+#cell-type option{background:#1b192d;color:#fff4ec}
+.living #cell-controls nav button{min-width:94px;font-size:14px}
+.living #cell-controls{gap:9px}
+.living #versions #library{font-size:13px;padding:0 12px}
+.living #versions{gap:5px}
+@media(min-width:781px){.living #versions{top:auto}}
+@media(max-width:540px){#cell-type{font-size:12px;padding:7px 6px}.living #versions #library{font-size:12px;padding:0 7px}}
+@media(max-height:540px) and (max-width:780px){.living #scale{bottom:12px;left:14px;transform:none}}
 </style>
+<body class="opening">
 <dialog id="catalog" aria-labelledby="catalog-title">
-<div class="catalog-head"><h2 id="catalog-title">Модели животной клетки</h2>
+<div class="catalog-head"><h2 id="catalog-title">Клетки и органеллы</h2>
 <button id="dismiss" aria-label="Закрыть список">×</button></div>
 <div id="chapters"></div>
 </dialog>
 <canvas aria-label="Объёмная модель животной клетки и плазматической мембраны"></canvas>
 <header><b>science_sicktion <small>ДЕМО</small></b>
 <div id="versions" role="group" aria-label="Модель">
+<select id="cell-type" aria-label="Тип клетки" hidden></select>
 <button id="v4" aria-pressed="false">Клетка v4</button>
 <button id="v2" aria-pressed="true">Клетка v2</button>
 <button id="v3" aria-pressed="false">Клетка v3</button>
@@ -207,7 +220,7 @@ body:not(.studio) #section-plane{display:none}
 <span id="flight-help" hidden></span>
 <span id="mouse">Тяните мышью для обзора · Крутите колесо для погружения</span>
 <span id="touch">В сторону — обзор · Вверх — погружение</span>
-<nav aria-label="Остановки"><button>Клетка</button><button id="cross" title="Срез митохондрии" hidden>Срез</button><button>Поверхность</button><button>Бислой</button><button>Изнутри</button></nav>
+<nav aria-label="Вид клетки"><button>Клетка</button><button id="cross" title="Срез митохондрии" hidden>Срез</button><button>Поверхность</button><button>Бислой</button><button>Изнутри</button></nav>
 </footer>
 <footer id="studio">
 <div id="studio-help">Тяните для вращения · Колесо или два пальца для приближения</div>

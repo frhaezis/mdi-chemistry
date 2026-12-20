@@ -26,6 +26,9 @@ export function pigment(hex,scale=6,alpha=1,flags={}){
     #ifdef PATCH
       varying float frontDepth;
     #endif
+    #ifdef PORE
+      varying float poreDepth;
+    #endif
     #ifdef PROTEIN
       attribute float ao;
     #endif
@@ -59,6 +62,11 @@ export function pigment(hex,scale=6,alpha=1,flags={}){
           p+=.018*vec3(sin(phase+t),cos(phase+t*.72),sin(phase-t*.8));
         #endif
       #endif
+      #ifdef PORE
+        shade*=.47+.53*smoothstep(.55,1.58,length(p.xy));
+        vec2 eye=cameraPosition.xy-modelMatrix[3].xy;
+        poreDepth=dot((mat3(modelMatrix)*p).xy,normalize(eye+vec2(.0001)));
+      #endif
       #ifdef PATCH
         frontDepth=dot((modelMatrix*vec4(p,1.)).xy-patchFocus,normalize(cameraPosition.xy-patchFocus+vec2(.0001)));
       #endif
@@ -71,9 +79,12 @@ export function pigment(hex,scale=6,alpha=1,flags={}){
     uniform sampler2D tex;
     uniform vec3 tone;
     uniform float scale,base,depth;
+    uniform float cut;
+    #ifdef PORE
+      varying float poreDepth;
+    #endif
     #ifdef PATCH
       varying float frontDepth;
-      uniform float cut;
     #endif
     varying vec3 localP,N,V;
     varying float shade;
@@ -85,7 +96,11 @@ export function pigment(hex,scale=6,alpha=1,flags={}){
       #if defined(PATCH) && defined(PROTEIN)
         if(frontDepth>cut+2.6)discard;
       #endif
-      vec3 v=normalize(V),n=normalize(N)*(gl_FrontFacing?1.:-1.);
+      #ifdef PORE
+        // At grazing incidence expose the lumen and the solutes in transit.
+        if(poreDepth>.02+2.1*max(0.,cut-1.3))discard;
+      #endif
+      vec3 v=isOrthographic?vec3(0.,0.,1.):normalize(V),n=normalize(N)*(gl_FrontFacing?1.:-1.);
       float rim=pow(1.-clamp(dot(n,v),0.,1.),2.);
       vec3 p=localP*scale;
       float grain=field(p)*.54+field(p*3.1)*.33+field(p*9.7)*.23;
@@ -125,7 +140,7 @@ export function lens(renderer){
     depthTexture:new T.DepthTexture(1,1),minFilter:T.LinearFilter,magFilter:T.LinearFilter
   }));
   const params=targets.map(()=>new T.Vector4());
-  const uniforms={mixing:{value:0},pixel:{value:new T.Vector2()}};
+  const uniforms={descent:{value:0},mixing:{value:0},pixel:{value:new T.Vector2()}};
   targets.forEach((tr,i)=>{
     uniforms['pic'+i]={value:tr.texture}; uniforms['z'+i]={value:tr.depthTexture};
     uniforms['opt'+i]={value:params[i]};
@@ -137,7 +152,7 @@ export function lens(renderer){
     varying vec2 q;
     uniform sampler2D pic0,pic1,z0,z1;
     uniform vec4 opt0,opt1;
-    uniform float mixing;
+    uniform float mixing,descent;
     uniform vec2 pixel;
     float linearZ(float z,vec4 o){return o.x*o.y/(o.y-z*(o.y-o.x));}
     vec3 expose(sampler2D pic,sampler2D z,vec4 o){
@@ -163,7 +178,14 @@ export function lens(renderer){
       vec3 a=vec3(0.),b=a;
       if(mixing<1.)a=expose(pic0,z0,opt0);
       if(mixing>0.)b=expose(pic1,z1,opt1);
-      vec3 c=mix(a,b,mixing);
+      // During entry the molecular membrane moves above the eye. The
+      // cytoplasm is visible through the opening, not an empty backdrop.
+      float coverage=mixing;
+      if(descent>0.){
+        float open=smoothstep(opt1.z+6.,opt1.z+21.,linearZ(texture2D(z1,q).r,opt1));
+        coverage=(1.-smoothstep(.66,1.,descent))*(1.-open*smoothstep(0.,.39,descent));
+      }
+      vec3 c=mix(a,b,coverage);
       float dust=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))));
       c=(c-.4)*1.12+.39;
       gl_FragColor=vec4(c*(1.07-.93*dot(q-.5,q-.5))+.023*(dust-.5),1.);
@@ -178,6 +200,6 @@ export function lens(renderer){
       params[i].set(camera.near,camera.far,focus,blur);
       renderer.setRenderTarget(targets[i]);renderer.render(scene,camera);
     },
-    finish(k){uniforms.mixing.value=k;renderer.setRenderTarget(null);renderer.render(plane,cam)}
+    finish(k,depth=0){uniforms.descent.value=depth;uniforms.mixing.value=k;renderer.setRenderTarget(null);renderer.render(plane,cam)}
   };
 }

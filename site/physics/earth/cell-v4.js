@@ -1,5 +1,6 @@
 import {ribosomeCloud} from './ribosome-cloud.js';
 import * as T from '../../engine/three.module.min.js';
+import {processFor} from './processes.js';
 import {sequence} from './demo-optics.js';
 import {buildER} from './er.js';
 import {atelier,V,path} from './specimen-art.js';
@@ -20,7 +21,7 @@ function habitat(nucleus,reticulum,mitos,stack,hub){
   const reserved=[[stack.position,1.08],[hub,.5]];
   for(const {group:g} of mitos){
     g.updateMatrix();
-    for(let i=-3;i<=3;i++)reserved.push([V(.36*i).applyMatrix4(g.matrix),.49*g.scale.y+.055]);
+    for(let i=-4;i<=4;i++)reserved.push([V(.30*i).applyMatrix4(g.matrix),.49*g.scale.y+.114]);
   }
   function free(p,r){
     if((p.x/(5.23-r))**2+(p.y/(3.32-r))**2+(p.z/(3.65-r))**2>1)return false;
@@ -90,7 +91,7 @@ const types=[
 ];
 function organelles(group,uniforms,space){
   const {range}=atelier(group,uniforms);
-  const lists={};
+  const lists={},motion=[];
   for(const [name,color,size,count] of types){
     const members=lists[name]=[];
     for(let i=0;i<count;i++){
@@ -111,7 +112,7 @@ function organelles(group,uniforms,space){
         p.setXYZ(j,v.x,v.y,v.z);
       }
       geo.computeVertexNormals();
-      art.mesh(geo,color,0,3,name==='lipid'?.96:.84);
+      art.mesh(geo,color,0,3,name==='lipid'?.96:1);
       if(name==='autophagosome')art.mesh(geo,0xd299ab,0,2).scale.setScalar(.86);
       const large=name==='multivesicular'||name==='autophagosome';
       for(let j=0;j<(large?14:46);j++){
@@ -119,6 +120,15 @@ function organelles(group,uniforms,space){
         art.bead(pos,r*art.range(.042,large?.18:.091),art.pick([color,0xe6b984,0xcd96ae,0x88beb8]));
       }
       art.finish();
+      // Keep lumenal reactions with their owner, even if the viewer cuts
+      // the moving body at an oblique angle. Same cycles as in the studios.
+      const lumen=new T.Group();
+      const react=processFor(name,lumen,uniforms);
+      if(react){
+        lumen.scale.setScalar(.78*r);
+        wall.add(lumen);
+      }
+      motion.push({wall,c,phase:motion.length*2.39,lumen,react});
       group.add(wall);
     }
   }
@@ -126,7 +136,19 @@ function organelles(group,uniforms,space){
   // would obscure the nuclear envelope and nucleolus.
   const overlaps=({position:p})=>Number(p.z>1&&Math.hypot(p.x+1.16,p.y-.60)<1.9);
   for(const list of Object.values(lists))list.sort((a,b)=>overlaps(a)-overlaps(b));
-  return lists;
+  function update(time,cut){
+    for(const {wall,c,phase,react,lumen} of motion){
+      if(!wall.visible)continue;
+      const t=time*(.64+.27*Math.cos(phase))+phase;
+      wall.position.set(c.x+.026*Math.sin(1.7*t),c.y+.024*Math.cos(.77*t),c.z+.023*Math.sin(t));
+      wall.rotation.set(.14*Math.sin(t),.27*Math.cos(1.26*t),.17*Math.sin(.82*t));
+      if(react){
+        lumen.visible=cut>0;
+        if(lumen.visible)react(time+phase);
+      }
+    }
+  }
+  return {lists,update};
 }
 
 function rails(group,u,space,hub){
@@ -139,15 +161,20 @@ function rails(group,u,space,hub){
     for(let j=1;j<=90;j++){
       const t=j*.09;
       const p=hub.clone().addScaledVector(dir,t).addScaledVector(bend,t*t);
-      if(t>.62&&!space.free(p,.09))break;
+      if(t>.68&&!space.free(p,.183))break;
       line.push(p);
     }
     if(line.length<15)continue;
     a.tube(line,.012,a.pick([0x6eafbd,0x8db8c8]),1,5);
     const rail=new T.CatmullRomCurve3(line);
     if(line.length>23){
-      const bag=a.mesh(new T.IcosahedronGeometry(.073,2),0xffb378,2,2);
-      carriers.push({rail,bag,period:rail.getLength()/a.range(.35,.68),phase:a.random()});
+      const bag=a.mesh(new T.IcosahedronGeometry(.070,2),0xffb378,2,2);
+      // The motor binds beside the microtubule. Its cargo rides above
+      // the track instead of moving through the lumen of the tube.
+      const normal=dir.clone().cross(bend).normalize();
+      const stem=a.mesh(new T.CylinderGeometry(.009,.013,.046,6),0x92dbd8,2,2);
+      stem.quaternion.setFromUnitVectors(V(0,1,0),normal);
+      carriers.push({rail,bag,stem,normal,period:rail.getLength()/a.range(.35,.68),phase:a.random()});
     }
   }
   // Intermediate filaments follow arched paths near the cortex.
@@ -164,12 +191,19 @@ function rails(group,u,space,hub){
     item.material.side=T.FrontSide;
   }
   return (time,traffic)=>{
-    carriers.forEach(({rail,bag,period,phase},i)=>{
-      bag.visible=i<Math.round(traffic*carriers.length);
+    const count=Math.round(Math.sqrt(traffic)*carriers.length);
+    carriers.forEach(({rail,bag,stem,normal,period,phase},i)=>{
+      bag.visible=stem.visible=i<count;
       if(!bag.visible)return;
-      const t=(time/period+phase)%1;
-      rail.getPointAt(i%2?t:1-t,bag.position);
-      bag.scale.setScalar(Math.min(1,t*8,(1-t)*8));
+      const t=(time/period+phase)%1,weight=Math.min(1,t*8,(1-t)*8);
+      const step=t*period*9;
+      const stride=(Math.floor(step)+T.MathUtils.smoothstep(step%1,.14,.94))/(period*9);
+      const f=.17+.83*Math.min(1,stride);
+      rail.getPointAt(i%2?f:1.17-f,bag.position);
+      stem.position.copy(bag.position).addScaledVector(normal,.01+.022*weight);
+      stem.scale.setScalar(weight);
+      bag.position.addScaledVector(normal,.01+.109*weight);
+      bag.scale.setScalar(weight);
     });
   };
 }
@@ -227,16 +261,35 @@ function secretion(group,u,space){
     new T.QuadraticBezierCurve3(V(2.703,.392,1.64),V(3.41,.7,2.4),V(4.556,.545,2.207))
   ];
   for(const curve of paths)for(const p of curve.getPoints(8))space.reserved.push([p,.078]);
-  const carriers=paths.flatMap((curve,j)=>Array.from({length:j?6:3},(_,i)=>({
-    curve,phase:i/(j?6:3),period:j?6:3,
-    bag:a.mesh(new T.IcosahedronGeometry(j?.077:.058,2),j?0xffad6a:0xe9a592,0,3)
-  })));
-  return (time,traffic)=>{
-    for(const {curve,phase,period,bag} of carriers){
-      bag.visible=traffic>0&&phase<.26+traffic;
-      const t=(time/period+phase)%1;
-      curve.getPointAt(t,bag.position);
-      bag.scale.setScalar(Math.min(1,t*8,(1-t)*9));
+  const carriers=paths.map((curve,j)=>Array.from({length:j?6:3},()=>{
+    const r=j?.077:.058;
+    const bag=a.mesh(new T.IcosahedronGeometry(r,2),j?0xffad6a:0xe9a592,0,3);
+    const cargo=new T.Group(),contents=atelier(cargo,u);
+    for(let i=0;i<18;i++)contents.bead(a.ball(.62*r),.14*r,a.pick([0xffdb94,0x93d9cb]));
+    contents.finish();
+    group.add(cargo);
+    return {curve,bag,cargo};
+  }));
+  const axis=V(0,0,1),tangent=V();
+  return (time,traffic,cut,hasER)=>{
+    for(const [j,lane] of carriers.entries()){
+      const count=traffic&&(j||hasER)?Math.ceil(Math.sqrt(traffic)*lane.length):0;
+      lane.forEach(({curve,bag,cargo},i)=>{
+        bag.visible=i<count;
+        cargo.visible=bag.visible&&cut>0;
+        if(!bag.visible)return;
+        const t=(time/(j?4.7:2.1)+i/count)%1;
+        const size=Math.min(1,t*8,(1-t)*11);
+        const flatten=.47*T.MathUtils.smoothstep(Math.abs(2*t-1),.68,.92);
+        curve.getPointAt(t,bag.position);
+        bag.quaternion.setFromUnitVectors(axis,curve.getTangentAt(t,tangent));
+        bag.scale.set(size,size,size*(1-flatten));
+        if(cargo.visible){
+          cargo.position.copy(bag.position);
+          cargo.quaternion.copy(bag.quaternion);
+          cargo.scale.copy(bag.scale);
+        }
+      });
     }
   };
 }
@@ -250,6 +303,9 @@ export function community(place,data,mitos,stack,golgi){
   const u=place(nucleus,0);
   u.envelope={value:.72};
   const er=buildER(data,nucleus,u);
+  const poreTraffic=new T.Group();
+  nucleus.add(poreTraffic);
+  const exportRNA=processFor('er',poreTraffic,u,er.axes);
   // Keep the dense nucleolus visible through the translucent envelope.
   // Show the finer chromatin domains in section or with the coat lowered.
   const strands=nucleus.children.filter(mesh=>mesh.userData.chromatin);
@@ -269,7 +325,7 @@ export function community(place,data,mitos,stack,golgi){
   const polysomeGroup=new T.Group();
   group.add(polysomeGroup);
   const translate=polysomes(polysomeGroup,sceneU,space);
-  const bodies=organelles(group,sceneU,space);
+  const {lists:bodies,update:reactions}=organelles(group,sceneU,space);
   const transport=rails(network,netU,space,hub);
 
   function cloud(count,r){
@@ -305,10 +361,7 @@ export function community(place,data,mitos,stack,golgi){
     ['','Белки цитозоля',proteins,null,.02],
     ...types.map(([key])=>[key,specimens[key][0],v=>bodies[key].forEach((g,i)=>g.visible=i<Math.round(v*bodies[key].length)),null,.096])
   ];
-  let initialized=false;
   function controls(parts,density,dirty,open){
-    if(initialized)return;
-    initialized=true;
     const adjust=settings.map(([id,label,apply,fixed,min=0])=>{
       const row=document.createElement('div'),input=document.createElement('input');
       const output=document.createElement('output'),caption=document.createElement(id?'button':'span');
@@ -335,8 +388,11 @@ export function community(place,data,mitos,stack,golgi){
   return {controls,update(time,cut,height){
     sceneU.pixels.value=height;sceneU.cut.value=cut;
     for(const mesh of strands)mesh.visible=!!cut||u.envelope.value<.42;
-    transport(time,traffic);
-    secretory(time,traffic);
+    poreTraffic.visible=u.envelope.value>0;
+    if(poreTraffic.visible)exportRNA(time);
+    reactions(time,cut);
+    transport(time,netU.shell.value?traffic:0);
+    secretory(time,golgi.shell.value?traffic:0,cut,u.shell.value>0);
     translate(time,ribosomeLevel);
   }};
 }

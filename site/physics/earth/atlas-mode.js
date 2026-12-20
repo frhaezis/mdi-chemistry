@@ -56,6 +56,13 @@
  const id=()=>shoreRoute()?side===1?'forest':'ocean':target?.id;
  const current=()=>hosts[host];
  const isBio=()=>mode==='bio';
+ let inspecting=false;
+ window.frameElement?.addEventListener('return-to-atlas',()=>{inspecting=false;dirty=true});
+ function inspect(){
+  const {id}=current();
+  inspecting=true;
+  window.frameElement.dispatchEvent(new CustomEvent('explore-cell',{detail:id==='pamir'?'v4':id}));
+ }
  const limit=()=>mode==='sky'?3:6;
  const shortcuts=()=>!target&&!cam.zoom&&inSpace();
  const closeMenus=()=>menus.forEach(m=>m.hidden=true);
@@ -259,6 +266,11 @@
    if(isBio()&&selected==='mito'&&depth>=4.94){
     actions.splice(0,actions.length,...Object.keys(stops).map(k=>button(topics[k][0],()=>{seek(stops[k]);process=k},process===k)))
    }
+   if(isBio()&&window.frameElement?.name==='atlas'&&depth>=1.5){
+    const live=button('Исследовать в 3D',inspect);
+    live.id='explore-cell';
+    actions.unshift(live);
+   }
    $('#paths').replaceChildren(...actions)
   }
  }
@@ -304,7 +316,7 @@
   hud();lastFrame=t;dirty=false
  }
  function frame(t,dt){
-  if(!loaded)return;
+  if(!loaded||inspecting)return;
   if(!to&&!depth)return leave();
   const delta=to-depth;
   if(returning){

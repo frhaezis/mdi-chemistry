@@ -120,7 +120,7 @@ export function buildER(buffer,group,uniforms,isolated=false){
   const paint=defines=>new T.ShaderMaterial({defines:uniforms.envelope?{...defines,CELL:1}:isolated?{...defines,ISOLATED:1}:defines,uniforms,vertexShader:vertex,fragmentShader:fragment,
     transparent:true,depthWrite:true,side:T.DoubleSide});
   const shell=new T.Mesh(body,paint({}));
-  const bead=new T.IcosahedronGeometry(.021,0);
+  const bead=new T.IcosahedronGeometry(.021,uniforms.envelope?1:0);
   bead.setAttribute('occlusion',new T.BufferAttribute(new Float32Array(bead.attributes.position.count),1));
   nuclearInterior(group,uniforms,isolated);
   const ribosomes=uniforms.envelope?bindRibosomes(group,uniforms,body,sites):new T.InstancedMesh(bead,paint({RIBOSOME:1}),count);

@@ -1,9 +1,10 @@
 import * as T from '../../engine/three.module.min.js';
+import {buildHost,hostControls} from './host-world.js';
 import {immersion,clock} from './demo-optics.js';
 
 // See scripts/export-cell.py. Merge surfaces of the same material into one
 // draw call. Rebuild the closed rows and keep the two baked light channels.
-function unpack(buffer,v3,v4){
+function unpack(buffer,v3,v4,host){
   const view=new DataView(buffer);
   if(view.getUint32(0)!==0x53534331)throw Error('Cell bundle version');
   const batches=new Map(),decode=new TextDecoder();
@@ -27,6 +28,7 @@ function unpack(buffer,v3,v4){
   texture.generateMipmaps=true;texture.needsUpdate=true;
   const groups=[];
   for(const [name,parts] of batches){
+    if(host)break;
     if(v4&&!['skin','tissue','actin','branch','sugar'].includes(name))continue;
     if(v3&&['outer','crista','boundary','golgi'].includes(name))continue;
     const count=parts.reduce((s,p)=>s+p.data.length/4,0);
@@ -197,7 +199,8 @@ const film=common+`
   uniform sampler2D organelles,distances;
   uniform vec2 clip;
   #ifdef PATCH
-    uniform sampler2D leaflet;
+    uniform sampler2D leaflet,traffic;
+    uniform float extent;
     uniform vec3 site,tangent,bitangent;
     uniform vec2 period;
   #endif
@@ -249,9 +252,25 @@ const film=common+`
           vec2 coords=vec2(dot(local,tangent),dot(local,bitangent));
           // Low frequency distortions break up the repeating distant
           // texture. Remove them before matching the live 3D leaflets.
-          float warp=clamp((fwidth(coords.y)-.10)*5.,0.,1.);
-          coords+=warp*vec2(noiseAt(P*105.),noiseAt(P.zxy*112.))*9.;
-          vec3 layer=texture2D(leaflet,coords/period+.5).rgb;
+          float warp=smoothstep(52.,210.,extent);
+          vec2 slow=vec2(noiseAt(P*10.4),noiseAt(P.yzx*9.1));
+          coords+=warp*(slow*27.+vec2(noiseAt(P*57.),noiseAt(P.zxy*63.))*4.);
+          coords+=warp*9.*sin(mat2(.013,-.024,.022,.008)*coords);
+          // Reflect neighbouring patches independently. With the centre
+          // patch unchanged, all pores line up with the live geometry.
+          vec2 uv0=coords/period+.5;
+          vec2 dx=dFdx(uv0),dy=dFdy(uv0);
+          vec2 tile=floor(uv0);
+          vec2 bits=fract(sin(mat2(31.7,51.4,19.1,76.8)*tile)*1937.18);
+          vec2 farUV=mix(fract(uv0),1.-fract(uv0),step(vec2(.5),bits));
+          float distant=smoothstep(54.,116.,extent);
+          vec4 base=textureGrad(leaflet,uv0,dx,dy);
+          vec4 flow=textureGrad(traffic,uv0,dx,dy);
+          if(distant>0.){
+            base=mix(base,textureGrad(leaflet,farUV,dx,dy),distant);
+            flow=mix(flow,textureGrad(traffic,farUV,dx,dy),distant);
+          }
+          vec3 layer=mix(base.rgb,flow.rgb,flow.a);
           c=mix(c,layer*(.92+.19*low+.08*grain),smoothstep(.05,.94,stage));
         }
       #endif
@@ -278,9 +297,9 @@ async function loadCell(){
   return response.arrayBuffer();
 }
 
-export async function blenderWorld(v3,v4=false){
+export async function blenderWorld(v3,v4=false,id=null){
   cellData??=loadCell().catch(error=>{cellData=null;throw error});
-  const {groups,texture}=unpack(await cellData,v3,v4);
+  const {groups,texture}=unpack(await cellData,v3,v4,id);
   const scene=new T.Scene(),cell=new T.Group(),inside=new T.Scene();
   scene.add(cell);
   inside.background=new T.Color(v4?0x101523:0x080a11);
@@ -288,6 +307,8 @@ export async function blenderWorld(v3,v4=false){
   const pixel={value:new T.Vector2()},clip={value:new T.Vector2()};
   const shared={pixel,clip,cutDepth:{value:0},focus:{value:0},stage:immersion,field:{value:texture},
     organelles:{value:target.texture},distances:{value:target.depthTexture}};
+  const host=id?await buildHost(id,inside,scene,cell,texture):null;
+  if(host)groups.push({name:'skin',geometry:host.geometry,surface:true});
   let skin;
   for(const {name,geometry,lines,surface} of groups){
     const fibre=name==='cable'||name==='actin';
@@ -297,7 +318,7 @@ export async function blenderWorld(v3,v4=false){
     const defines={};
     if(name==='skin'&&v4){
       defines.PATCH=1;
-      Object.assign(shared,{leaflet:{value:null},site:{value:new T.Vector3()},
+      Object.assign(shared,{leaflet:{value:null},traffic:{value:null},extent:{value:0},site:{value:new T.Vector3()},
         tangent:{value:new T.Vector3()},bitangent:{value:new T.Vector3()},period:{value:new T.Vector2(1,1)}});
     }
     if(name==='nucleus')defines.NUCLEUS=1;
@@ -335,13 +356,19 @@ export async function blenderWorld(v3,v4=false){
     if(name==='skin')skin=object;
     (name==='tissue'?scene:outside||isFilm?cell:inside).add(object);
   }
-  const organelles=v3?await (await import('./mito-studio.js')).populateCell(inside,texture,v4):null;
-  return {scene,cell,skin,controls:organelles?.controls,anchor:organelles?.anchor,prepare(renderer,camera,focus,depth){
+  const organelles=host??(v3?await (await import('./mito-studio.js')).populateCell(inside,texture,v4):null);
+  const radius=host?.radius??5.5,width=host?.width??3.55;
+  function animate(camera,depth,height){
+    inside.quaternion.copy(cell.quaternion);
+    organelles?.update(camera,clock.value,depth,height);
+  }
+  return {scene,cell,skin,inside,radius,width,animate,suspend:()=>target.setSize(1,1),hideExterior:()=>host?.fade(1),controls:host?hostControls(host.parts):organelles?.controls,
+    anchor:organelles?.anchor,prepare(renderer,camera,focus,depth){
     shared.focus.value=focus;
     shared.cutDepth.value=depth;
-    inside.quaternion.copy(cell.quaternion);
     const {width:w,height:h}=renderer.domElement;
-    organelles?.update(camera,clock.value,depth,h);
+    host?.fade(T.MathUtils.smoothstep(immersion.value,.015,.25));
+    animate(camera,depth,h);
     target.setSize(w,h);clip.value.set(camera.near,camera.far);
     pixel.value.set(1/w,1/h);
     renderer.setRenderTarget(target);renderer.render(inside,camera);

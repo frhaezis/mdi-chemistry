@@ -192,6 +192,14 @@ def atlas(teacher):
     scene.wait_for_function('routeEnd()')
     scene.click('#go')
     check('Под шерстью барса')
+    level(2)
+    scene.click('#explore-cell')
+    cell=teacher.locator('iframe[name=atlas-cell]').element_handle().content_frame()
+    expect(cell.locator('#cell-type')).to_be_visible(timeout=45000)
+    expect(cell.locator('#cell-type')).to_have_value('v4')
+    teacher.click('#cell-return')
+    expect(teacher.locator('iframe[name=atlas-cell]')).to_have_count(0)
+    expect(scene.locator('#species')).to_have_text('Животная клетка')
     level(4)
     check('Цитоплазма')
     teacher.mouse.move(680,420)
@@ -278,7 +286,8 @@ def atlas(teacher):
 
 def demo(browser):
     path = '#physics/demo'
-    assets = ['demo.html', 'demo.js', 'demo-life.js', 'demo-optics.js', 'mito-studio.js',
+    assets = ['host-world.js','mesophyll.js','hypha.js','eukaryote.js','microbes.js',
+              'demo.html', 'demo.js', 'demo-life.js', 'demo-optics.js', 'mito-studio.js',
               'nucleus.bin', 'nuclear.js', 'specimens.js', 'specimen-art.js', 'organelles.js', 'skeleton.js',
               'demo-blender.js', 'surface-flight.js', 'ribosome-cloud.js', 'cell-v4.js', 'processes.js', 'er.js', 'er.bin', 'golgi.js', 'golgi.bin', 'mito-cell.bin', 'mito-v2.bin', 'cell-v2.bin', 'channel-mesh.js']
     page = browser.new_page(viewport=dict(width=1024, height=768),
@@ -291,12 +300,12 @@ def demo(browser):
     downloads = []
     page.on('response', lambda response: downloads.append((response.url.split('/')[-1], response.status))
             if response.url.endswith(('/mito-cell.bin','/nucleus.bin','/er.bin','/golgi.bin','/mito-v2.bin','/cell-v2.bin','/cell.bin')) else None)
-    page.goto(url+path)
+    page.goto(url+path+'/v2')
     page.fill('[name=password]', 'teacher-test-90')
     page.click('button[type=submit]:visible')
     frame = page.locator('iframe[name=cell-demo-view]').element_handle().content_frame()
     frame.wait_for_selector('#notice[hidden]', state='attached')
-    assert page.url == url+path
+    assert page.url == url+path+'/v2'
     assert downloads == [('cell-v2.bin',200)], downloads
     v2 = frame.locator('#v2')
     ruler = frame.locator('#scale')
@@ -395,7 +404,7 @@ def demo(browser):
     catalog=frame.locator('#catalog')
     expect(catalog).to_be_visible()
     models=catalog.locator('[data-model]').evaluate_all('(items)=>items.map(x=>x.dataset.model)')
-    assert len(set(models)) == len(models) == 29
+    assert len(set(models)) == len(models) == 34
     frame.locator('#dismiss').tap()
     for name in ['centrosome','lysosome','chromosome']:
         library.tap()
@@ -438,7 +447,7 @@ def demo(browser):
     frame.locator('#outer').press('Home')
     expect(frame.locator('#outer').locator('..').locator('output')).to_have_text('0%')
     v2.tap()
-    expect(page).to_have_url(url+path)
+    expect(page).to_have_url(url+path+'/v2')
     expect(v2).to_have_attribute('aria-pressed','true')
     expect(frame.locator('#depth')).to_have_value(depth)
     screenshot(page, 'cell-return')
@@ -509,7 +518,9 @@ def demo(browser):
     expect(frame.locator('#cell-plane')).to_be_visible()
     home.tap()
     expect(zoom).to_have_value('0')
-    expect(zoom).to_have_attribute('max','8')
+    expect(zoom).to_have_attribute('max','12.4')
+    expect(frame.locator('#cell-controls nav button:visible')).to_have_text(['Клетка','Срез'])
+    expect(frame.locator('#cell-type')).to_have_value('v4')
     # Wheel from the whole cell to the lipid surface, through the bilayer
     # and back, without clicking any preset or changing the specimen.
     def wheel(amount,count):
@@ -518,30 +529,52 @@ def demo(browser):
             {deltaY:delta,clientX:440,clientY:320,bubbles:true,cancelable:true}));
         }""",[amount,count])
     wheel(200,17)
-    surface=frame.get_by_text('Поверхность',exact=True)
-    expect(surface).to_have_attribute('aria-current','true')
     expect(density).to_be_hidden()
     screenshot(page,'v4-leaflet')
     wheel(200,3)
-    expect(frame.get_by_text('Бислой',exact=True)).to_have_attribute('aria-current','true')
+    expect(zoom).to_have_value('7.04')
     screenshot(page,'v4-bilayer')
     page.mouse.move(485,352)
     page.mouse.down()
     page.mouse.move(305,352)
     page.mouse.up()
-    screenshot(page,'v4-panned')
-    wheel(200,3)
-    expect(frame.get_by_text('Изнутри',exact=True)).to_have_attribute('aria-current','true')
-    expect(zoom).to_have_value('8')
-    wheel(-200,23)
+    screenshot(page,'v4-orbit')
+    wheel(200,6)
+    expect(zoom).to_have_value('9.152')
+    expect(density).to_be_visible()
+    screenshot(page,'v4-cytoplasm')
+    wheel(200,10)
+    expect(zoom).to_have_value('12.4')
+    wheel(-200,36)
     expect(zoom).to_have_value('0')
     expect(home).to_have_attribute('aria-current','true')
-    expect(density).to_be_visible()
     expect(page).to_have_url(url+path+'/v4')
-    frame.get_by_text('Бислой', exact=True).tap()
-    expect(density).to_be_hidden()
-    home.tap()
-    expect(density).to_be_visible()
+    # The same interaction must work on rods, hyphae and lobed cells.
+    for host in ['taiga','magadi','ocean','forest','australia','v4']:
+        frame.locator('#cell-type').select_option(host)
+        expect(page).to_have_url(url+path+'/'+host,timeout=45000)
+        expect(frame.locator('#warning')).to_be_empty()
+        expect(zoom).to_have_value('0')
+        expect(frame.locator('#cell-controls nav button:visible')).to_have_text(['Клетка','Срез'])
+        expect(density).to_have_value('12')
+        frame.locator('#cross').click()
+        expect(frame.locator('#cell-plane')).to_be_visible()
+        frame.locator('#cell-plane').press('ArrowUp')
+        screenshot(page,host+'-section')
+        home.click()
+        wheel(200,20)
+        expect(density).to_be_hidden()
+        screenshot(page,host+'-pore')
+        wheel(200,6)
+        expect(density).to_be_visible()
+        screenshot(page,host+'-cytoplasm')
+        frame.locator('#mix').click()
+        assert parts.locator('input').count()>=3
+        density.press('End')
+        frame.locator('#dilute').click()
+        frame.locator('#hide-mix').click()
+        frame.locator('#reset').click()
+        expect(zoom).to_have_value('0')
     page.click('#earth-close')
     expect(page).to_have_url(url+'#physics')
     for w in [1440,1024,820]:
