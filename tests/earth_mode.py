@@ -276,6 +276,57 @@ def atlas(teacher):
     print('Earth II, both subject swipes, moving targets, comparison and branches OK', flush=True)
 
 
+def demo(browser):
+    path = '#physics/demo'
+    assets = ['demo.html', 'demo.js', 'demo-life.js', 'demo-optics.js', 'channel-mesh.js']
+    page = browser.new_page(viewport=dict(width=1024, height=768),
+                            has_touch=True, reduced_motion='reduce')
+    page.set_default_timeout(60000)
+    page.on('pageerror', lambda e: errors.append(str(e)))
+    for asset in assets:
+        assert page.request.get(url+'physics/earth/'+asset).status == 401
+    page.goto(url+path)
+    page.fill('[name=password]', 'teacher-test-90')
+    page.click('button[type=submit]:visible')
+    frame = page.locator('iframe[name=cell-demo-view]').element_handle().content_frame()
+    frame.wait_for_selector('#notice[hidden]', state='attached')
+    assert page.url == url+path
+    page.mouse.move(400, 320)
+    page.mouse.down()
+    page.mouse.move(548, 331)
+    page.mouse.up()
+    page.mouse.wheel(0, 100)
+    frame.wait_for_function('document.querySelector("#depth").valueAsNumber>0')
+    frame.get_by_text('Поверхность', exact=True).tap()
+    session = page.context.new_cdp_session(page)
+    for event,y in [('touchStart', 430), ('touchMove', 240), ('touchEnd', None)]:
+        session.send('Input.dispatchTouchEvent', dict(type=event,
+                     touchPoints=[dict(x=455, y=y)] if y else []))
+    assert float(frame.locator('#depth').input_value()) > 1
+    frame.get_by_text('Бислой', exact=True).tap()
+    expect(frame.locator('#depth')).to_have_value('2')
+    screenshot(page, 'bilayer')
+    frame.get_by_text('Изнутри', exact=True).tap()
+    expect(frame.locator('#depth')).to_have_value('3')
+    page.click('#earth-close')
+    expect(page).to_have_url(url+'#physics')
+    for w in [1440,1024,820]:
+        page.set_viewport_size(dict(width=w, height=900))
+        check_position(page)
+        expect(page.locator('#earth-atlas + #cell-demo')).to_be_visible()
+    page.goto(url+'#table')
+    expect(page.locator('#cell-demo')).to_be_hidden()
+    post(page, 'teacher/students', dict(firstName='Иван', lastName='Иванов',
+         password='demo-student-1', subjects=['chemistry']))
+    pupil = account(browser, 'student', 'demo-student-1', 820, 1180)
+    pupil.goto(url+path)
+    expect(pupil.locator('#cell-demo')).to_have_count(0)
+    for asset in assets:
+        assert pupil.request.get(url+'physics/earth/'+asset, headers=headers(pupil)).status == 403
+    assert not errors, errors
+    print('Cell demo, login, depth controls and permissions OK', flush=True)
+
+
 def exercise(browser):
     protected = ['atlas-mode.js', 'biosphere.js', 'solar.js', 'mitochondrion.js', 'cell-paths.js', 'atlas-mode.css',
                  'silk.js', 'images/silk-cloud.jpg', 'images/silk-noise.jpg',
@@ -437,7 +488,10 @@ def exercise(browser):
 try:
     with sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=os.getenv('CHROMIUM','/usr/bin/chromium'))
-        exercise(browser)
+        if os.getenv('CELL_DEMO_ONLY'):
+            demo(browser)
+        else:
+            exercise(browser)
         browser.close()
 finally:
     server.terminate()

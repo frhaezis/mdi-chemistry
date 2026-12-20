@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Клетка · science_sicktion</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#10162b;color:#f6f1ef;font:15px/1.35 system-ui;overflow:hidden}
+canvas{display:block;width:100vw;height:100dvh;touch-action:none;cursor:grab}
+canvas:active{cursor:grabbing}
+header,footer{position:absolute;left:0;right:0;display:flex;align-items:center;pointer-events:none;text-shadow:0 2px 6px #050818}
+header{top:0;padding:clamp(20px,4.7vh,65px) calc(clamp(22px,3.8vw,82px) + 52px) 7vh clamp(22px,3.8vw,82px);gap:8px;background:linear-gradient(#050a1c88,transparent)}
+b{font:500 17px system-ui;letter-spacing:-.7px;margin-right:auto}
+b small{font:10px system-ui;letter-spacing:.18em;color:#ffcfb5;margin-left:12px}
+button,input{pointer-events:auto;cursor:pointer;color:inherit;font:inherit;touch-action:manipulation}
+button{border:1px solid #fff4;background:#09132566;backdrop-filter:blur(15px);border-radius:50px}
+button:hover{background:#615b7280}
+header button{width:44px;height:44px;font:18px system-ui}
+footer{bottom:0;justify-content:center;flex-direction:column;padding:10vh 0 4vh;background:linear-gradient(transparent,#060c21cc);gap:16px}
+nav{display:flex;border-radius:32px;border:1px solid #fff3;background:#080e2299;backdrop-filter:blur(20px);padding:4px;pointer-events:auto}
+nav button{background:transparent;padding:10px 20px;border:0;backdrop-filter:none}
+button[aria-current=true]{background:#ffe0cc;color:#241e2e}
+#depth{position:absolute;right:clamp(12px,4vw,85px);top:33vh;height:34vh;writing-mode:vertical-lr;accent-color:#ffd9c7;width:16px;touch-action:none}
+#notice{position:absolute;top:45%;text-align:center;width:100%;padding:0 10%;pointer-events:none}
+#touch{display:none}
+@media(pointer:coarse){#touch{display:block}#mouse{display:none}}
+@media(max-width:890px){header button{width:40px;height:40px}nav button{padding:10px 12px}footer{font-size:13px}}
+@media(max-width:520px){header{padding-right:70px}header button{width:34px;height:34px}b{font-size:15px}b small{display:none}nav button{padding:10px 2vw;font-size:3.25vw}footer{font-size:12px}}
+@media(max-height:540px){header{padding-top:12px}footer span{display:none!important}}
+</style>
+<canvas aria-label="Объёмная модель животной клетки и плазматической мембраны"></canvas>
+<header><b>science_sicktion <small>ДЕМО</small></b><button id="reset" aria-label="Начать сначала" title="Начать сначала">↺</button><button id="play"></button></header>
+<input id="depth" type="range" min="0" max="3" step=".001" value="0" aria-label="Глубина погружения">
+<footer>
+<span id="mouse">Тяните мышью для обзора · Крутите колесо для погружения</span>
+<span id="touch">В сторону — обзор · Вверх — погружение</span>
+<nav aria-label="Остановки"><button>Клетка</button><button>Поверхность</button><button>Бислой</button><button>Изнутри</button></nav>
+</footer>
+<div id="notice" role="status">Загружаю клетку…</div>
+<script type="module" src="demo.js"></script>
+</html>

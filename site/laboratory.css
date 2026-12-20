@@ -109,7 +109,7 @@ dialog.earth-mode{inset:0;margin:0;width:100%;height:100dvh;max-height:none;max-
   .earth-open{margin-left:0}
   .top-inner:has(.earth-open:not([hidden])) .subject-brand img{width:clamp(140px,20vw,185px)}
 }
-@media(max-width:810px){
+@media(max-width:890px){
   .top-inner:has(.earth-open:not([hidden])) nav :is(a,.subject-locked){padding-inline:7px;gap:4px}
   .top-inner:has(.earth-open:not([hidden])) .account-nav{font-size:.84rem;padding-inline:9px}
 }
@@ -123,3 +123,7 @@ dialog.earth-mode{inset:0;margin:0;width:100%;height:100dvh;max-height:none;max-
 @media(prefers-reduced-motion:reduce){.earth-open svg{transition:none}}
 #earth-atlas{color:#8ce4d4;border-color:#76c7bb77;background:#122932}
 @media(max-width:690px){.top-inner:has(#earth-atlas:not([hidden])) nav{max-width:calc(100% - 112px)}#earth-open{margin-right:0}}
+
+#cell-demo{width:auto;padding-inline:11px;border-radius:22px;font:500 14px/1 system-ui;color:#ffd9c8;border-color:#ffc1a369}
+@media(max-width:890px){#cell-demo{font-size:12px;padding-inline:7px}}
+@media(max-width:690px){#earth-open,#earth-atlas{margin-right:0}}
