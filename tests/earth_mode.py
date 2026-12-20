@@ -279,7 +279,7 @@ def atlas(teacher):
 def demo(browser):
     path = '#physics/demo'
     assets = ['demo.html', 'demo.js', 'demo-life.js', 'demo-optics.js', 'mito-studio.js',
-              'demo-blender.js', 'mito.bin', 'cell-v2.bin', 'channel-mesh.js']
+              'demo-blender.js', 'mito.bin', 'mito-v2.bin', 'cell-v2.bin', 'channel-mesh.js']
     page = browser.new_page(viewport=dict(width=1024, height=768),
                             has_touch=True, reduced_motion='reduce')
     page.set_default_timeout(60000)
@@ -289,7 +289,7 @@ def demo(browser):
         assert page.request.get(url+'physics/earth/'+asset).status == 401
     downloads = []
     page.on('response', lambda response: downloads.append((response.url.split('/')[-1], response.status))
-            if response.url.endswith(('/mito.bin','/cell-v2.bin','/cell.bin')) else None)
+            if response.url.endswith(('/mito.bin','/mito-v2.bin','/cell-v2.bin','/cell.bin')) else None)
     page.goto(url+path)
     page.fill('[name=password]', 'teacher-test-90')
     page.click('button[type=submit]:visible')
@@ -346,6 +346,29 @@ def demo(browser):
     expect(frame.locator('#inner')).to_have_value('0')
     frame.locator('#reset').tap()
     expect(frame.locator('[data-view="whole"]')).to_have_attribute('aria-pressed','true')
+    second=frame.locator('#mito + #mito-v2')
+    expect(second).to_have_text('M-v2')
+    second.tap()
+    expect(second).to_have_attribute('aria-pressed','true',timeout=30000)
+    expect(page).to_have_url(url+path+'/mito-v2')
+    expect(frame.locator('#play')).to_have_attribute('title','Включить изгиб')
+    screenshot(page,'m-v2-front')
+    frame.locator('#play').tap()
+    expect(frame.locator('#play')).to_have_attribute('title','Остановить изгиб')
+    frame.locator('#play').tap()
+    frame.locator('[data-view="neck"]').tap()
+    expect(plane).to_be_visible()
+    screenshot(page,'m-v2-neck')
+    studio.tap()
+    expect(studio).to_have_attribute('aria-pressed','true')
+    expect(plane).to_be_hidden()
+    frame.locator('[data-view="slice"]').tap()
+    expect(plane).to_be_visible()
+    second.tap()
+    expect(second).to_have_attribute('aria-pressed','true')
+    expect(plane).to_be_hidden()
+    frame.locator('#outer').press('Home')
+    expect(frame.locator('#outer').locator('..').locator('output')).to_have_text('0%')
     v2.tap()
     expect(page).to_have_url(url+path)
     expect(v2).to_have_attribute('aria-pressed','true')
@@ -368,7 +391,7 @@ def demo(browser):
     frame.get_by_text('Клетка', exact=True).tap()
     expect(v2).to_be_visible(timeout=30000)
     expect(v2).to_have_attribute('aria-pressed','true')
-    assert downloads == [('cell-v2.bin',200), ('mito.bin',200)], downloads
+    assert downloads == [('cell-v2.bin',200), ('mito.bin',200), ('mito-v2.bin',200)], downloads
     page.click('#earth-close')
     expect(page).to_have_url(url+'#physics')
     for w in [1440,1024,820]:

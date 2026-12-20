@@ -1,8 +1,9 @@
 """Generate studio geometry in µm. Run from repo root with Python 3.12,
-numpy, scipy, scikit-image, fast-simplification and libigl.
+numpy, scipy, scikit-image, fast-simplification and libigl. Pass --v2 for M-v2.
 An outer envelope surrounds a matrix whose surface folds inward at each
 junction. Extract just two surfaces. No separate objects for cristae.
 """
+import argparse
 import gzip
 from pathlib import Path
 import struct
@@ -15,6 +16,7 @@ import fast_simplification
 import igl
 from igl.copyleft.cgal import remesh_self_intersections
 
+V2 = False
 STEP = .006
 ORIGIN = np.array([256,84,84])
 L, R = 1.36, .384
@@ -72,9 +74,103 @@ def volume(seed):
     return outer,matrix
 
 
+def folded_volume(seed):
+    """Thin lamellar pockets in groups, sometimes facing one another."""
+    rng=np.random.default_rng(seed)
+    x,y,z=[(np.arange(n*2,dtype='f')-n)*STEP for n in ORIGIN]
+    x,y,z=x[:,None,None],y[None,:,None],z[None,None,:]
+    outer=wall(x,y,z)
+    gap=.023
+    matrix=outer-gap
+    unpierced=matrix.copy()
+    # Local groups follow the bend, leaving wider bays for the nucleoids.
+    groups=[(-1.203,5,.064,.30),(-.824,6,.067,-.55),(-.324,6,.064,.45),
+            (.089,5,.076,-.26),(.54,5,.061,.9),(.93,5,.065,-.43)]
+    paths=[]
+    for start,n,spacing,azimuth in groups:
+        for i in range(n):
+            base=start+spacing*i+rng.uniform(-.003,.003)
+            sel=np.abs(x[:,0,0]-base)<.055
+            pair=(i==1 or (i==4 and n==6))
+            angle=azimuth+.15*(i-n/2)+rng.uniform(-.16,.16)+pi*(i%2)
+            r=np.sqrt((R-gap)**2-max(0,abs(base)-L+R)**2)
+            for side in range(1+int(pair)):
+                a=angle+side*pi
+                u=y*cos(a)+z*sin(a)
+                v=z*cos(a)-y*sin(a)
+                tip=r*.87
+                depth=r*(rng.uniform(.53,.82) if pair else rng.uniform(1.02,1.76))
+                width=r*rng.uniform(.55,.88)
+                phase=rng.uniform(-pi,pi)
+                t=(tip-u)/depth
+                # A shallow flared pouch closes smoothly around the rim.
+                across=v-r*.115*sin(4*t+phase)
+                def centre(u,v):
+                    return (base+.007*sin(9*u+5*v+phase)+.005*cos(18*v-8*u+phase)
+                            +.002*sin(31*u+24*v+phase))
+                mid=centre(u,v)
+                ellipse=(2*t-1)**2+(across/width)**2*(1+.22*cos(t*8+phase))
+                half=.0097*(1+.12*sin(14*u-16*v+phase)+.07*cos(24*u+10*v+phase))
+                dx=x[sel]-mid
+                fold=np.minimum(.078*(1-ellipse),half-np.abs(dx))
+                fold=np.minimum(fold,outer[sel]-gap-.018)
+                unpierced[sel]=np.minimum(unpierced[sel],-fold)
+                tube=.0105-np.sqrt(dx*dx+(across*.27)**2)
+                tube=np.minimum(tube,u-(tip-.048))
+                fold=np.maximum(fold,tube)+np.maximum(.011-abs(fold-tube),0)**2/.044
+                matrix[sel]=np.minimum(matrix[sel],-fold)
+                # Sample the path from the intermembrane space into this pocket.
+                U=np.linspace(r+.008,tip-depth*.6,90)
+                V=r*.115*sin(4*(tip-U)/depth+phase)
+                paths.append(curve(centre(U,V),U*cos(a)-V*sin(a),U*sin(a)+V*cos(a)))
+    count=len(paths)
+    assert label(unpierced<0)[1]==count+1
+    matrix=gaussian_filter(matrix,1.02)
+    assert label(matrix<0)[1]==1 and label(matrix>=0)[1]==1
+    print(count,'lumina, all connected to the intermembrane space')
+    return outer,matrix,np.vstack(paths)
+
+
+def curve(x,y,z):
+    # Shear neighbouring folds together, then roll and curve the long axis.
+    x=x+.035*sin(6*y+2.6*x+.67)*cos(5*z)+.017*sin(11*z-4*y+5*x)+.009*cos(23*y+14*z+9*x)+.004*cos(39*y-23*z+6*x)
+    x+=.19*y*sin(3.2*x-.45)+.075*z*cos(4.5*x)
+    a=.47*sin(2.5*x-.8)+.20*x
+    v,w=y*cos(a)-z*sin(a),y*sin(a)+z*cos(a)
+    k=.96+.063*cos(5.1*x-.75)+.023*sin(8.7*x+.83)+.013*cos(12*v+4*w+6*x)
+    y=k*v-.176*cos(2.7*x-.45)+.041*sin(3.4*x+.6)
+    z=k*w+.079*sin(x*3.1+.2)+.014*cos(x*9+v*7)
+    return np.stack((x,y,z),axis=-1)
+
+
+def contents(matrix,sample):
+    # Reserve 3 matrix sites for compact nucleoids and 440 for mitoribosomes.
+    from scipy.ndimage import distance_transform_edt
+    radius=distance_transform_edt(matrix>0)*STEP
+    clearance=map_coordinates(radius,(sample/STEP+ORIGIN).T,order=1)
+    centers=[]
+    for target in (-.43,.45,.85):
+        candidates=sample[(clearance>.042)&(abs(sample[:,0]-target)<.14)]
+        centers.append(candidates[np.argmax(candidates[:,2])])
+    free=np.ones(len(sample),bool)
+    for c in centers:
+        free&=np.linalg.norm(sample-c,axis=1)>.058
+    ribo=[]
+    for p in sample[free&(clearance>.020)&(clearance<.033)]:
+        if ribo and np.min(np.linalg.norm(np.array(ribo)-p,axis=1))<.037:
+            continue
+        ribo.append(p)
+        if len(ribo)==440:
+            break
+    assert len(ribo)==440
+    return np.vstack((centers,ribo,sample[free&(clearance>.010)][:24000]))
+
+
 def bend(points):
     # Apply one continuous deformation to both membranes. A future instance
     # can change the centreline and number/placement of folds independently.
+    if V2:
+        return curve(*points.T)
     x,y,z=points.T
     x=x+.054*sin(8*y+3*x+.67)*cos(6*z)+.025*sin(14*z-4*y+5*x)+.012*cos(24*y+16*z+10*x)+.005*cos(39*y-23*z+6*x)
     a=.56*sin(2.5*x-.8)+.22*x
@@ -156,9 +252,18 @@ def mesh(field,budget,inner):
 
 
 if __name__=='__main__':
-    outer,matrix=volume(391)
+    parser=argparse.ArgumentParser()
+    parser.add_argument('--v2',action='store_true')
+    V2=parser.parse_args().v2
+    if V2:
+        STEP=.004
+        ORIGIN=np.array([366,106,106])
+        OUT=OUT.with_name('mito-v2.bin')
+        outer,matrix,paths=folded_volume(451)
+    else:
+        outer,matrix=volume(391)
     a,v1,f1=mesh(outer,37000,False)
-    b,v2,f2=mesh(matrix,298000,True)
+    b,v2,f2=mesh(matrix,404000 if V2 else 298000,True)
     overlap=remesh_self_intersections(np.vstack((v1,v2)),np.vstack((f1,f2+len(v1))),
                                       detect_only=True,first_only=True)[2]
     assert not len(overlap)
@@ -166,6 +271,12 @@ if __name__=='__main__':
     rng=np.random.default_rng(855)
     sample=rng.uniform(-1,1,(64000,3))*[L,R,R]
     free=map_coordinates(matrix,(sample/STEP+ORIGIN).T,order=1)>.014
-    specks=np.rint(bend(sample[free][:11000])*20000).astype('<i2')
+    points=contents(matrix,sample) if V2 else sample[free][:11000]
+    specks=np.rint(bend(points)*20000).astype('<i2')
+    if V2:
+        # Check the final quantised surfaces, after any local mesh repair.
+        assert np.all(igl.fast_winding_number(v1,f1,paths)>.5)
+        assert np.all(igl.fast_winding_number(v2,f2,paths)<.5)
+        assert np.all(igl.fast_winding_number(v2,f2,specks.astype(float)/20000)>.5)
     OUT.write_bytes(gzip.compress(b'MIT2'+a+b+specks.tobytes(),compresslevel=6,mtime=0))
     print('Verified two disjoint closed surfaces.',OUT.stat().st_size,'bytes')

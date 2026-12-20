@@ -25,7 +25,8 @@ range.oninput=()=>dive(range.valueAsNumber);
 function play(){
   const active=showStudio?studioLive:running;
   $('#play').textContent=active?'Ⅱ':'▷';
-  $('#play').title=showStudio?(active?'Остановить вращение':'Автовращение'):
+  $('#play').title=showStudio&&studio.dynamic?(active?'Остановить изгиб':'Включить изгиб'):
+    showStudio?(active?'Остановить вращение':'Автовращение'):
     running?'Приостановить движение':'Возобновить движение';
   $('#play').setAttribute('aria-label',$('#play').title);
 }
@@ -43,7 +44,7 @@ function distance(){
   return Math.hypot(a.x-b.x,a.y-b.y);
 }
 canvas.onpointerdown=e=>{
-  if(showStudio)stopStudio();
+  if(showStudio&&!studio.dynamic)stopStudio();
   canvas.setPointerCapture(e.pointerId);
   points.set(e.pointerId,{x:e.clientX,y:e.clientY});
 };
@@ -108,22 +109,23 @@ function start(){
     requested=id;
     $('#warning').textContent='';
     if(!jobs.has(id)){
-      const job=id==='mito'
-        ?import('./mito-studio.js').then(m=>m.createStudio(renderer,scaleBar))
+      const job=id!=='v2'
+        ?import('./mito-studio.js').then(m=>m.createStudio(renderer,scaleBar,id))
         :import('./demo-blender.js').then(m=>m.blenderWorld());
       jobs.set(id,job);
       job.catch(()=>jobs.delete(id));
     }
     button.setAttribute('aria-busy','true');
-    $('#notice').textContent=id==='mito'?'Загружаю митохондрию…':'Загружаю клетку…';
+    $('#notice').textContent=id!=='v2'?'Загружаю митохондрию…':'Загружаю клетку…';
     $('#notice').hidden=false;
     try{
       const model=await jobs.get(id);
       if(id!==requested)return;
-      showStudio=id==='mito';
+      showStudio=id!=='v2';
       if(showStudio){
         studio=model;
-        studio.invalidate();
+        studio.activate();
+        studioLive=studio.dynamic&&!reduced;
       }else{
         cell=model;
         mem??=membraneWorld();
@@ -135,7 +137,7 @@ function start(){
       canvas.setAttribute('aria-label',showStudio?'Митохондрия в 3D':'Клетка и плазматическая мембрана');
       for(const b of choices)b.setAttribute('aria-pressed',b===button);
       if(window.frameElement){
-        const route=showStudio?'#physics/demo/mito':'#physics/demo';
+        const route=showStudio?'#physics/demo/'+id:'#physics/demo';
         parent.history.replaceState(null,'',route);
       }
       dirty=true;
@@ -233,7 +235,8 @@ function start(){
     }
     lensPass.finish(blend);dirty=false;
   }
-  select($(new URLSearchParams(location.search).get('mode')==='mito'?'#mito':'#v2'));
+  const mode=new URLSearchParams(location.search).get('mode');
+  select(choices.find(b=>b.id===mode)||$('#v2'));
   renderer.setAnimationLoop(draw);
 }
 try{start()}catch(e){
