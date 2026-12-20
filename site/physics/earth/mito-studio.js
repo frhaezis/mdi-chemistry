@@ -1,3 +1,4 @@
+import {processFor} from './processes.js';
 import {specimens} from './specimens.js';
 import * as T from '../../engine/three.module.min.js';
 import {sequence} from './demo-optics.js';
@@ -438,7 +439,9 @@ export async function createStudio(renderer,scaleBar,id){
     }
     return buildMito(await surfaces(id),group,uniforms,random);
   }
-  const {film,scatter}=await build();
+  const {film,scatter,axes}=await build();
+  const animate=processFor(id,group,uniforms,axes);
+  const phase=$('#phase');
   const section=$('#section-plane'),help=$('#studio-help');
   const hint='Тяните для вращения · Колесо или два пальца для приближения';
   let dirty=true,magnification=1;
@@ -470,17 +473,21 @@ export async function createStudio(renderer,scaleBar,id){
     movePlane();
     help.textContent=info?info[1]:slice?'Ползунок справа смещает плоскость сечения':hint;
     uniforms.slice.value=slice;
-    if(slice)uniforms.elapsed.value=0;
+    if(!animate&&slice)uniforms.elapsed.value=0;
     outer.value=nucleus?(slice?100:61):info?(slice?100:overviewOpacity(id)):er||golgi?100:slice?88:58;
     inner.value=id==='mito-v2'&&!slice?61:100;
+    if(!slice&&id==='ribosome')outer.value=64;
+    if(!slice&&['lysosome','endosome','peroxisome'].includes(id))outer.value=47;
+    if(!slice&&id==='proteasome'){outer.value=66;inner.value=66}
     offset.set(0,0);
     magnification=1;
     if(['centriole','centrosome','cytoskeleton','cilium','endosome'].includes(id))magnification=.84;
-    if(['chromatin','actin','filament','membrane','microtubule'].includes(id))magnification=Math.min(1.38,1.08*Math.max(1,innerWidth/innerHeight));
+    if(['chromatin','actin','filament'].includes(id))magnification=Math.min(1.38,1.08*Math.max(1,innerWidth/innerHeight));
     if(info){
       const tilt=id==='pore' ? 1.13 : id==='cilium' ? .32 : id==='membrane' ? .49 : .27;
       const start=slice&&id==='centriole'?[-.87,-.41,0]:slice&&id==='cilium'?[-.37,-.32,0]:[slice?0:tilt,slice?0:-.34,.08];
       orientation.setFromEuler(new T.Euler(...start,'ZXY'));
+      if(id==='ribosome')orientation.setFromEuler(new T.Euler(.08,-.06,.04));
     }else if(er)orientation.setFromEuler(new T.Euler(slice?0:-.13,slice?0:-.18,.06,'ZXY'));
     else orientation.setFromEuler(new T.Euler(slice?0:golgi ? .32 : -.32,slice?0:golgi?-.21:.05,
       golgi?(slice?0:.06):.105,'ZXY'));
@@ -511,9 +518,15 @@ export async function createStudio(renderer,scaleBar,id){
   const gl=renderer.getContext();
   let fence=null,submitted=0,nextMotion=0,pendingTime=0;
   return {
-    specimen:info?id:null,turntable:!!info,
+    specimen:info?id:null,turntable:!!info&&!animate,
     // All studios share controls. Only the selected scene binds handlers.
     activate(){
+      $('#translation').hidden=id!=='ribosome';
+      phase.oninput=()=>{
+        uniforms.elapsed.value=phase.valueAsNumber/100;
+        pendingTime=0;
+        dirty=true;
+      };
       section.max=info?(nucleus?1930:nm):er?3100:golgi?550:350;
       section.min=-section.max;
       section.step=nm<100 ? .1 : 1;
@@ -540,7 +553,7 @@ export async function createStudio(renderer,scaleBar,id){
       noise.dispose();
     },
     invalidate(){dirty=true},
-    reset(){view('whole')},turn,pan,zoom,
+    reset(){uniforms.elapsed.value=0;pendingTime=0;view('whole')},turn,pan,zoom,
     focus(x,y){
       if(magnification>2.6){magnification=1;offset.set(0,0);dirty=true;return}
       pan(innerWidth*.5-x,innerHeight*.46-y);
@@ -570,19 +583,28 @@ export async function createStudio(renderer,scaleBar,id){
       uniforms.elapsed.value+=pendingTime;
       pendingTime=0;
       submitted=now;
-      if(info&&auto)orientation.premultiply(turnBy.setFromAxisAngle(group.up,dt*.105));
+      if(animate){
+        const caption=animate(uniforms.elapsed.value);
+        if(help.textContent!==caption)help.textContent=caption;
+        if(id==='ribosome'){
+          const ticks=Math.floor(uniforms.elapsed.value*100+1e-6)%2500;
+          phase.value=ticks;
+          phase.nextElementSibling.textContent=(Math.floor(ticks/250)+1)+' / 10';
+        }
+      }else if(info&&auto)orientation.premultiply(turnBy.setFromAxisAngle(group.up,dt*.105));
       group.quaternion.copy(orientation);
       const w=innerWidth,h=innerHeight,aspect=w/h;
       const span=info?(nucleus?Math.max(5.95,4.85/aspect):Math.max(3.12,2.7/aspect)):er?Math.max(8.9,8.0/aspect):golgi?Math.max(2.07,2.50/aspect):Math.max(2.35,3.32/aspect);
       const distance=span/(2*Math.tan(Math.PI/15));
       uniforms.pixels.value=renderer.domElement.height*.5;
       camera.position.z=distance;
-      camera.zoom=magnification;
+      const compact=innerWidth<=1150&&innerHeight>540&&innerWidth>730;
+      camera.zoom=magnification*(compact?.87:1);
       if(er){
         group.position.set(-.66,.52,0).applyQuaternion(orientation);
         group.position.z=0;
       }
-      camera.setViewOffset(w,h,-w*offset.x,h*(.04-offset.y),w,h);
+      camera.setViewOffset(w,h,-w*offset.x,h*((compact?.012:.04)-offset.y),w,h);
       uniforms.plane.value=distance;
       scaleBar(distance,nm,camera.projectionMatrix.elements[5]);
       renderer.setRenderTarget(null);
@@ -610,8 +632,10 @@ function golgiData(){
     .catch(error=>{golgiJob=null;throw error});
 }
 
-export async function populateCell(scene,texture){
-  const [[outside,inside],[{buildGolgi},data]]=await Promise.all([surfaces('mito-cell'),golgiData()]);
+export async function populateCell(scene,texture,v4=false){
+  const [[outside,inside],[{buildGolgi},data],extra]=await Promise.all([
+    surfaces('mito-cell'),golgiData(),v4?Promise.all([import('./cell-v4.js'),bufferFor('er')]):null
+  ]);
   const entries=[];
   function place(group,phase){
     scene.add(group);
@@ -620,7 +644,14 @@ export async function populateCell(scene,texture){
     entries.push({group,uniforms,phase});
     return uniforms;
   }
-  placements.forEach(([x,y,z,dx,dy,dz,radius,roll],i)=>{
+  const sites=v4?placements.concat([
+    [3.67,1,-.28,.95,-.39,1.05,.67,0],
+    [-3.1,-1.47,.61,.67,-.47,1.19,.67,0],
+    [2.24,-1.42,-1.83,1.38,.83,.3,.67,0],
+    [-.1,-.21,2.82,1.86,.58,-.32,.67,0],
+    [-2.7,.1,-2.05,1.21,.86,-.24,.67,0]
+  ]):placements;
+  sites.forEach(([x,y,z,dx,dy,dz,radius,roll],i)=>{
     const group=new T.Group(),axis=new T.Vector3(dx,dy,dz);
     group.position.set(x,y,z);
     group.scale.set(axis.length()/2.72,radius,radius);
@@ -647,10 +678,17 @@ export async function populateCell(scene,texture){
   golgi.pixels={value:1};
   golgi.shell.value=1;golgi.lining.value=1;
   const {scatter}=buildGolgi(data,stack,golgi);
+  let population;
+  if(extra){
+    const [{community},reticulum]=extra;
+    population=community(place,reticulum,entries.slice(0,sites.length),stack,golgi);
+  }
   const point=new T.Vector3();
   return {
+    controls:population?.controls,
     anchor:entries[0].group.position,
     update(camera,time,cutDepth,height){
+      population?.update(time,cutDepth,height);
       golgi.pixels.value=height*.5;
       if(scatter)scatter.visible=cutDepth>0;
       for(const {group,uniforms,phase} of entries){
@@ -658,7 +696,7 @@ export async function populateCell(scene,texture){
         uniforms.plane.value=distance;
         uniforms.elapsed.value=time+phase;
         uniforms.section.value=cutDepth-distance;
-        uniforms.slice.value=cutDepth>0&&cutDepth>distance-1.6;
+        uniforms.slice.value=cutDepth>0&&(v4||cutDepth>distance-1.6);
       }
     }
   };

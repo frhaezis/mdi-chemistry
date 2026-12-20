@@ -3,7 +3,7 @@ import {immersion,clock} from './demo-optics.js';
 
 // See scripts/export-cell.py. Merge surfaces of the same material into one
 // draw call. Rebuild the closed rows and keep the two baked light channels.
-function unpack(buffer,v3){
+function unpack(buffer,v3,v4){
   const view=new DataView(buffer);
   if(view.getUint32(0)!==0x53534331)throw Error('Cell bundle version');
   const batches=new Map(),decode=new TextDecoder();
@@ -27,6 +27,7 @@ function unpack(buffer,v3){
   texture.generateMipmaps=true;texture.needsUpdate=true;
   const groups=[];
   for(const [name,parts] of batches){
+    if(v4&&!['skin','tissue','actin','branch','sugar'].includes(name))continue;
     if(v3&&['outer','crista','boundary','golgi'].includes(name))continue;
     const count=parts.reduce((s,p)=>s+p.data.length/4,0);
     const positions=new Float32Array(count*3),values=new Float32Array(count*2);
@@ -259,12 +260,12 @@ async function loadCell(){
   return response.arrayBuffer();
 }
 
-export async function blenderWorld(v3){
+export async function blenderWorld(v3,v4=false){
   cellData??=loadCell().catch(error=>{cellData=null;throw error});
-  const {groups,texture}=unpack(await cellData,v3);
+  const {groups,texture}=unpack(await cellData,v3,v4);
   const scene=new T.Scene(),cell=new T.Group(),inside=new T.Scene();
   scene.add(cell);
-  inside.background=new T.Color(0x080a11);
+  inside.background=new T.Color(v4?0x101523:0x080a11);
   const target=new T.WebGLRenderTarget(1,1,{depthTexture:new T.DepthTexture(1,1)});
   const pixel={value:new T.Vector2()},clip={value:new T.Vector2()};
   const shared={pixel,clip,cutDepth:{value:0},focus:{value:0},stage:immersion,field:{value:texture},
@@ -304,11 +305,15 @@ export async function blenderWorld(v3){
       object.renderOrder=name==='outer'?3:2;
     }
     if(fibre)mat.depthTest=false;
+    if(v4&&outside){
+      mat.uniforms.cutDepth={value:0};
+      if(fibre)mat.uniforms.opacity.value=.055;
+    }
     if(name==='skin')skin=object;
     (name==='tissue'?scene:outside||isFilm?cell:inside).add(object);
   }
-  const organelles=v3?await (await import('./mito-studio.js')).populateCell(inside,texture):null;
-  return {scene,cell,skin,anchor:organelles?.anchor,prepare(renderer,camera,focus,depth){
+  const organelles=v3?await (await import('./mito-studio.js')).populateCell(inside,texture,v4):null;
+  return {scene,cell,skin,controls:organelles?.controls,anchor:organelles?.anchor,prepare(renderer,camera,focus,depth){
     shared.focus.value=focus;
     shared.cutDepth.value=depth;
     inside.quaternion.copy(cell.quaternion);

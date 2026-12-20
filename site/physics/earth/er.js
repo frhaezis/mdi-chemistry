@@ -27,6 +27,9 @@ const fragment=`
   varying float shadow;
   uniform highp sampler3D grain;
   uniform float shell,lining,plane,section;
+  #ifdef CELL
+    uniform float envelope;
+  #endif
   uniform bool slice;
   float noise3(vec3 p){return texture(grain,p/64.).r-.5;}
   void main(){
@@ -69,7 +72,17 @@ const fragment=`
       c+=gold*(glint*.27+rim*.29)+ice*(rim*.16+.055);
       c*=1.-.49*shadow;
       if(!gl_FrontFacing)c=c*.34+vec3(.049,.028,.052);
-      #ifdef ISOLATED
+      #ifdef CELL
+        // The rose and plum domains of the v3 nucleus, on the porous ER mesh.
+        float domains=.66*noise3(P*5.)+.6*noise3(P*15.)+.49*noise3(P*26.)+.46*high;
+        vec3 rose=mix(vec3(.426,.226,.389),vec3(.913,.599,.577),smoothstep(-.38,.38,domains));
+        rose*=.58+.56*sun+.23*high;
+        rose+=vec3(.36,.26,.33)*rim+.24*glint;
+        c=mix(rose,c,er);
+        float coat=envelope*clamp(.62+.31*rim+.32*domains,.38,1.);
+        if(!gl_FrontFacing||r<1.91)coat*=.16;
+        alpha=mix(coat,shell,er);
+      #elif defined(ISOLATED)
         alpha=gl_FrontFacing?shell:shell*.56;
         c=mix(c,vec3(.39,.19,.32),.47*(1.-smoothstep(1.87,1.944,r)));
       #else
@@ -103,7 +116,7 @@ export function buildER(buffer,group,uniforms,isolated=false){
   body.setIndex(new T.BufferAttribute(new Uint32Array(buffer,16+n*8,triangles*3),1));
   body.computeVertexNormals();
   const sites=new Float32Array(buffer,16+n*8+triangles*12,count*3);
-  const paint=defines=>new T.ShaderMaterial({defines:isolated?{...defines,ISOLATED:1}:defines,uniforms,vertexShader:vertex,fragmentShader:fragment,
+  const paint=defines=>new T.ShaderMaterial({defines:uniforms.envelope?{...defines,CELL:1}:isolated?{...defines,ISOLATED:1}:defines,uniforms,vertexShader:vertex,fragmentShader:fragment,
     transparent:true,depthWrite:true,side:T.DoubleSide});
   const shell=new T.Mesh(body,paint({}));
   const bead=new T.IcosahedronGeometry(.021,0);
@@ -132,5 +145,5 @@ export function buildER(buffer,group,uniforms,isolated=false){
   }
   pore.renderOrder=2;
   group.add(shell,ribosomes,pore);
-  return {scatter:ribosomes};
+  return {scatter:ribosomes,shell,pore,axes};
 }

@@ -280,7 +280,7 @@ def demo(browser):
     path = '#physics/demo'
     assets = ['demo.html', 'demo.js', 'demo-life.js', 'demo-optics.js', 'mito-studio.js',
               'nucleus.bin', 'nuclear.js', 'specimens.js', 'specimen-art.js', 'organelles.js', 'skeleton.js',
-              'demo-blender.js', 'er.js', 'er.bin', 'golgi.js', 'golgi.bin', 'mito-cell.bin', 'mito-v2.bin', 'cell-v2.bin', 'channel-mesh.js']
+              'demo-blender.js', 'cell-v4.js', 'processes.js', 'er.js', 'er.bin', 'golgi.js', 'golgi.bin', 'mito-cell.bin', 'mito-v2.bin', 'cell-v2.bin', 'channel-mesh.js']
     page = browser.new_page(viewport=dict(width=1024, height=768),
                             has_touch=True, reduced_motion='reduce')
     page.set_default_timeout(60000)
@@ -395,7 +395,7 @@ def demo(browser):
     catalog=frame.locator('#catalog')
     expect(catalog).to_be_visible()
     models=catalog.locator('[data-model]').evaluate_all('(items)=>items.map(x=>x.dataset.model)')
-    assert len(set(models)) == len(models) == 28
+    assert len(set(models)) == len(models) == 29
     frame.locator('#dismiss').tap()
     for name in ['centrosome','lysosome','chromosome']:
         library.tap()
@@ -464,6 +464,49 @@ def demo(browser):
     expect(v2).to_be_visible(timeout=30000)
     expect(v2).to_have_attribute('aria-pressed','true')
     assert sorted(downloads) == [(f,200) for f in ['cell-v2.bin','er.bin','golgi.bin','mito-cell.bin','mito-v2.bin','nucleus.bin']], downloads
+    v4 = frame.locator('#v4')
+    v4.tap()
+    expect(page).to_have_url(url+path+'/v4',timeout=45000)
+    density = frame.locator('#density')
+    expect(density).to_have_value('12')
+    screenshot(page,'cell-v4')
+    density.press('End')
+    frame.locator('#mix').tap()
+    parts=frame.locator('#parts')
+    expect(parts.get_by_role('slider',name='Лизосома')).to_have_value('100')
+    parts.get_by_role('slider',name='Лизосома').press('Home')
+    expect(parts.get_by_role('slider',name='Рибосомы')).to_have_value('100')
+    screenshot(page,'cell-v4-dense')
+    frame.locator('#dilute').tap()
+    expect(density).to_have_value('12')
+    frame.locator('#hide-mix').tap()
+    frame.locator('#cross').tap()
+    expect(frame.locator('#cell-plane')).to_be_visible()
+    screenshot(page,'cell-v4-cut')
+    frame.locator('#cell-plane').press('ArrowUp')
+    frame.locator('#mix').tap()
+    parts.get_by_role('button',name='Рибосомы').tap()
+    expect(page).to_have_url(url+path+'/ribosome')
+    expect(frame.locator('#composition')).to_be_hidden()
+    help_text=frame.locator('#studio-help')
+    expect(help_text).to_contain_text('тРНК')
+    screenshot(page,'translation')
+    frame.locator('#play').tap()
+    frame.wait_for_function('t=>document.querySelector("#studio-help").textContent!==t',
+                            arg=help_text.text_content(),timeout=45000)
+    frame.locator('#play').tap()
+    frame.locator('#phase').press('End')
+    expect(help_text).to_contain_text('Стоп-кодон')
+    expect(frame.locator('#play')).to_have_attribute('title','Включить движение')
+    frame.locator('#phase').press('Home')
+    expect(help_text).to_contain_text('тРНК')
+    v4.tap()
+    expect(frame.locator('#cell-plane')).to_have_value('-63')
+    expect(density).to_have_value('12')
+    frame.get_by_text('Бислой', exact=True).tap()
+    expect(density).to_be_hidden()
+    home.tap()
+    expect(density).to_be_visible()
     page.click('#earth-close')
     expect(page).to_have_url(url+'#physics')
     for w in [1440,1024,820]:

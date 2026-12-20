@@ -136,5 +136,5 @@ export function atelier(group,uniforms,seed=851,span=1){
     }
     batches.clear();tubes.clear();
   }
-  return {random,range,direction,ball,pick,bead,mesh,blob,tube,finish};
+  return {random,range,direction,ball,pick,bead,mesh,blob,tube,paint,finish};
 }

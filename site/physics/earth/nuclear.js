@@ -33,7 +33,13 @@ export function nuclearInterior(group,uniforms,isolated){
   const {tube,range,direction,ball,bead,pick,blob}=a;
   const layer=isolated?2:0;
   const center=V(-.34,.16,-.15);
-  nucleolus(a,center,.49,false);
+  if(uniforms.envelope){
+    center.z=.44;
+    a.blob(center,V(.51,.48,.5),0x652847,0,.13);
+  }
+  nucleolus(a,center,uniforms.envelope?.59:.49,false);
+  a.finish();
+  const startInterior=group.children.length;
   // Fine, irregular filaments underneath the inner nuclear membrane.
   for(let i=0;i<114;i++){
     const start=direction(),u=direction().cross(start).normalize(),v=u.clone().cross(start);
@@ -65,8 +71,10 @@ export function nuclearInterior(group,uniforms,isolated){
     for(let j=2;j<loop.length;j+=4)bead(loop[j],range(.012,.026),pick(pale),layer);
   }
   for(let i=0;i<1850;i++)bead(ball(1.78),range(.005,.013),0xffcfb4,layer,null,0,.009);
+  a.finish();
+  for(const obj of group.children.slice(startInterior))obj.userData.chromatin=true;
   // Low-contrast nucleoplasm, behind the fibres and visible in the gaps.
-  const plasma=blob(V(),V(1.855,1.855,1.855),0x926088,0,0,-1);
+  const plasma=blob(V(),V(1.855,1.855,1.855),uniforms.envelope?0xcf95a1:0x926088,0,0,-1);
   plasma.material.side=T.BackSide;
   a.finish();
 }

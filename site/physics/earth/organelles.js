@@ -10,6 +10,14 @@ function enzyme(a,p,r,color,layer=2){
   a.bead(p.clone().addScaledVector(a.direction(),r),r*.69,color,layer,null,0,.005);
 }
 
+// Leave a pocket in the foreground for the reaction being followed.
+// Distribute the other enzymes around it, still inside the lumen.
+function matrixSite(a,r){
+  let p;
+  do p=a.ball(r);while(p.z>.18&&Math.abs(p.y)<.49&&Math.abs(p.x)<.61);
+  return p;
+}
+
 function lysosome(a){
   a.blob(V(),V(.98,.91,.94),0xcc7187,1,.053,3);
   // Membrane proteins, remnants of internal membranes and soluble hydrolases.
@@ -26,19 +34,19 @@ function lysosome(a){
         i%2?0xa67995:0xb6b79c,2);
     }
   }
-  for(let i=0;i<540;i++)enzyme(a,a.ball(.808),a.range(.015,.043),a.pick(enzymes));
+  for(let i=0;i<540;i++)enzyme(a,matrixSite(a,.808),a.range(.015,.043),a.pick(enzymes));
 }
 
 function peroxisome(a){
   a.blob(V(),V(.93,.93,.97),0x6bb9b0,1,.035,3);
   for(let i=0;i<340;i++){
-    const p=a.ball(.79),q=new T.Quaternion().setFromUnitVectors(V(0,0,1),a.direction());
+    const p=matrixSite(a,.79),q=new T.Quaternion().setFromUnitVectors(V(0,0,1),a.direction());
     for(let j=0;j<4;j++){
       const v=ring(j*tau/4,.043,j%2?.014:-.014).applyQuaternion(q).add(p);
       a.bead(v,.037,j%2?0x9bd4b2:0x5ca7a7,2,null,0,.005);
     }
   }
-  for(let i=0;i<540;i++)enzyme(a,a.ball(.835),a.range(.014,.028),a.pick([gold,0x70b0aa,0xd3c58b]));
+  for(let i=0;i<540;i++)enzyme(a,matrixSite(a,.835),a.range(.014,.028),a.pick([gold,0x70b0aa,0xd3c58b]));
 }
 
 function endosome(a){
@@ -145,9 +153,7 @@ function ribosome(a){
   lobe(V(.53,.28,.19),V(.16,.27,.15),1);
   lobe(V(-.12,-.36,.06),V(.55,.22,.35),2);
   lobe(V(.46,-.32,.08),V(.235,.26,.26),2);
-  const rna=path(86,t=>V(2.19*t-1.08,-.115+.062*Math.cos(t*10),.28+.09*Math.sin(t*12)));
-  a.tube(rna,.025,gold,0);
-  rna.forEach((p,i)=>{if(i%2===0)a.bead(p,.034,0xf5ca78)});
+
 }
 
 function proteasome(a){
