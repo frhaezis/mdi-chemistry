@@ -1,3 +1,4 @@
+import {chapters,specimens} from './specimens.js';
 import * as T from '../../engine/three.module.min.js';
 import {membraneWorld} from './demo-life.js';
 import {clock,immersion,cut,lens} from './demo-optics.js';
@@ -5,6 +6,7 @@ import {clock,immersion,cut,lens} from './demo-optics.js';
 const $=s=>document.querySelector(s),canvas=$('canvas'),range=$('#depth');
 const buttons=[...document.querySelectorAll('#cell-controls nav button')];
 const stops=[0,-1,1,2,3];
+const catalog=$('#catalog');
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const clamp=T.MathUtils.clamp,smooth=T.MathUtils.smoothstep,mix=T.MathUtils.lerp;
 let studio,showStudio=false,studioLive=false;
@@ -79,6 +81,7 @@ function distance(){
   return Math.hypot(a.x-b.x,a.y-b.y);
 }
 canvas.onpointerdown=e=>{
+  if(showStudio&&studio?.turntable)stopStudio();
   canvas.setPointerCapture(e.pointerId);
   points.set(e.pointerId,{x:e.clientX,y:e.clientY});
 };
@@ -113,8 +116,10 @@ canvas.onpointermove=e=>{
 canvas.oncontextmenu=e=>{if(showStudio||view<=0)e.preventDefault()};
 canvas.ondblclick=e=>{if(showStudio)studio?.focus(e.clientX,e.clientY)};
 window.addEventListener('wheel',e=>{
+  if(catalog.open)return;
   e.preventDefault();
   if(showStudio){
+    if(studio?.turntable)stopStudio();
     studio?.zoom(clamp(-e.deltaY*(e.deltaMode?16:1)*.0015,-.4,.4),e.clientX,e.clientY);
     return;
   }
@@ -122,6 +127,7 @@ window.addEventListener('wheel',e=>{
   magnify(step,e.clientX,e.clientY);
 },{passive:false});
 window.onkeydown=e=>{
+  if(catalog.open)return;
   if(e.target instanceof HTMLInputElement&&e.key!=='Escape')return;
   if(showStudio&&e.key!=='Escape'){
     if(studio?.key(e.key))e.preventDefault();
@@ -142,11 +148,39 @@ function start(){
   let lensPass,mem;
   const cam=new T.PerspectiveCamera(42,1,.04,110);
   const versions=$('#versions'),ruler=$('#scale');
-  const choices=[...versions.querySelectorAll('button')];
+  const choices=[...versions.querySelectorAll('button:not(#library)')],library=$('#library');
+  const menu=[];
+  const base=choices.filter(b=>b.id!=='nucleus').map(b=>b.id);
+  for(const [heading,...ids] of [['',...base],...chapters]){
+    const section=document.createElement('section');
+    if(heading){
+      const h=document.createElement('h3');
+      h.textContent=heading;section.append(h);
+    }
+    for(const id of ids){
+      const entry=document.createElement('button');
+      const tab=choices.find(b=>b.id===id);
+      entry.textContent=specimens[id]?.[0]??tab.textContent;
+      entry.dataset.model=id;
+      if(!tab){entry.id=id;choices.push(entry)}
+      menu.push(entry);
+      section.append(entry);
+    }
+    $('#chapters').append(section);
+  }
+  library.onclick=()=>catalog.showModal();
+  $('#dismiss').onclick=()=>catalog.close();
+  catalog.onclick=e=>{
+    const item=e.target.closest('[data-model]');
+    if(item){
+      catalog.close();
+      select(choices.find(b=>b.id===item.dataset.model));
+    }else if(e.target===catalog)catalog.close();
+  };
   let cell,requested;
   const jobs=new Map();
   async function select(button){
-    const id=button.id,isStudio=id==='mito-v2'||id==='golgi'||id==='er';
+    const id=button.id,isStudio=id!=='v2'&&id!=='v3';
     requested=id;
     $('#warning').textContent='';
     if(!jobs.has(id)){
@@ -157,16 +191,23 @@ function start(){
       job.catch(()=>jobs.delete(id));
     }
     button.setAttribute('aria-busy','true');
-    $('#notice').textContent=id==='er'?'Загружаю ЭПС…':id==='golgi'?'Загружаю аппарат Гольджи…':isStudio?'Загружаю митохондрию…':'Загружаю клетку…';
+    $('#notice').textContent=specimens[id]?'Загрузка модели «'+button.textContent+'»…':id==='er'?'Загружаю ЭПС…':id==='golgi'?'Загружаю аппарат Гольджи…':isStudio?'Загружаю митохондрию…':'Загружаю клетку…';
     $('#notice').hidden=false;
     try{
       const model=await jobs.get(id);
-      if(id!==requested)return;
+      if(id!==requested){
+        if(specimens[id]){model.dispose();jobs.delete(id)}
+        return;
+      }
+      if(studio?.specimen&&studio!==model){
+        jobs.delete(studio.specimen);
+        studio.dispose();studio=null;
+      }
       showStudio=isStudio;
       if(showStudio){
         studio=model;
         studio.activate();
-        studioLive=!reduced;
+        studioLive=!reduced&&id!=='nucleus';
       }else{
         cell=model;
         $('#cross').hidden=id!=='v3';
@@ -177,8 +218,15 @@ function start(){
       }
       points.clear();
       document.body.classList.toggle('studio',showStudio);
-      canvas.setAttribute('aria-label',id==='er'?'Эндоплазматическая сеть в 3D':id==='golgi'?'Аппарат Гольджи в 3D':showStudio?'Митохондрия в 3D':'Клетка и плазматическая мембрана');
+      canvas.setAttribute('aria-label',specimens[id]?button.textContent+' в 3D':id==='er'?'Эндоплазматическая сеть в 3D':id==='golgi'?'Аппарат Гольджи в 3D':showStudio?'Митохондрия в 3D':'Клетка и плазматическая мембрана');
       for(const b of choices)b.setAttribute('aria-pressed',b===button);
+      for(const entry of menu)entry.setAttribute('aria-pressed',entry.dataset.model===id);
+      function title(){
+        const inMenu=!versions.contains(button)||getComputedStyle(button).display==='none';
+        library.setAttribute('aria-pressed',inMenu);
+        library.textContent=inMenu?button.textContent:'Все модели';
+      }
+      title();window.onresize=title;
       if(window.frameElement){
         const route=id!=='v2'?'#physics/demo/'+id:'#physics/demo';
         parent.history.replaceState(null,'',route);
@@ -194,7 +242,7 @@ function start(){
       if(requested===id)$('#notice').hidden=true;
     }
   }
-  for(const button of choices)button.onclick=()=>select(button);
+  for(const button of versions.querySelectorAll('button:not(#library)'))button.onclick=()=>select(button);
   // Screen length at the plane through the subject, perpendicular to the
   // viewing direction. The two scenes have different physical units.
   function scaleBar(distance,unit,projection=cam.projectionMatrix.elements[5]){

@@ -1,3 +1,4 @@
+import {nuclearInterior} from './nuclear.js';
 import * as T from '../../engine/three.module.min.js';
 
 // The RET1 surface bounds the perinuclear space and the entire ER lumen.
@@ -24,7 +25,6 @@ const vertex=`
 const fragment=`
   varying vec3 P,V,N;
   varying float shadow;
-  uniform mat4 modelMatrix;
   uniform highp sampler3D grain;
   uniform float shell,lining,plane,section;
   uniform bool slice;
@@ -35,14 +35,6 @@ const fragment=`
     vec3 n=normalize(N)*(gl_FrontFacing?1.:-1.);
     vec3 v=normalize(V);
     vec3 key=normalize(vec3(-.62,.76,.44));
-    #ifdef CORE
-      // The visible interior lies on the cut, not the far wall of a sphere.
-      vec3 q=P;
-      if(slice&&!gl_FrontFacing){
-        vec3 eye=(vec4(V,0.)*viewMatrix*modelMatrix).xyz;
-        q+=eye*((depth-section)/V.z);
-      }
-    #endif
     float low=noise3(P*6.)+.55*noise3(P*17.);
     float high=noise3(P*73.)+.58*noise3(P*152.)+.29*noise3(P*326.);
     float relief=low*.46+high*.38+.49*noise3(P*33.);
@@ -61,17 +53,13 @@ const fragment=`
     vec3 c;
     #ifdef RIBOSOME
       c=mix(vec3(.32,.16,.24),vec3(.97,.73,.60),sun)+.29*glint+.16*rim;
-      alpha=lining*shell;
+      #ifdef ISOLATED
+        alpha=shell;
+      #else
+        alpha=lining*shell;
+      #endif
     #elif defined(PORE)
       c=mix(vec3(.29,.13,.24),vec3(.86,.59,.56),sun)+.19*rim+.18*glint;
-    #elif defined(CORE)
-      // Interior colour is illustrative. The true cut through the shell
-      // remains visible around it, including the perinuclear gap.
-      float clumps=noise3(q*3.6)+.61*noise3(q*8.)+.42*noise3(q*18.)+.31*noise3(q*43.);
-      c=mix(vec3(.27,.12,.25),vec3(.81,.44,.49),smoothstep(-.6,.6,clumps));
-      c*=.92+.19*noise3(q*85.);
-      float body=length(q-vec3(-.34,.16,-.15))+.035*noise3(q*38.)+.064*noise3(q*8.);
-      c=mix(c,vec3(.25,.105,.23)+.14*noise3(q*32.)+.18*noise3(q*89.),1.-smoothstep(.42,.46,body));
     #else
       float er=smoothstep(1.96,2.04,r);
       float smoothER=smoothstep(2.94,3.15,r);
@@ -81,11 +69,19 @@ const fragment=`
       c+=gold*(glint*.27+rim*.29)+ice*(rim*.16+.055);
       c*=1.-.49*shadow;
       if(!gl_FrontFacing)c=c*.34+vec3(.049,.028,.052);
-      alpha=mix(1.,shell,er);
+      #ifdef ISOLATED
+        alpha=gl_FrontFacing?shell:shell*.56;
+        c=mix(c,vec3(.39,.19,.32),.47*(1.-smoothstep(1.87,1.944,r)));
+      #else
+        alpha=mix(1.,shell,er);
+      #endif
+    #endif
+    #if defined(ISOLATED) && defined(PORE)
+      alpha=sqrt(shell);
     #endif
     if(alpha<=.001)discard;
     c=mix(c,vec3(.09,.065,.16),smoothstep(-.52,2.9,depth)*.61);
-    #if !defined(RIBOSOME) && !defined(PORE) && !defined(CORE)
+    #if !defined(RIBOSOME) && !defined(PORE)
       if(slice){
         float edge=1.-smoothstep(.004,.012+min(.018,fwidth(depth)),depth-section);
         c=mix(c,vec3(1.,.82,.73),edge);
@@ -95,7 +91,7 @@ const fragment=`
     gl_FragColor=vec4(min(c,vec3(.77))+.23*over/(.23+over),alpha);
   }`;
 
-export function buildER(buffer,group,uniforms){
+export function buildER(buffer,group,uniforms,isolated=false){
   const view=new DataView(buffer);
   if(view.getUint32(0)!==0x52455431)throw Error('ER mesh version');
   const n=view.getUint32(4,true),triangles=view.getUint32(8,true),count=view.getUint32(12,true);
@@ -107,13 +103,12 @@ export function buildER(buffer,group,uniforms){
   body.setIndex(new T.BufferAttribute(new Uint32Array(buffer,16+n*8,triangles*3),1));
   body.computeVertexNormals();
   const sites=new Float32Array(buffer,16+n*8+triangles*12,count*3);
-  const paint=defines=>new T.ShaderMaterial({defines,uniforms,vertexShader:vertex,fragmentShader:fragment,
+  const paint=defines=>new T.ShaderMaterial({defines:isolated?{...defines,ISOLATED:1}:defines,uniforms,vertexShader:vertex,fragmentShader:fragment,
     transparent:true,depthWrite:true,side:T.DoubleSide});
   const shell=new T.Mesh(body,paint({}));
-  const sphere=new T.SphereGeometry(1.856,96,64);
   const bead=new T.IcosahedronGeometry(.021,0);
-  for(const geo of [sphere,bead])geo.setAttribute('occlusion',new T.BufferAttribute(new Float32Array(geo.attributes.position.count),1));
-  const core=new T.Mesh(sphere,paint({CORE:1}));
+  bead.setAttribute('occlusion',new T.BufferAttribute(new Float32Array(bead.attributes.position.count),1));
+  nuclearInterior(group,uniforms,isolated);
   const ribosomes=new T.InstancedMesh(bead,paint({RIBOSOME:1}),count);
   ribosomes.material.side=T.FrontSide;
   const m=new T.Matrix4();
@@ -136,6 +131,6 @@ export function buildER(buffer,group,uniforms){
     }
   }
   pore.renderOrder=2;
-  group.add(core,shell,ribosomes,pore);
+  group.add(shell,ribosomes,pore);
   return {scatter:ribosomes};
 }

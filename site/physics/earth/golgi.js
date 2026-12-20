@@ -69,9 +69,6 @@ const fragment=`
     color*=1.-.56*info.y;
     if(lumen)color=color*.39+vec3(.069,.024,.044);
     color=mix(color,vec3(.105,.066,.132),smoothstep(-.28,.6,depth)*.60);
-    #ifdef BUBBLE
-      alpha*=lumen?.19:(.31+.64*rim);
-    #endif
     if(slice){
       float lip=1.-smoothstep(.001,.0035+min(.006,fwidth(depth)),depth-section);
       color=mix(color,vec3(1.,.83,.605),lip);
@@ -149,13 +146,15 @@ export function buildGolgi(buffer,group,uniforms){
       void main(){
         vec2 d=gl_PointCoord*2.-1.;
         float r=dot(d,d);
-        if((slice&&depth<section)||r>1.)discard;
+        if(!slice||depth<section||r>1.)discard;
         float shine=pow(max(0.,1.-length(d+.28)),2.);
         vec3 c=mix(vec3(.94,.53,.21),vec3(1.,.88,.59),seed)*(.99-.45*r)+.65*shine;
         gl_FragColor=vec4(c,lining*(1.-smoothstep(.59,1.,r)));
       }`
   }));
-  soluble.renderOrder=1.5;
+  // Test against the remaining wall, so cargo is visible only in an
+  // opened vesicle. An intact vesicle in front of the cut stays opaque.
+  soluble.renderOrder=3;
   group.add(soluble);
   const points=new T.BufferGeometry();
   points.setAttribute('position',new T.BufferAttribute(new Float32Array(buffer,off+8+count*16,cargo*3),3));

@@ -279,6 +279,7 @@ def atlas(teacher):
 def demo(browser):
     path = '#physics/demo'
     assets = ['demo.html', 'demo.js', 'demo-life.js', 'demo-optics.js', 'mito-studio.js',
+              'nucleus.bin', 'nuclear.js', 'specimens.js', 'specimen-art.js', 'organelles.js', 'skeleton.js',
               'demo-blender.js', 'er.js', 'er.bin', 'golgi.js', 'golgi.bin', 'mito-cell.bin', 'mito-v2.bin', 'cell-v2.bin', 'channel-mesh.js']
     page = browser.new_page(viewport=dict(width=1024, height=768),
                             has_touch=True, reduced_motion='reduce')
@@ -289,7 +290,7 @@ def demo(browser):
         assert page.request.get(url+'physics/earth/'+asset).status == 401
     downloads = []
     page.on('response', lambda response: downloads.append((response.url.split('/')[-1], response.status))
-            if response.url.endswith(('/mito-cell.bin','/er.bin','/golgi.bin','/mito-v2.bin','/cell-v2.bin','/cell.bin')) else None)
+            if response.url.endswith(('/mito-cell.bin','/nucleus.bin','/er.bin','/golgi.bin','/mito-v2.bin','/cell-v2.bin','/cell.bin')) else None)
     page.goto(url+path)
     page.fill('[name=password]', 'teacher-test-90')
     page.click('button[type=submit]:visible')
@@ -381,6 +382,29 @@ def demo(browser):
     screenshot(page,'er-slice')
     plane.press('ArrowDown')
     assert plane.input_value()!='0'
+    frame.locator('#nucleus').tap()
+    expect(page).to_have_url(url+path+'/nucleus',timeout=30000)
+    expect(plane).to_have_attribute('max','1930')
+    expect(plane).to_be_visible()
+    screenshot(page,'nucleus-section')
+    frame.locator('[data-view="whole"]').tap()
+    expect(plane).to_be_hidden()
+    screenshot(page,'nucleus-front')
+    library=frame.locator('#library')
+    library.tap()
+    catalog=frame.locator('#catalog')
+    expect(catalog).to_be_visible()
+    models=catalog.locator('[data-model]').evaluate_all('(items)=>items.map(x=>x.dataset.model)')
+    assert len(set(models)) == len(models) == 28
+    frame.locator('#dismiss').tap()
+    for name in ['centrosome','lysosome','chromosome']:
+        library.tap()
+        catalog.locator(f'[data-model="{name}"]').tap()
+        expect(page).to_have_url(url+path+'/'+name)
+        expect(catalog).to_be_hidden()
+        frame.locator('[data-view="slice"]').tap()
+        expect(plane).to_be_visible()
+        screenshot(page,name)
     second=frame.locator('#v3 + #mito-v2')
     expect(second).to_have_text('M-v2')
     second.tap()
@@ -439,7 +463,7 @@ def demo(browser):
     frame.get_by_text('Клетка', exact=True).tap()
     expect(v2).to_be_visible(timeout=30000)
     expect(v2).to_have_attribute('aria-pressed','true')
-    assert sorted(downloads) == [(f,200) for f in ['cell-v2.bin','er.bin','golgi.bin','mito-cell.bin','mito-v2.bin']], downloads
+    assert sorted(downloads) == [(f,200) for f in ['cell-v2.bin','er.bin','golgi.bin','mito-cell.bin','mito-v2.bin','nucleus.bin']], downloads
     page.click('#earth-close')
     expect(page).to_have_url(url+'#physics')
     for w in [1440,1024,820]:

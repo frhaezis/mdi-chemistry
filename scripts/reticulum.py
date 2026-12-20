@@ -1,4 +1,5 @@
 """Illustrative perinuclear ER in micrometres. Run with the Golgi baker's dependencies."""
+import argparse
 import gzip
 from pathlib import Path
 import struct
@@ -34,7 +35,7 @@ def pores():
         yield polar(1,j*2.39996+rng.uniform(-.09,.09),np.arcsin((j+.5)/91.5-1))
 
 
-def volume(axes):
+def volume(axes, isolated):
     y,z = [(np.arange(size[k],dtype='f')-origin[k])*step for k in (1,2)]
     y,z = y[:,None],z[None,:]
     field = np.zeros(size, 'f')
@@ -44,6 +45,9 @@ def volume(axes):
         x = ((np.arange(j,j+10,dtype='f')-origin[0])*step)[:,None,None]
         r = np.sqrt(x*x+y*y+z*z)
         d = np.abs(r-R)-.034
+        if isolated:
+            field[j:j+10] = d
+            continue
         use = (r > 1.98) & (r < 3.11) & (x > -1.99)
         a = np.arctan2(np.broadcast_to(y,r.shape)[use],np.broadcast_to(x,r.shape)[use])
         b = np.arcsin(np.broadcast_to(z,r.shape)[use]/r[use])
@@ -74,6 +78,8 @@ def volume(axes):
     # Annular pores connect the two faces of the nuclear envelope around each opening.
     for v in axes:
         capsule(v*(R-.15),v*(R+.15),.066,True)
+    if isolated:
+        return gaussian_filter(field,.75)
     # Fenestrations through individual cisternae, bounded everywhere by membrane.
     for i in range(5):
         for j in range(28):
@@ -122,8 +128,8 @@ def volume(axes):
     return gaussian_filter(field,.75)
 
 
-def bake(axes):
-    field = volume(axes)
+def bake(axes, isolated):
+    field = volume(axes, isolated)
     assert all(f.min()>0 for axis in range(3) for f in (field.take(0,axis),field.take(-1,axis)))
     pts,f,*_ = marching_cubes(field,0,allow_degenerate=False)
     pts = (pts-origin)*step
@@ -134,7 +140,7 @@ def bake(axes):
         assert counts.max()>.995*len(f)
         active,indices = np.unique(f[ids==counts.argmax()],return_inverse=True)
         pts,f = pts[active],indices.reshape(-1,3)
-    v,f,_,_ = igl.qslim(pts,f.astype('int32'),385000,False)
+    v,f,_,_ = igl.qslim(pts,f.astype('int32'),148000 if isolated else 385000,False)
     f = f.astype('int64')
     adj = igl.adjacency_matrix(f).tocsr()
     degree = np.array(adj.sum(axis=1)).reshape(-1,1)
@@ -184,12 +190,24 @@ def labels(v,f):
 
 if __name__=='__main__':
     axes = np.array(list(pores()))
-    v,f = bake(axes)
-    ao,sites = labels(v,f)
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--nucleus',action='store_true')
+    isolated = parser.parse_args().nucleus
+    v,f = bake(axes, isolated)
+    if isolated:
+        assert igl.euler_characteristic(f) == 4-2*len(axes)
+        ao = np.clip((1.944-np.linalg.norm(v,axis=1))*1550,0,180)
+        candidates = v[np.linalg.norm(v,axis=1)>1.942]
+        candidates = candidates[cKDTree(axes*1.944).query(candidates)[0]>.124]
+        seeds = candidates[rng.choice(len(candidates),62,replace=False)]
+        sites = candidates[cKDTree(seeds).query(candidates)[0]<.105]
+        sites = sites[np.arange(len(sites))%2==0]*1.009
+    else:
+        ao,sites = labels(v,f)
     head = struct.pack('<4sIII',b'RET1',len(v),len(f),len(sites))
     payload = (head + np.rint(v*7000).astype('<i2').tobytes() +
                np.rint(ao).astype('<u2').tobytes() + f.astype('<u4').tobytes() +
                sites.astype('<f').tobytes() + axes.astype('<f').tobytes())
-    dest = Path('site/physics/earth/er.bin')
+    dest = Path('site/physics/earth')/('nucleus.bin' if isolated else 'er.bin')
     dest.write_bytes(gzip.compress(payload,compresslevel=7,mtime=0))
     print(len(sites),'ribosomes',dest.stat().st_size,'bytes')

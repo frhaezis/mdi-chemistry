@@ -1,3 +1,4 @@
+import {specimens} from './specimens.js';
 import * as T from '../../engine/three.module.min.js';
 import {sequence} from './demo-optics.js';
 
@@ -407,7 +408,8 @@ function buildMito([outside,inside,granules,count,limits],group,uniforms,random)
 }
 
 export async function createStudio(renderer,scaleBar,id){
-  const golgi=id==='golgi',er=id==='er';
+  const golgi=id==='golgi',er=id==='er',nucleus=id==='nucleus',info=specimens[id];
+  const nm=info?.[4]??1000;
   const $=s=>document.querySelector(s),clamp=T.MathUtils.clamp;
   const outer=$('#outer'),inner=$('#inner');
   const scene=new T.Scene(),group=new T.Group();
@@ -422,9 +424,13 @@ export async function createStudio(renderer,scaleBar,id){
   const uniforms={elapsed:{value:0},grain:{value:noise},plane:{value:0},section:{value:0},slice:{value:false},
     pixels:{value:1},shell:{value:0},lining:{value:0}};
   async function build(){
-    if(er){
+    if(er||nucleus){
       const [{buildER},data]=await Promise.all([import('./er.js'),bufferFor(id)]);
-      return buildER(data,group,uniforms);
+      return buildER(data,group,uniforms,nucleus);
+    }
+    if(info){
+      const {buildSpecimen}=await import('./organelles.js');
+      return buildSpecimen(id,group,uniforms);
     }
     if(golgi){
       const [{buildGolgi},data]=await golgiData();
@@ -437,7 +443,7 @@ export async function createStudio(renderer,scaleBar,id){
   const hint='Тяните для вращения · Колесо или два пальца для приближения';
   let dirty=true,magnification=1;
   function movePlane(){
-    uniforms.section.value=section.valueAsNumber/1000;
+    uniforms.section.value=section.valueAsNumber/nm;
     dirty=true;
   };
   const offset=new T.Vector2(),orientation=new T.Quaternion(),turnBy=new T.Quaternion();
@@ -449,22 +455,33 @@ export async function createStudio(renderer,scaleBar,id){
     dirty=true;
   }
 
+  function overviewOpacity(id){
+    if(['lysosome','autophagosome','peroxisome','lipid','multivesicular','endosome'].includes(id))return 74;
+    if(id==='cilium')return 22;
+    return 100;
+  }
   function view(name){
     for(const b of buttons)b.setAttribute('aria-pressed',b.dataset.view===name);
     const slice=name==='slice';
     if(film)film.visible=!slice;
-    scatter.visible=!golgi||slice;
+    if(scatter)scatter.visible=!golgi||slice;
     section.hidden=!slice;
     section.value=0;
     movePlane();
-    help.textContent=slice?'Ползунок справа смещает плоскость сечения':hint;
+    help.textContent=info?info[1]:slice?'Ползунок справа смещает плоскость сечения':hint;
     uniforms.slice.value=slice;
     if(slice)uniforms.elapsed.value=0;
-    outer.value=er||golgi?100:slice?88:58;
-    inner.value=er?100:golgi?95:slice?100:61;
+    outer.value=nucleus?(slice?100:61):info?(slice?100:overviewOpacity(id)):er||golgi?100:slice?88:58;
+    inner.value=id==='mito-v2'&&!slice?61:100;
     offset.set(0,0);
     magnification=1;
-    if(er)orientation.setFromEuler(new T.Euler(slice?0:-.13,slice?0:-.18,.06,'ZXY'));
+    if(['centriole','centrosome','cytoskeleton','cilium','endosome'].includes(id))magnification=.84;
+    if(['chromatin','actin','filament','membrane','microtubule'].includes(id))magnification=Math.min(1.38,1.08*Math.max(1,innerWidth/innerHeight));
+    if(info){
+      const tilt=id==='pore' ? 1.13 : id==='cilium' ? .32 : id==='membrane' ? .49 : .27;
+      const start=slice&&id==='centriole'?[-.87,-.41,0]:slice&&id==='cilium'?[-.37,-.32,0]:[slice?0:tilt,slice?0:-.34,.08];
+      orientation.setFromEuler(new T.Euler(...start,'ZXY'));
+    }else if(er)orientation.setFromEuler(new T.Euler(slice?0:-.13,slice?0:-.18,.06,'ZXY'));
     else orientation.setFromEuler(new T.Euler(slice?0:golgi ? .32 : -.32,slice?0:golgi?-.21:.05,
       golgi?(slice?0:.06):.105,'ZXY'));
     layers();
@@ -494,16 +511,20 @@ export async function createStudio(renderer,scaleBar,id){
   const gl=renderer.getContext();
   let fence=null,submitted=0,nextMotion=0,pendingTime=0;
   return {
-    // Both studios share controls. Only the selected scene binds handlers.
+    specimen:info?id:null,turntable:!!info,
+    // All studios share controls. Only the selected scene binds handlers.
     activate(){
-      section.max=er?3100:golgi?550:350;
+      section.max=info?(nucleus?1930:nm):er?3100:golgi?550:350;
       section.min=-section.max;
-      $('#studio nav').setAttribute('aria-label',er?'Ракурс ЭПС':golgi?'Ракурс аппарата Гольджи':'Ракурс митохондрии');
-      $('#studio .layers').setAttribute('aria-label',er||golgi?'Видимость структур':'Видимость мембран');
-      outer.parentElement.firstChild.nodeValue=er?'ЭПС':golgi?'Цистерны':'Наружная мембрана';
-      inner.parentElement.firstChild.nodeValue=er?'Рибосомы':golgi?'Пузырьки':'Внутренняя мембрана';
-      outer.setAttribute('aria-label',er?'Видимость ЭПС':golgi?'Видимость цистерн':'Видимость наружной мембраны');
-      inner.setAttribute('aria-label',er?'Видимость рибосом':golgi?'Видимость пузырьков':'Видимость внутренней мембраны');
+      section.step=nm<100 ? .1 : 1;
+      const labels=info?info.slice(2,4):er?['ЭПС','Рибосомы']:golgi?['Цистерны','Пузырьки']:['Наружная мембрана','Внутренняя мембрана'];
+      $('#studio nav').setAttribute('aria-label','Ракурс модели');
+      $('#studio .layers').setAttribute('aria-label','Видимость структур');
+      for(const [i,input] of [outer,inner].entries()){
+        input.parentElement.firstChild.nodeValue=labels[i];
+        const names=er?['ЭПС','рибосом']:golgi?['цистерн','пузырьков']:['наружной мембраны','внутренней мембраны'];
+        input.setAttribute('aria-label',info?'Видимость · '+labels[i]:'Видимость '+names[i]);
+      }
       for(const button of buttons){
         button.onclick=()=>view(button.dataset.view);
       }
@@ -511,7 +532,12 @@ export async function createStudio(renderer,scaleBar,id){
       $('#minus').onclick=()=>zoom(-.26);
       section.oninput=movePlane;
       outer.oninput=inner.oninput=layers;
-      view('whole');
+      view(nucleus?'slice':'whole');
+    },
+    dispose(){
+      if(fence)gl.deleteSync(fence);
+      scene.traverse(o=>{o.geometry?.dispose();o.material?.dispose();if(o.isInstancedMesh)o.dispose()});
+      noise.dispose();
     },
     invalidate(){dirty=true},
     reset(){view('whole')},turn,pan,zoom,
@@ -544,9 +570,10 @@ export async function createStudio(renderer,scaleBar,id){
       uniforms.elapsed.value+=pendingTime;
       pendingTime=0;
       submitted=now;
+      if(info&&auto)orientation.premultiply(turnBy.setFromAxisAngle(group.up,dt*.105));
       group.quaternion.copy(orientation);
       const w=innerWidth,h=innerHeight,aspect=w/h;
-      const span=er?Math.max(8.9,8.0/aspect):golgi?Math.max(2.07,2.50/aspect):Math.max(2.35,3.32/aspect);
+      const span=info?(nucleus?Math.max(5.95,4.85/aspect):Math.max(3.12,2.7/aspect)):er?Math.max(8.9,8.0/aspect):golgi?Math.max(2.07,2.50/aspect):Math.max(2.35,3.32/aspect);
       const distance=span/(2*Math.tan(Math.PI/15));
       uniforms.pixels.value=renderer.domElement.height*.5;
       camera.position.z=distance;
@@ -557,7 +584,7 @@ export async function createStudio(renderer,scaleBar,id){
       }
       camera.setViewOffset(w,h,-w*offset.x,h*(.04-offset.y),w,h);
       uniforms.plane.value=distance;
-      scaleBar(distance,1000,camera.projectionMatrix.elements[5]);
+      scaleBar(distance,nm,camera.projectionMatrix.elements[5]);
       renderer.setRenderTarget(null);
       renderer.render(scene,camera);
       fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
@@ -618,14 +645,14 @@ export async function populateCell(scene,texture){
   stack.scale.set(1.09,.93,1.17);
   const golgi=place(stack,0);
   golgi.pixels={value:1};
-  golgi.shell.value=1;golgi.lining.value=.95;
+  golgi.shell.value=1;golgi.lining.value=1;
   const {scatter}=buildGolgi(data,stack,golgi);
   const point=new T.Vector3();
   return {
     anchor:entries[0].group.position,
     update(camera,time,cutDepth,height){
       golgi.pixels.value=height*.5;
-      scatter.visible=cutDepth>0;
+      if(scatter)scatter.visible=cutDepth>0;
       for(const {group,uniforms,phase} of entries){
         const distance=camera.position.z-point.copy(group.position).applyQuaternion(scene.quaternion).z;
         uniforms.plane.value=distance;

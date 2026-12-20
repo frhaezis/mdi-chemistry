@@ -319,7 +319,7 @@ export function application(assets,catalog){
         }
         const asset=assets[assetPath];
         if(asset)return assetResponse(asset,method);
-        if(env.ASSETS && (/^\/physics\/earth\/(?:cell-v2|mito-cell|mito-v2|golgi|er)\.bin$/.test(path)||/^\/physics\/earth\/images\/[a-z0-9-]+\.(?:webp|jpg)$/.test(path)||/^\/physics\/carousel\/(?:(?:v2\/(?:cosmos\/)?)?[a-z0-9-]+\.webp|v3\/[a-z0-9-]+\.(?:webp|jpg))$/.test(path))){
+        if(env.ASSETS && (/^\/physics\/earth\/(?:cell-v2|mito-cell|mito-v2|golgi|er|nucleus)\.bin$/.test(path)||/^\/physics\/earth\/images\/[a-z0-9-]+\.(?:webp|jpg)$/.test(path)||/^\/physics\/carousel\/(?:(?:v2\/(?:cosmos\/)?)?[a-z0-9-]+\.webp|v3\/[a-z0-9-]+\.(?:webp|jpg))$/.test(path))){
           const response=await env.ASSETS.fetch(request);
           const headers=new Headers(response.headers);
           headers.set('Cache-Control','private, no-store');

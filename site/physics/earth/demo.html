@@ -85,7 +85,51 @@ body:not(.studio) #section-plane{display:none}
 }
 @media(max-width:520px){#cell-controls nav button{padding:10px 1.65vw;font-size:3.1vw}}
 @media(max-height:540px) and (max-width:570px){#versions{top:54px;left:50%;transform:translateX(-50%)}}
+#versions #library{display:flex;align-items:center;gap:8px;max-width:230px}
+#library:after{content:"";border:solid currentColor;border-width:0 1.5px 1.5px 0;width:5px;height:5px;transform:rotate(45deg);margin-top:-3px}
+#catalog{background:#18182b;color:#f8f2f1;max-width:min(94vw,870px);width:100%;max-height:87dvh;overscroll-behavior:contain;border:1px solid #fff3;border-radius:26px;padding:0 24px 24px;box-shadow:0 20px 70px #08071888}
+#catalog::backdrop{background:#06061899;backdrop-filter:blur(8px)}
+.catalog-head{display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;background:#18182b;z-index:2;padding:19px 0 14px;border-bottom:1px solid #fff2}
+.catalog-head h2{font-size:20px;margin:0;font-weight:550}
+#dismiss{width:36px;height:36px;font-size:21px}
+#chapters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 20px}
+#chapters section:first-child{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;margin:16px 0 2px}
+#chapters section:last-child{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px}
+#chapters h3{margin:18px 0 7px;font:500 13px system-ui;color:#ffcba6;width:100%}
+#chapters button{font-size:14px;border-radius:11px;background:#ffffff08;padding:10px 12px;text-align:left;border:1px solid transparent;display:block;margin:3px 0;width:100%}
+#chapters section:is(:first-child,:last-child) button{width:auto}
+#chapters button:hover{border-color:#ffdfcd88}
+#chapters [aria-pressed=true]{color:#241e2e;background:#ffe0cc}
+#studio-help{max-width:min(92vw,720px);text-align:center;text-wrap:balance}
+@media(min-width:1081px){#versions button{padding:0 12px}}
+@media(max-width:980px) and (min-height:541px){#versions{top:calc(clamp(20px,4.7vh,65px) + 52px)}}
+@media(max-width:730px){
+ #versions #er,#versions #mito-v2,#versions #golgi{display:none}
+ #versions button{padding:0 8px;font-size:12px}
+ #versions #library{max-width:42vw;overflow:hidden}
+ #chapters{grid-template-columns:repeat(2,minmax(0,1fr));gap:0 10px}
+ #chapters section:nth-child(4),#chapters section:last-child{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+ #chapters h3{grid-column:1/-1;font-size:12px}
+ #chapters button{font-size:12px;padding:9px 6px}
+ #catalog{padding:0 14px 14px}
+ .catalog-head h2{font-size:16px}
+}
+@media(max-width:480px){#versions button{padding:0 1.35vw;font-size:2.85vw}#versions #library{max-width:41vw}#studio-help{font-size:11px}}
+#versions #library{max-width:245px}
+@media(min-width:981px) and (max-width:1270px){#versions button{padding:0 8px;font-size:13px}b small{display:none}}
+@media(max-width:780px) and (min-height:541px){
+ .studio #scale,#studio .zoom{bottom:calc(4vh + 162px)}
+ #studio-help{max-width:86vw;line-height:1.35}
+}
+@media(max-width:730px){#versions #library{max-width:49vw}}
+@media(max-width:570px){#versions #library{max-width:48vw;font-size:2.72vw;gap:4px}}
+@media(max-height:540px){#versions button{padding:0 7px;font-size:11px}}
 </style>
+<dialog id="catalog" aria-labelledby="catalog-title">
+<div class="catalog-head"><h2 id="catalog-title">Модели животной клетки</h2>
+<button id="dismiss" aria-label="Закрыть список">×</button></div>
+<div id="chapters"></div>
+</dialog>
 <canvas aria-label="Объёмная модель животной клетки и плазматической мембраны"></canvas>
 <header><b>science_sicktion <small>ДЕМО</small></b>
 <div id="versions" role="group" aria-label="Модель">
@@ -94,6 +138,8 @@ body:not(.studio) #section-plane{display:none}
 <button id="mito-v2" aria-pressed="false">M-v2</button>
 <button id="golgi" aria-pressed="false">Аппарат Гольджи</button>
 <button id="er" aria-pressed="false">ЭПС</button>
+<button id="nucleus" aria-pressed="false">Ядро</button>
+<button id="library" aria-haspopup="dialog" aria-controls="catalog">Все модели</button>
 </div>
 <button id="reset" aria-label="Начать сначала" title="Начать сначала">↺</button><button id="play"></button></header>
 <input id="depth" type="range" min="0" max="3" step=".001" value="0" aria-label="Глубина погружения">
