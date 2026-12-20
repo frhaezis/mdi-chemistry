@@ -278,26 +278,47 @@ def atlas(teacher):
 
 def demo(browser):
     path = '#physics/demo'
-    assets = ['demo.html', 'demo.js', 'demo-life.js', 'demo-optics.js', 'demo-tissue.js', 'channel-mesh.js']
+    assets = ['demo.html', 'demo.js', 'demo-life.js', 'demo-optics.js', 'demo-tissue.js',
+              'demo-blender.js', 'cell.bin', 'channel-mesh.js']
     page = browser.new_page(viewport=dict(width=1024, height=768),
                             has_touch=True, reduced_motion='reduce')
     page.set_default_timeout(60000)
     page.on('pageerror', lambda e: errors.append(str(e)))
     for asset in assets:
         assert page.request.get(url+'physics/earth/'+asset).status == 401
+    downloads = []
+    page.on('response', lambda response: downloads.append(response.status)
+            if response.url.endswith('/cell.bin') else None)
     page.goto(url+path)
     page.fill('[name=password]', 'teacher-test-90')
     page.click('button[type=submit]:visible')
     frame = page.locator('iframe[name=cell-demo-view]').element_handle().content_frame()
     frame.wait_for_selector('#notice[hidden]', state='attached')
     assert page.url == url+path
+    assert downloads == [200], downloads
+    new = frame.locator('#blender')
+    old = frame.locator('#current')
+    expect(new).to_have_attribute('aria-pressed', 'true')
+    screenshot(page, 'cell-front')
     page.mouse.move(400, 320)
     page.mouse.down()
     page.mouse.move(548, 331)
     page.mouse.up()
     page.mouse.wheel(0, 100)
     frame.wait_for_function('document.querySelector("#depth").valueAsNumber>0')
+    depth = frame.locator('#depth').input_value()
+    screenshot(page, 'cell-turned')
+    old.tap()
+    expect(old).to_have_attribute('aria-pressed', 'true')
+    expect(frame.locator('#depth')).to_have_value(depth)
+    screenshot(page, 'cell-original')
+    new.tap()
+    expect(new).to_have_attribute('aria-pressed', 'true')
+    expect(frame.locator('#depth')).to_have_value(depth)
+    screenshot(page, 'cell-return')
     frame.get_by_text('Поверхность', exact=True).tap()
+    expect(frame.locator('#versions')).to_be_hidden(timeout=30000)
+
     session = page.context.new_cdp_session(page)
     for event,y in [('touchStart', 430), ('touchMove', 240), ('touchEnd', None)]:
         session.send('Input.dispatchTouchEvent', dict(type=event,
@@ -308,6 +329,10 @@ def demo(browser):
     screenshot(page, 'bilayer')
     frame.get_by_text('Изнутри', exact=True).tap()
     expect(frame.locator('#depth')).to_have_value('3')
+    frame.get_by_text('Клетка', exact=True).tap()
+    expect(new).to_be_visible(timeout=30000)
+    expect(new).to_have_attribute('aria-pressed','true')
+    assert downloads == [200], downloads
     page.click('#earth-close')
     expect(page).to_have_url(url+'#physics')
     for w in [1440,1024,820]:

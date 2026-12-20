@@ -27,15 +27,34 @@ button[aria-current=true]{background:#ffe0cc;color:#241e2e}
 @media(max-width:890px){header button{width:40px;height:40px}nav button{padding:10px 12px}footer{font-size:13px}}
 @media(max-width:520px){header{padding-right:70px}header button{width:34px;height:34px}b{font-size:15px}b small{display:none}nav button{padding:10px 2vw;font-size:3.25vw}footer{font-size:12px}}
 @media(max-height:540px){header{padding-top:12px}footer span{display:none!important}}
+#versions{position:absolute;left:50%;transform:translateX(-50%);display:flex;align-items:center;
+  padding:4px;gap:2px;background:#0d1026aa;border:1px solid #fff3;border-radius:32px;
+  pointer-events:auto;backdrop-filter:blur(16px);transition:opacity .18s}
+#versions button{width:auto;height:32px;padding:0 16px;font:500 14px system-ui;background:transparent;border:none;backdrop-filter:none}
+#versions [aria-pressed=true]{background:#ffe0cc;color:#241e2e}
+#versions[hidden]{display:none}
+#versions button:hover:not([aria-pressed=true]){background:#ffffff1a}
+#versions button:focus-visible{outline:2px solid white;outline-offset:3px}
+#versions [aria-busy=true]{opacity:.64}
+#warning{position:absolute;top:24%;left:10%;width:80%;text-align:center;pointer-events:none;text-shadow:0 1px 5px #090a1b}
+@media(max-width:780px) and (min-height:541px){#versions{top:calc(clamp(20px,4.7vh,65px) + 52px)}}
+@media(max-height:540px){b small{display:none}#versions button{height:27px;font-size:12px;padding:0 11px}}
+@media(max-height:540px) and (max-width:620px){b{visibility:hidden}#versions{left:16px;transform:none}}
 </style>
 <canvas aria-label="Объёмная модель животной клетки и плазматической мембраны"></canvas>
-<header><b>science_sicktion <small>ДЕМО</small></b><button id="reset" aria-label="Начать сначала" title="Начать сначала">↺</button><button id="play"></button></header>
+<header><b>science_sicktion <small>ДЕМО</small></b>
+<div id="versions" role="group" aria-label="Версия модели клетки">
+<button id="current" aria-pressed="true">Текущая</button>
+<button id="blender" aria-pressed="false" title="Модель из Blender">Новая</button>
+</div>
+<button id="reset" aria-label="Начать сначала" title="Начать сначала">↺</button><button id="play"></button></header>
 <input id="depth" type="range" min="0" max="3" step=".001" value="0" aria-label="Глубина погружения">
 <footer>
 <span id="mouse">Тяните мышью для обзора · Крутите колесо для погружения</span>
 <span id="touch">В сторону — обзор · Вверх — погружение</span>
 <nav aria-label="Остановки"><button>Клетка</button><button>Поверхность</button><button>Бислой</button><button>Изнутри</button></nav>
 </footer>
+<div id="warning" role="status"></div>
 <div id="notice" role="status">Загружаю клетку…</div>
 <script type="module" src="demo.js"></script>
 </html>
