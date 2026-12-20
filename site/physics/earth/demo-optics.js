@@ -3,6 +3,7 @@ import * as T from '../../engine/three.module.min.js';
 export function sequence(seed){
   return ()=>{seed=seed*16807%2147483647;return seed/2147483647};
 }
+export const patchFocus={value:new T.Vector2()};
 const rand=sequence(804);
 export const clock={value:0}, cut={value:45}, immersion={value:0};
 const noise=new T.DataTexture(Uint8Array.from({length:256*256},()=>rand()*255),256,256,T.RedFormat);
@@ -13,7 +14,7 @@ noise.generateMipmaps=true;noise.needsUpdate=true;
 // Scene colours are painted directly in display space. Shared soft-box and backlight.
 export function pigment(hex,scale=6,alpha=1,flags={}){
   return new T.ShaderMaterial({
-    uniforms:{t:clock,cut,depth:immersion,tex:{value:noise},scale:{value:scale},
+    uniforms:{t:clock,cut,patchFocus,depth:immersion,tex:{value:noise},scale:{value:scale},
       tone:{value:new T.Color(hex).convertLinearToSRGB()},base:{value:alpha}},
     defines:flags,transparent:alpha<1,depthWrite:alpha===1,
     side:flags.REAR?T.BackSide:flags.SHEET?T.DoubleSide:T.FrontSide,
@@ -21,6 +22,10 @@ export function pigment(hex,scale=6,alpha=1,flags={}){
     varying vec3 localP,N,V;
     varying float shade;
     uniform float t,cut;
+    uniform vec2 patchFocus;
+    #ifdef PATCH
+      varying float frontDepth;
+    #endif
     #ifdef PROTEIN
       attribute float ao;
     #endif
@@ -38,7 +43,12 @@ export function pigment(hex,scale=6,alpha=1,flags={}){
         float phase=13.*c.x+4.*c.y;
         shade=.91+.105*sin(phase);
         #ifdef LIPID
-          float front=dot(c.xy,normalize(cameraPosition.xy+vec2(.0001)));
+          #ifdef PATCH
+            vec2 delta=(modelMatrix*vec4(c,1.)).xy-patchFocus;
+            float front=dot(delta,normalize(cameraPosition.xy-patchFocus+vec2(.0001)));
+          #else
+            float front=dot(c.xy,normalize(cameraPosition.xy+vec2(.0001)));
+          #endif
           if(front>cut+.18){gl_Position=vec4(3.,3.,3.,1.);return;}
           p=mix(c,p,1.-smoothstep(cut-.04,cut+.19,front));
           p.xy+=.036*vec2(sin(t*1.8+phase),cos(t*1.5+phase));
@@ -49,6 +59,9 @@ export function pigment(hex,scale=6,alpha=1,flags={}){
           p+=.018*vec3(sin(phase+t),cos(phase+t*.72),sin(phase-t*.8));
         #endif
       #endif
+      #ifdef PATCH
+        frontDepth=dot((modelMatrix*vec4(p,1.)).xy-patchFocus,normalize(cameraPosition.xy-patchFocus+vec2(.0001)));
+      #endif
       localP=p;
       vec4 mv=modelViewMatrix*vec4(p,1.);
       V=-mv.xyz;N=normalize(normalMatrix*n);
@@ -58,6 +71,10 @@ export function pigment(hex,scale=6,alpha=1,flags={}){
     uniform sampler2D tex;
     uniform vec3 tone;
     uniform float scale,base,depth;
+    #ifdef PATCH
+      varying float frontDepth;
+      uniform float cut;
+    #endif
     varying vec3 localP,N,V;
     varying float shade;
     float field(vec3 p){
@@ -65,6 +82,9 @@ export function pigment(hex,scale=6,alpha=1,flags={}){
              texture2D(tex,(p.yz+p.x*vec2(-.83,.24))/256.).r-1.;
     }
     void main(){
+      #if defined(PATCH) && defined(PROTEIN)
+        if(frontDepth>cut+2.6)discard;
+      #endif
       vec3 v=normalize(V),n=normalize(N)*(gl_FrontFacing?1.:-1.);
       float rim=pow(1.-clamp(dot(n,v),0.,1.),2.);
       vec3 p=localP*scale;

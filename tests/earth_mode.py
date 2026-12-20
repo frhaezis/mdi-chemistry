@@ -280,7 +280,7 @@ def demo(browser):
     path = '#physics/demo'
     assets = ['demo.html', 'demo.js', 'demo-life.js', 'demo-optics.js', 'mito-studio.js',
               'nucleus.bin', 'nuclear.js', 'specimens.js', 'specimen-art.js', 'organelles.js', 'skeleton.js',
-              'demo-blender.js', 'cell-v4.js', 'processes.js', 'er.js', 'er.bin', 'golgi.js', 'golgi.bin', 'mito-cell.bin', 'mito-v2.bin', 'cell-v2.bin', 'channel-mesh.js']
+              'demo-blender.js', 'surface-flight.js', 'ribosome-cloud.js', 'cell-v4.js', 'processes.js', 'er.js', 'er.bin', 'golgi.js', 'golgi.bin', 'mito-cell.bin', 'mito-v2.bin', 'cell-v2.bin', 'channel-mesh.js']
     page = browser.new_page(viewport=dict(width=1024, height=768),
                             has_touch=True, reduced_motion='reduce')
     page.set_default_timeout(60000)
@@ -503,6 +503,41 @@ def demo(browser):
     v4.tap()
     expect(frame.locator('#cell-plane')).to_have_value('-63')
     expect(density).to_have_value('12')
+    zoom=frame.locator('#depth')
+    zoom.press('End')
+    expect(frame.locator('#cross')).to_have_attribute('aria-current','true')
+    expect(frame.locator('#cell-plane')).to_be_visible()
+    home.tap()
+    expect(zoom).to_have_value('0')
+    expect(zoom).to_have_attribute('max','8')
+    # Wheel from the whole cell to the lipid surface, through the bilayer
+    # and back, without clicking any preset or changing the specimen.
+    def wheel(amount,count):
+        frame.evaluate("""([delta,count])=>{
+          for(let i=0;i<count;i++)document.querySelector('canvas').dispatchEvent(new WheelEvent('wheel',
+            {deltaY:delta,clientX:440,clientY:320,bubbles:true,cancelable:true}));
+        }""",[amount,count])
+    wheel(200,17)
+    surface=frame.get_by_text('Поверхность',exact=True)
+    expect(surface).to_have_attribute('aria-current','true')
+    expect(density).to_be_hidden()
+    screenshot(page,'v4-leaflet')
+    wheel(200,3)
+    expect(frame.get_by_text('Бислой',exact=True)).to_have_attribute('aria-current','true')
+    screenshot(page,'v4-bilayer')
+    page.mouse.move(485,352)
+    page.mouse.down()
+    page.mouse.move(305,352)
+    page.mouse.up()
+    screenshot(page,'v4-panned')
+    wheel(200,3)
+    expect(frame.get_by_text('Изнутри',exact=True)).to_have_attribute('aria-current','true')
+    expect(zoom).to_have_value('8')
+    wheel(-200,23)
+    expect(zoom).to_have_value('0')
+    expect(home).to_have_attribute('aria-current','true')
+    expect(density).to_be_visible()
+    expect(page).to_have_url(url+path+'/v4')
     frame.get_by_text('Бислой', exact=True).tap()
     expect(density).to_be_hidden()
     home.tap()

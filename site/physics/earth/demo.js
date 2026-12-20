@@ -1,3 +1,4 @@
+import {gate,surfaceStop,surfaceFlight} from './surface-flight.js';
 import {chapters,specimens} from './specimens.js';
 import * as T from '../../engine/three.module.min.js';
 import {membraneWorld} from './demo-life.js';
@@ -11,36 +12,57 @@ const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const clamp=T.MathUtils.clamp,smooth=T.MathUtils.smoothstep,mix=T.MathUtils.lerp;
 let studio,showStudio=false,studioLive=false;
 let target=0,yaw=0,pitch=0,running=!reduced;
-// A cell zoom is purely optical. Only the named controls can switch
-// specimens or start the molecular view. Keep the two scales independent.
-let v4=false;
+// v4 has one zoom path along the outside. A chosen section always stays
+// optical. The comparison versions retain their original camera controls.
+let v4=false,flight;
+const scroll={pending:0,x:0,y:0};
 let view=0,zoomLog=0;
 const center=new T.Vector2();
 let redraw=true;
+const onSkin=()=>v4&&view===0&&zoomLog>gate;
 function dive(value){
   if(view>0){
     target=clamp(value,1,3);
     view=Math.round(target);
   }else{
-    zoomLog=clamp(value,0,3);
+    zoomLog=clamp(value,0,Number(range.max));
     const bound=.5*(Math.exp(zoomLog*.77)-1);
     center.clampScalar(-bound,bound);
   }
   range.value=view>0?target:zoomLog;
-  buttons.forEach((b,i)=>b.setAttribute('aria-current',stops[i]===view));
+  let active=view;
+  if(v4){
+    const skin=onSkin();
+    if(!skin)flight?.release();
+    if(skin){
+      active=zoomLog<surfaceStop+.5?1:zoomLog<surfaceStop+1.5?2:3;
+      panel(false);
+    }
+    $('#population').hidden=skin;
+    $('#flight-help').hidden=!skin;
+    if(skin)$('#flight-help').textContent=zoomLog>=6.35?
+      'Вдоль мембраны — в сторону · Наклон — вверх и вниз':
+      'Тяните вдоль мембраны · Меняйте масштаб для погружения и возврата';
+  }
+  buttons.forEach((b,i)=>b.setAttribute('aria-current',stops[i]===active));
   redraw=true;
 }
 function choose(stop){
-  view=stop;
+  scroll.pending=0;
+  const shortcut=v4&&stop>0;
+  if(shortcut&&view===-1)center.set(0,0);
+  view=shortcut?0:stop;
   $('#population').hidden=!v4||stop>0;
+  $('#flight-help').hidden=true;
   $('#cut-label').hidden=stop!==-1;
   if(stop>0)panel(false);
-  range.min=stop>0?1:0;
-  range.setAttribute('aria-label',stop>0?'Глубина в мембране':'Приближение');
+  range.min=view>0?1:0;
+  range.max=v4?(stop===-1?6.5:8):3;
+  range.setAttribute('aria-label',view>0?'Глубина в мембране':v4&&stop!==-1?'Приближение от клетки до бислоя':'Приближение');
   $('#mouse').textContent=stop>0?'Тяните для обзора · Колесо меняет глубину':'Тяните для обзора · Колесо для приближения';
   $('#touch').textContent=stop>0?'В сторону — обзор · Вверх — погружение':'Тяните для обзора · Разведите пальцы для приближения';
   if(stop<=0)center.set(0,0);
-  dive(Math.max(0,stop));
+  dive(shortcut?surfaceStop+stop-1:Math.max(0,stop));
 }
 function magnify(step,x=innerWidth*.5,y=innerHeight*.5){
   if(view>0){
@@ -48,8 +70,10 @@ function magnify(step,x=innerWidth*.5,y=innerHeight*.5){
     else dive(target+step);
     return;
   }
-  const next=clamp(zoomLog+step,0,3);
-  const ratio=Math.exp((next-zoomLog)*.77);
+  const next=clamp(zoomLog+step,0,Number(range.max));
+  const limit=v4&&view===0?gate:Infinity;
+  if(next>limit&&zoomLog<=limit)flight.point(x,y);
+  const ratio=Math.exp((Math.min(next,limit)-Math.min(zoomLog,limit))*.77);
   center.x+=(center.x+x/innerWidth-.5)*(ratio-1);
   center.y+=(center.y+y/innerHeight-.5)*(ratio-1);
   dive(next);
@@ -60,7 +84,7 @@ buttons.forEach((button,i)=>{
   };
   button.onclick=()=>choose(stops[i]);
 });
-range.oninput=()=>dive(range.valueAsNumber);
+range.oninput=()=>{scroll.pending=0;dive(range.valueAsNumber)};
 function play(){
   const active=showStudio?studioLive:running;
   $('#play').textContent=active?'Ⅱ':'▷';
@@ -94,6 +118,7 @@ function distance(){
   return Math.hypot(a.x-b.x,a.y-b.y);
 }
 canvas.onpointerdown=e=>{
+  scroll.pending=0;
   if(showStudio&&studio?.turntable)stopStudio();
   canvas.setPointerCapture(e.pointerId);
   points.set(e.pointerId,{x:e.clientX,y:e.clientY});
@@ -116,9 +141,14 @@ canvas.onpointermove=e=>{
       const [u,v]=points.values();
       magnify(Math.log(Math.max(4,distance())/old)/.77,(u.x+v.x)*.5,(u.y+v.y)*.5);
     }
+  }else if(onSkin()){
+    if(zoomLog>5.6&&(e.shiftKey||e.buttons===2))flight.rotate(dx);
+    else if(zoomLog>=6.35&&Math.abs(dy)>Math.abs(dx))magnify(-dy/(innerHeight*.42));
+    else flight.pan(dx,dy);
+    redraw=true;
   }else if(view>0&&e.pointerType==='touch'&&Math.abs(dy)>Math.abs(dx)){
     magnify(-dy/(innerHeight*.59));
-  }else if(view<=0&&zoomLog>0&&(e.pointerType==='touch'||e.shiftKey||e.buttons===2)){
+  }else if(view<=0&&zoomLog>0&&(e.pointerType==='touch'||e.shiftKey||e.buttons===2||(v4&&zoomLog>.6))){
     center.x-=dx/innerWidth;center.y-=dy/innerHeight;
     dive(zoomLog);
   }else{
@@ -127,7 +157,10 @@ canvas.onpointermove=e=>{
   }
 };
 canvas.oncontextmenu=e=>{if(showStudio||view<=0)e.preventDefault()};
-canvas.ondblclick=e=>{if(showStudio)studio?.focus(e.clientX,e.clientY)};
+canvas.ondblclick=e=>{
+  if(showStudio)studio?.focus(e.clientX,e.clientY);
+  else if(v4)magnify(1,e.clientX,e.clientY);
+};
 window.addEventListener('wheel',e=>{
   if(catalog.open||mixPanel.contains(e.target))return;
   e.preventDefault();
@@ -137,7 +170,10 @@ window.addEventListener('wheel',e=>{
     return;
   }
   const step=clamp(e.deltaY*(e.deltaMode?16:1)*.00115,-.22,.22);
-  magnify(step,e.clientX,e.clientY);
+  if(v4&&!reduced){
+    scroll.x=e.clientX;scroll.y=e.clientY;
+    scroll.pending=clamp(scroll.pending+step*1.6,-zoomLog,Number(range.max)-zoomLog);
+  }else magnify(v4?step*1.6:step,e.clientX,e.clientY);
 },{passive:false});
 window.onkeydown=e=>{
   if(catalog.open)return;
@@ -147,7 +183,10 @@ window.onkeydown=e=>{
     if(studio?.key(e.key))e.preventDefault();
     return;
   }
-  if(e.key==='ArrowRight')yaw+=.27;
+  if(onSkin()&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){
+    flight.pan(e.key==='ArrowLeft'?42:-42,0);
+    redraw=true;
+  }else if(e.key==='ArrowRight')yaw+=.27;
   else if(e.key==='ArrowLeft')yaw-=.27;
   else if(e.key==='ArrowUp')magnify(-.12);
   else if(e.key==='ArrowDown')magnify(.12);
@@ -195,6 +234,7 @@ function start(){
   const jobs=new Map();
   async function select(button){
     const id=button.id,isStudio=!['v2','v3','v4'].includes(id);
+    scroll.pending=0;
     requested=id;
     $('#warning').textContent='';
     if(!jobs.has(id)){
@@ -222,6 +262,7 @@ function start(){
         const switching=v4!==(id==='v4');
         v4=id==='v4';
         if(switching){
+          flight?.release();
           yaw=pitch=0;
           slicePlane.value=-64;
           choose(0);
@@ -239,9 +280,10 @@ function start(){
         if(v4)cell.controls($('#parts'),density,()=>redraw=true,
           key=>select(choices.find(b=>b.id===key)));
         if(view<0&&id==='v2')choose(0);
-        mem??=membraneWorld();
+        if(!v4)mem??=membraneWorld();
         lensPass??=lens(renderer);
         lensPass.size(canvas.width,canvas.height);
+        if(v4)flight??=surfaceFlight(renderer,cell,lensPass,scaleBar);
       }
       points.clear();
       document.body.classList.toggle('studio',showStudio);
@@ -308,6 +350,11 @@ function start(){
       return;
     }
     if(!cell)return;
+    if(v4&&scroll.pending){
+      const step=Math.abs(scroll.pending)<.005?scroll.pending:scroll.pending*(1-Math.exp(-dt*17));
+      scroll.pending-=step;
+      magnify(step,scroll.x,scroll.y);
+    }
     if(!redraw&&!running&&(view<=0||d===target)&&a===yaw&&b===pitch)return;
     const ease=(x,y,k)=>reduced||Math.abs(x-y)<.00015?y:mix(x,y,1-Math.exp(-dt*k));
     a=ease(a,yaw,11);b=ease(b,pitch,11);
@@ -316,16 +363,23 @@ function start(){
     const molecular=view>0;
     d=molecular?ease(Math.max(1,d),target,6):0;
     immersion.value=d;
-    versions.hidden=molecular;
+    versions.hidden=molecular||onSkin();
     ruler.hidden=false;
     const focus=view<0?1:0;
     cam.fov=molecular?42:20;
     cam.zoom=molecular?1:Math.exp(zoomLog*.77);
     if(!molecular){
-      cell.cell.rotation.set(b+.07*Math.sin(t*.3),a+.04*Math.sin(t*.4),.193,'YXZ');
+      const rock=v4?1-smooth(zoomLog,.3,1.8):1;
+      cell.cell.rotation.set(b+rock*.07*Math.sin(t*.3),a+rock*.04*Math.sin(t*.4),.193,'YXZ');
       cell.cell.updateMatrixWorld();
       cam.setViewOffset(innerWidth,innerHeight,center.x*innerWidth,center.y*innerHeight,innerWidth,innerHeight);
       const fit=Math.max(v4?27.2:24.6,39/cam.aspect);
+      if(onSkin()){
+        flight.draw(zoomLog,center,fit);
+        redraw=false;
+        frameFence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
+        return;
+      }
       const surface=probe.intersectObject(cell.skin,false)[0]?.point.z??3.92;
       if(cell.anchor)anchor.copy(cell.anchor).applyQuaternion(cell.cell.quaternion);
       const macro=Math.max(2.84,3.8/cam.aspect)/(2*Math.tan(T.MathUtils.degToRad(10)));

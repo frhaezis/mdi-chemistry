@@ -167,6 +167,8 @@ body:not(.studio) #section-plane{display:none}
 @media(max-width:780px) and (min-height:541px){
  .studio:has(#translation:not([hidden])) :is(#scale,#studio .zoom){bottom:calc(4vh + 194px)}
 }
+#flight-help:not([hidden])~span{display:none}
+#flight-help{text-align:center;text-wrap:balance;font-size:clamp(11px,2.4vw,14px)}
 </style>
 <dialog id="catalog" aria-labelledby="catalog-title">
 <div class="catalog-head"><h2 id="catalog-title">Модели животной клетки</h2>
@@ -202,6 +204,7 @@ body:not(.studio) #section-plane{display:none}
 <div><label>Разреженно <input type="range" id="density" min="0" max="100" value="12" aria-label="Плотность цитоплазмы"> Густо</label>
 <button id="mix" aria-expanded="false" aria-controls="composition">Состав</button></div>
 </div>
+<span id="flight-help" hidden></span>
 <span id="mouse">Тяните мышью для обзора · Крутите колесо для погружения</span>
 <span id="touch">В сторону — обзор · Вверх — погружение</span>
 <nav aria-label="Остановки"><button>Клетка</button><button id="cross" title="Срез митохондрии" hidden>Срез</button><button>Поверхность</button><button>Бислой</button><button>Изнутри</button></nav>

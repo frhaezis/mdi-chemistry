@@ -1,3 +1,4 @@
+import {ribosomeCloud} from './ribosome-cloud.js';
 import * as T from '../../engine/three.module.min.js';
 import {sequence} from './demo-optics.js';
 import {buildER} from './er.js';
@@ -173,7 +174,7 @@ function rails(group,u,space,hub){
   };
 }
 
-// A handful of enlarged polysomes for close inspection. Each ribosome moves
+// Each translating ribosome moves
 // along the same mRNA in steps. Its nascent chain grows towards the stop end.
 function polysomes(group,u,space){
   const a=atelier(group,u,296);
@@ -182,12 +183,13 @@ function polysomes(group,u,space){
     const c=space.site(.38);
     space.reserved.push([c,.38]);
     const q=new T.Quaternion().setFromEuler(new T.Euler(a.range(-.45,.45),a.range(-.6,.6),a.range(-1,1)));
-    const curve=t=>V(.65*(t-.5),.05*Math.cos(t*7+i),.026*Math.sin(t*7)).applyQuaternion(q).add(c);
-    a.tube(path(48,curve),.008,0xe7ae71,2);
+    const curve=t=>V(.34*(t-.5),.026*Math.cos(t*7+i),.014*Math.sin(t*7)).applyQuaternion(q).add(c);
+    a.tube(path(48,curve),.0012,0xe7ae71,2);
     routes.push({curve,q});
   }
   a.finish();
-  const beads=new T.InstancedMesh(new T.IcosahedronGeometry(1,1),a.paint(0xffffff,2,1,0),12*4*10);
+  const translating=ribosomeCloud(group,u,routes.length*4,'TRANSLATING');
+  const beads=new T.InstancedMesh(new T.IcosahedronGeometry(1,0),a.paint(0xffffff,2,1,0),12*4*8);
   beads.material.side=T.FrontSide;
   beads.setColorAt(0,new T.Color());
   beads.frustumCulled=false;
@@ -199,19 +201,19 @@ function polysomes(group,u,space){
   }
   return (time,level)=>{
     group.visible=level>0;
-    beads.count=0;
+    translating.count=beads.count=0;
     if(!group.visible)return;
     for(const [i,{curve,q}] of routes.entries()){
       for(let j=0;j<4;j++){
-        const step=(time*2+i*3.1+j*8)%32;
-        const t=(Math.floor(step)+T.MathUtils.smoothstep(step%1,.52,.9))/32;
+        const step=(time*12+i*31+j*85)%340;
+        const t=(Math.floor(step)+T.MathUtils.smoothstep(step%1,.25,.95))/340;
         const origin=curve(t),weight=Math.min(1,12*t,12*(1-t));
         const loc=(x,y)=>p.set(x,y,0).applyQuaternion(q).add(origin);
-        bead(loc(0,.034),.044*weight,0xd78aa7);
-        bead(loc(0,-.021),.031*weight,0x78bfc5);
-        for(let k=0;k<8*t;k++)bead(loc(.019*Math.sin(k+time),.077+.017*k),.012*weight,0xffc478);
+        translating.setMatrixAt(translating.count++,m.makeRotationFromQuaternion(q).setPosition(origin));
+        for(let k=0;k<8*t;k++)bead(loc(.002*Math.sin(k+time),.017+.003*k),.002*weight,0xffc478);
       }
     }
+    translating.instanceMatrix.needsUpdate=true;
     beads.instanceMatrix.needsUpdate=beads.instanceColor.needsUpdate=true;
   };
 }
@@ -281,8 +283,12 @@ export function community(place,data,mitos,stack,golgi){
   const proteins=particles(group,sceneU,cloud(48000,.024),0xb6b9d1,.009,.42,.019);
   const proteasomes=particles(group,sceneU,cloud(2400,.027),0x92d4dd,.021,.74,.018);
   const sites=cloud(9100,.036);
-  const large=particles(group,sceneU,sites,0xf4b5a1,.023,.8,.014);
-  const small=particles(group,sceneU,sites.map((x,i)=>i%3===1?x-.021:x),0x88c8ce,.022,.82,.014);
+  const free=ribosomeCloud(group,sceneU,sites.length/3,'FREE');
+  const matrix=new T.Matrix4();
+  for(let i=0;i<free.count;i++){
+    matrix.makeRotationFromEuler(new T.Euler(i*87,i*35,i*52));
+    free.setMatrixAt(i,matrix.setPosition(sites[i*3],sites[i*3+1],sites[i*3+2]));
+  }
   const vesicles=particles(group,sceneU,cloud(520,.066),0xf3b480,.047,1,.04);
   const totalR=er.scatter.count;
   let traffic,ribosomeLevel;
@@ -294,7 +300,7 @@ export function community(place,data,mitos,stack,golgi){
     ['mito-v2','Митохондрии',v=>mitos.forEach(({group},i)=>group.visible=i<Math.round(v*mitos.length)),null,.36],
     ['cytoskeleton','Цитоскелет',v=>netU.shell.value=v,null,.12],
     ['vesicle','Везикулы',v=>{vesicles(v);netU.lining.value=v?1:0;traffic=v},null,.025],
-    ['ribosome','Рибосомы',v=>{ribosomeLevel=v;large(v);small(v);er.scatter.count=Math.round(totalR*Math.sqrt(v));u.lining.value=1},null,.045],
+    ['ribosome','Рибосомы',v=>{ribosomeLevel=v;free.count=Math.round(sites.length/3*v);er.scatter.count=Math.round(totalR*Math.sqrt(v));u.lining.value=1},null,.045],
     ['proteasome','Протеасомы',proteasomes,null,.03],
     ['','Белки цитозоля',proteins,null,.02],
     ...types.map(([key])=>[key,specimens[key][0],v=>bodies[key].forEach((g,i)=>g.visible=i<Math.round(v*bodies[key].length)),null,.096])

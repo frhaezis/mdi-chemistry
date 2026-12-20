@@ -196,6 +196,11 @@ const anatomy=common+`
 const film=common+`
   uniform sampler2D organelles,distances;
   uniform vec2 clip;
+  #ifdef PATCH
+    uniform sampler2D leaflet;
+    uniform vec3 site,tangent,bitangent;
+    uniform vec2 period;
+  #endif
   float separation(vec2 uv){
     float z=texture2D(distances,uv).r;
     return max(0.,clip.x*clip.y/(clip.y-z*(clip.y-clip.x))-V.z);
@@ -237,6 +242,19 @@ const film=common+`
       c+=.022*low+.051*grain+vec3(.035,.044,.072)*edge;
       float small=noiseAt(p*330.)+.67*noiseAt(p*779.);
       c=mix(c,vec3(.413,.381,.519)+.22*small+.13*grain+.065*low,smoothstep(.118,.35,stage));
+      #ifdef PATCH
+        if(stage>0.){
+          // Project the very same molecular geometry onto the picked skin.
+          vec3 local=(P-site)*1000.;
+          vec2 coords=vec2(dot(local,tangent),dot(local,bitangent));
+          // Low frequency distortions break up the repeating distant
+          // texture. Remove them before matching the live 3D leaflets.
+          float warp=clamp((fwidth(coords.y)-.10)*5.,0.,1.);
+          coords+=warp*vec2(noiseAt(P*105.),noiseAt(P.zxy*112.))*9.;
+          vec3 layer=texture2D(leaflet,coords/period+.5).rgb;
+          c=mix(c,layer*(.92+.19*low+.08*grain),smoothstep(.05,.94,stage));
+        }
+      #endif
       c=mix(c,body,focus*.78);
     #endif
     gl_FragColor=vec4(c,1.);
@@ -277,6 +295,11 @@ export async function blenderWorld(v3,v4=false){
     const isFilm=name==='skin'||name==='tissue';
     const [color,alpha=1]=paints[name]||[0];
     const defines={};
+    if(name==='skin'&&v4){
+      defines.PATCH=1;
+      Object.assign(shared,{leaflet:{value:null},site:{value:new T.Vector3()},
+        tangent:{value:new T.Vector3()},bitangent:{value:new T.Vector3()},period:{value:new T.Vector2(1,1)}});
+    }
     if(name==='nucleus')defines.NUCLEUS=1;
     if(name==='nucleolus')defines.DENSE=1;
     if(name==='boundary'||name==='outer')defines.MITO=1;

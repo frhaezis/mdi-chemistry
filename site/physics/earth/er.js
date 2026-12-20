@@ -1,3 +1,4 @@
+import {bindRibosomes} from './ribosome-cloud.js';
 import {nuclearInterior} from './nuclear.js';
 import * as T from '../../engine/three.module.min.js';
 
@@ -122,14 +123,15 @@ export function buildER(buffer,group,uniforms,isolated=false){
   const bead=new T.IcosahedronGeometry(.021,0);
   bead.setAttribute('occlusion',new T.BufferAttribute(new Float32Array(bead.attributes.position.count),1));
   nuclearInterior(group,uniforms,isolated);
-  const ribosomes=new T.InstancedMesh(bead,paint({RIBOSOME:1}),count);
+  const ribosomes=uniforms.envelope?bindRibosomes(group,uniforms,body,sites):new T.InstancedMesh(bead,paint({RIBOSOME:1}),count);
   ribosomes.material.side=T.FrontSide;
   const m=new T.Matrix4();
-  for(let i=0;i<count;i++){
+  if(!uniforms.envelope)for(let i=0;i<count;i++){
     const [x,y,z]=sites.subarray(i*3,i*3+3);
     ribosomes.setMatrixAt(i,m.makeRotationFromEuler(new T.Euler(i*87,i*35,i*52)).setPosition(x,y,z));
   }
-  shell.renderOrder=1;ribosomes.renderOrder=2;
+  shell.renderOrder=1;
+  if(!uniforms.envelope){ribosomes.renderOrder=2;group.add(ribosomes)}
   // Eightfold outer rims leave the actual openings in the envelope unobstructed.
   const axes=new Float32Array(buffer,sites.byteOffset+sites.byteLength);
   const pore=new T.InstancedMesh(bead,paint({PORE:1}),8*axes.length/3);
@@ -144,6 +146,6 @@ export function buildER(buffer,group,uniforms,isolated=false){
     }
   }
   pore.renderOrder=2;
-  group.add(shell,ribosomes,pore);
+  group.add(shell,pore);
   return {scatter:ribosomes,shell,pore,axes};
 }
