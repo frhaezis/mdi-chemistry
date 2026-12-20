@@ -638,6 +638,11 @@ function draw(i,d,selected,t,light,tilt,process){
  shared.time.value=t;
  outer.visible=d<2.77;habitat.visible=d<2.5;
  film.visible=d>2.37&&d<3.74;shared.resolution.value=S(2.37,2.6,d);core.visible=d<2.68||d>3.39;
+ // The cytoplasm view expands the organelles and fibres for picking.
+ // Fit that field inside the cell when the whole silhouette is visible.
+ const exterior=d<2.77;
+ core.scale.set(exterior&&i===3?.79:1,exterior&&host.pro?.65:1,exterior?.54:1);
+ core.position.z=exterior?1500:0;
  const u=S(2,2.77,d);outer.rotation.z=-.13*(1-u);
  for(const [o,fn] of animations)fn(t,light);
  grain.position.x=sin(t*.19)*104;
@@ -694,7 +699,21 @@ function draw(i,d,selected,t,light,tilt,process){
  if(host.inside.includes('mito'))mito.update({depth:mt,highlight:0,fogColor:hue,fogDistance:fog/.62});
  shared.fogL.value=fog;
  camera.position.copy(pos);camera.quaternion.copy(q);
- camera.rotateY(tilt.x);camera.rotateX(tilt.y);
+ // Orbit the specimen or the object in focus. Inside the mitochondrial
+ // membranes, turn at the position on the original camera track instead.
+ const patch=S(2.06,2.4,d)*(1-S(3.66,4,d));
+ const radius=d<2?focus:mix(focus+3500*(1-S(2,2.4,d)),0,S(.05,.4,mt));
+ const yaw=mix(tilt.x,clamp(tilt.x,-.89,.89),patch);
+ const pitch=mix(tilt.y,clamp(tilt.y,-.35,.2),patch);
+ const pivot=v(0,0,-radius).applyQuaternion(q).add(pos);
+ camera.rotateY(yaw);camera.rotateX(pitch);
+ camera.position.copy(pivot).add(v(0,0,radius).applyQuaternion(camera.quaternion));
+ // Keep neighbouring cells behind the specimen during a full orbit.
+ // At the tissue scale the view includes the surrounding volume instead.
+ if(habitat.visible){
+  habitat.quaternion.identity().slerp(camera.quaternion,S(1.25,1.9,d));
+  habitat.position.copy(pivot).sub(pivot.clone().applyQuaternion(habitat.quaternion))
+ }
  camera.fov=52+max(0,1.41-camera.aspect)*37;
  camera.near=max(.073,focus*.002);camera.far=max(fog*6,11000);camera.updateProjectionMatrix();
  fx.uniforms.lens.value.set(camera.near,camera.far,focus);

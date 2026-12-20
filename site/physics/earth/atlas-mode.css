@@ -71,5 +71,16 @@
  #at-caption p{font-size:13px}
  #atlas-view .at-head>button{padding-inline:9px}
 }
-#pair{pointer-events:none}
-#pair-label{pointer-events:none;position:absolute;top:calc(var(--gap) + 60px);padding:8px 14px;max-width:45%;background:#000b15aa;border-radius:20px;z-index:2}
+#pair{pointer-events:none;clip-path:inset(0 0 0 50%)}
+#variants>div{display:flex;align-items:center}
+#atlas-view #variants button+button{color:var(--a);font-size:12px;width:auto;padding-inline:8px}
+#atlas-view :is(#align,#pair-label){position:absolute;top:calc(var(--gap) + 60px);padding:8px 14px;background:#000b15bb;z-index:2;border:1px solid #e8feff41}
+#atlas-view #align{left:var(--edge);font-size:21px;padding:3px;width:40px;height:40px}
+#pair-label{right:var(--edge);max-width:45%;font-size:13px}
+#atlas-view #bioscope:active{cursor:grabbing!important}
+@media(max-width:890px),(max-height:650px){#atlas-view #pair-label{top:calc(var(--gap) + 110px)}}
+@media(max-width:710px){
+ #atlas-view #align{top:calc(var(--gap) + 106px)}
+ #atlas-view #pair-label{top:calc(var(--gap) + 148px)}
+ #variants{top:calc(var(--gap) + 96px);max-width:96vw}
+}

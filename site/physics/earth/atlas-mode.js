@@ -5,7 +5,7 @@
  panel.id='atlas-view';panel.hidden=true;
  panel.innerHTML=`
   <canvas id="bioscope" aria-label="Объёмная модель клетки"></canvas><canvas id="starview"></canvas>
-  <canvas id="pair" hidden aria-hidden="true"></canvas><div id="pair-label" hidden></div><div class="shade"></div>
+  <canvas id="pair" hidden aria-hidden="true"></canvas><button id="pair-label" hidden title="Завершить сравнение"></button><button id="align" hidden title="Вернуть исходный ракурс" aria-label="Вернуть исходный ракурс">◎</button><div class="shade"></div>
   <div class="at-head">
     <button id="at-earth">↖　Земля</button>
     <div id="compare"><button id="prior" aria-label="Предыдущая клетка">‹</button><button id="species"></button><button id="after" aria-label="Следующая клетка">›</button></div>
@@ -30,7 +30,18 @@
  };
  const list=$('#branches'),variants=$('#variants'),bar=$('#at-bar'),hint=$('#at-hint'),slider=$('#depth input');
  const menus=[list,variants],gfx=$('#bioscope'),solar=$('#starview'),g=solar.getContext('2d');
- const tilt={x:0,y:0};
+ const tilt={x:0,y:0},contacts=new Map();
+ let returning=false,paired=null;
+ function centerView(){
+  returning=!!(tilt.x||tilt.y);
+  if(returning)tilt.x=Math.atan2(Math.sin(tilt.x),Math.cos(tilt.x))
+ }
+ function look(yaw,pitch){
+  returning=false;
+  tilt.x=yaw;tilt.y=clamp(pitch,-1.34,1.34);
+  dirty=true
+ }
+ $('#align').onclick=centerView;
  const pair=$('#pair'),pairLabel=$('#pair-label');
  let restore=null,process='',outcome='';
  const stops={krebs:5.63,chain:5.78,pump:6};
@@ -55,7 +66,7 @@
  function leave(earth=false){
   if(!mode)return;
   hint.hidden=true;
-  endCompare();gen++;mode='';to=depth=0;loaded=false;drag=mouse=hit=null;pending=null;
+  endCompare();contacts.clear();gen++;mode='';to=depth=0;loaded=false;drag=mouse=hit=null;pending=null;
   panel.hidden=true;closeMenus();$('main').inert=false;
   const silk=$('#silk');silk.hidden=true;$('.hud').prepend(silk);
   releaseProbe();grab=null;fingers.clear();repaint=true;
@@ -64,7 +75,7 @@
  }
  function defaultKey(){const h=current();return h.inside.includes(h.main)?h.main:'dna'}
  function setHost(index){
-  host=(index+hosts.length)%hosts.length;
+  host=(index+hosts.length)%hosts.length;returning=false;endCompare();
   restore=null;process=outcome='';selected=defaultKey();missing='';lit=true;pending=null;tilt.x=tilt.y=0;dirty=true;hit=null;lastKey=''
  }
  function comparison(i){
@@ -78,9 +89,10 @@
   const name=topics[selected][0];
   return {host:next,selected:close&&related?analog:h.inside.includes(h.main)?h.main:'dna',
     depth:close&&!related?(depth>4?4:3):depth,
-    missing:!close?'':related?name+' → '+topics[analog][0]+'. '+topics[analog][2]:name+' · в этой модели нет такого маршрута. Проведите обратно для возврата.'}
+    missing:!close?'':related?name+' → '+topics[analog][0]+'. '+topics[analog][2]:name+' · в этой модели нет такого маршрута. Вернитесь с помощью стрелок вверху.'}
  }
- function endCompare(){pair.hidden=pairLabel.hidden=true}
+ function endCompare(){paired=null;pair.hidden=pairLabel.hidden=true;dirty=true}
+ pairLabel.onclick=endCompare;
  function switchTo(i){
   if(!isBio())return;
   const prev=host,state={host,depth,selected,missing,process};
@@ -124,7 +136,7 @@
  port.querySelectorAll('button').forEach(b=>b.onclick=()=>enter(b.dataset.way,true));
  function seek(d){
   if(!mode)return;
-  restore=null;process=outcome='';pending=null;to=clamp(d,0,limit());tilt.x=tilt.y=0;missing='';dirty=true;closeMenus()
+  restore=null;process=outcome='';pending=null;to=clamp(d,0,limit());centerView();missing='';dirty=true;closeMenus()
  }
  function shift(delta){
   if(!loaded)return;
@@ -171,7 +183,16 @@
  slider.oninput=()=>seek(+slider.value/100);
  $('#species').onclick=()=>{
   list.hidden=true;variants.hidden=!variants.hidden;
-  variants.replaceChildren(...hosts.map((h,i)=>button(h.name,()=>switchTo(i),i===host)))
+  variants.replaceChildren(...hosts.map((h,i)=>{
+   const row=document.createElement('div');
+   row.append(button(h.name,()=>switchTo(i),i===host));
+   if(i!==host){
+    const show=button('Сравнить',()=>{paired=i;closeMenus();dirty=true},paired===i);
+    show.setAttribute('aria-label','Сравнить с моделью «'+h.name+'»');
+    row.append(show)
+   }
+   return row
+  }))
  };
  $('#legend').onclick=()=>{variants.hidden=true;list.hidden=!list.hidden};
  function describe(){
@@ -181,7 +202,7 @@
   }
   const h=current();
   if(depth<1.46)return [h.latin,h.habitat,h.story];
-  if(depth<2.63)return [h.latin,h.name,h.pro?'ДНК лежит в цитоплазме. Приблизьтесь к оболочке и выберите участок для исследования.':'Впереди поверхность клетки. Продолжайте погружение или выберите объект в легенде.'];
+  if(depth<2.63)return [h.latin,h.name,h.pro?'ДНК лежит в цитоплазме. Потяните, чтобы осмотреть клетку. Для погружения используйте колесо мыши или разведите два пальца.':'Потяните, чтобы осмотреть клетку. Колесо мыши или жест двумя пальцами меняют глубину. Другие клетки — в меню вверху.'];
   if(outcome&&Math.abs(depth-to)<.09)return ['Углерод глюкозы',endpoints[outcome],outcomeText[outcome]];
   if(depth<3.68){
    if(depth>3.54)return [h.latin,'Под мембраной','Мы прошли через мембрану. Впереди — цитоплазма.'];
@@ -189,9 +210,9 @@
    if(depth>3.12&&!h.surface.includes(selected))return host===1?[topics.light[0],topics.light[1],lit?topics.light[2]:'Свет выключен. Перенос протонов остановлен.']:host===0?['Мембрана','Канал GlpF','Молекула глицерина проходит по каналу в направлении меньшей концентрации. Прямого расхода АТФ нет.']:['Мембрана',topics.channel[0],topics.channel[2]];
    if(depth>3.12&&host===0&&selected==='channel')return ['Мембрана','Канал GlpF','Глицерин проходит через избирательный канал по градиенту концентрации. Прямого расхода АТФ нет.'];
    if(depth>3.12&&h.surface.includes(selected))return [topics[selected][0],topics[selected][1],host===1&&selected==='lipid'?'Липиды образованы разветвлёнными изопреноидными цепями, соединёнными с глицерином простыми эфирными связями.':host===1&&!lit&&['light','sensor','chloride'].includes(selected)?'Свет выключен. Светозависимый перенос остановлен.':topics[selected][2]];
-   return [h.latin,'Мембрана','Снаружи — верхняя сторона. Выберите белок или продолжайте прокрутку, чтобы пройти через мембрану.']
+   return [h.latin,'Мембрана','Выберите белок или продолжайте погружение, чтобы пройти через мембрану.']
   }
-  if(depth<4.55)return [h.latin,'Цитоплазма',missing||'Ведите курсор к объекту. Нажмите на него или выберите название в списке. Свайп вбок меняет клетку.'];
+  if(depth<4.55)return [h.latin,'Цитоплазма',missing||'Потяните, чтобы осмотреться. Нажмите на органеллу или выберите её в списке «Объекты».'];
   const [name,detailName,note]=topics[h.inside.includes(selected)?selected:defaultKey()];
   if(selected==='mito'){
    if(process&&Math.abs(depth-to)<.05)return [name+' · условная модель',topics[process][0],topics[process][2]];
@@ -199,7 +220,7 @@
    if(k>.714)return [name,detailName,note];
    if(k>.57)return [name,'Матрикс','В матриксе проходят реакции цикла Кребса. Вокруг — складки внутренней мембраны.'];
    if(k>.51)return [name,'Внутренняя мембрана','Здесь расположены комплексы дыхательной цепи.'];
-   if(k>.375)return [name,'Межмембранное пространство','Слева внутренняя мембрана, справа наружная.'];
+   if(k>.375)return [name,'Межмембранное пространство','Это узкий зазор между наружной и внутренней мембранами.'];
    if(k>.255)return [name,'Наружная мембрана','В липидном бислое видны белковые каналы.'];
    return [h.latin,name,'Прокручивайте вниз к двум мембранам и кристам.']
   }
@@ -241,10 +262,16 @@
    $('#paths').replaceChildren(...actions)
   }
  }
+ function nearPointer(pt){
+  if(!pt||Math.abs(to-depth)>.08||paired!==null&&pt.x>=W/2)return [];
+  return drawing.points.map(a=>({...a,d:Math.hypot(a.x-pt.x,a.y-pt.y)}))
+   .sort((a,b)=>a.d-a.r*.38-b.d+b.r*.38)
+ }
+ const withinTarget=a=>a.d<Math.max(a.r,33);
  function scan(t,dt){
   const scale=clamp(W/1400,.65,1.08);
-  const pts=mouse&&!drag&&Math.abs(to-depth)<.08?drawing.points.map(a=>({...a,d:Math.hypot(a.x-mouse.x,a.y-mouse.y)})).filter(a=>a.d<246*scale+a.r).sort((a,b)=>a.d-a.r*.38-b.d+b.r*.38):[];
-  hit=pts.find(a=>a.d<Math.max(a.r,33));
+  const pts=drag||returning?[]:nearPointer(mouse).filter(a=>a.d<246*scale+a.r);
+  hit=pts.find(withinTarget);
   hint.hidden=!hit;
   if(hit){
    hint.style.left=clamp(hit.x,113,W-120)+'px';hint.style.top=clamp(hit.y-hit.r-38,71,H-90)+'px';
@@ -257,19 +284,20 @@
  function paint(t,dt){
   if(isBio()){
    drawing=scope.draw(host,depth,selected,clock,lit,tilt,process);
-   if(drag?.other){
-    const c=drag.other;
+   $('#align').hidden=Math.abs(tilt.x)+Math.abs(tilt.y)<.001;
+   if(paired!==null){
+    const c=comparison(paired);
     peer??=createScope(pair);
     peer.draw(c.host,c.depth,c.selected,clock,lit,tilt,c.process);
     pair.hidden=pairLabel.hidden=false;
-    text(pairLabel,hosts[c.host].name+(c.missing?' · '+c.missing.split('.')[0]:''))
+    text(pairLabel,hosts[c.host].name+(c.missing?' · '+c.missing.split('.')[0]:'')+'　×')
    }
    const nm=drawing.nm;
    const unit=10**Math.floor(Math.log10(nm*104)),width=unit*(unit*5/nm<=115?5:unit*2/nm<=115?2:1);
    const rule=$('#measure');rule.hidden=!drawing.measured;
    rule.style.width=Math.round(width/nm)+'px';text(rule,'≈ '+(width>=1000?width/1000+' мкм':width+' нм'));
   }else{
-   $('#measure').hidden=true;
+   $('#measure').hidden=$('#align').hidden=true;
    if(sunSize!==W+'x'+H){sunSize=W+'x'+H;solar.width=W*dpr;solar.height=H*dpr;g.setTransform(dpr,0,0,dpr,0,0)}
    photos.draw(g,mode,depth,halted&&clock===0?3.5:clock,W,H)
   }
@@ -279,10 +307,12 @@
   if(!loaded)return;
   if(!to&&!depth)return leave();
   const delta=to-depth;
-  if(!reduced&&!halted&&isBio()&&!drag&&depth>3.9&&depth<5.2){
-   const f=1-Math.exp(-dt*3);
-   tilt.x+=((mouse?.x/W-.5||0)*-.052-tilt.x)*f;
-   tilt.y+=((mouse?.y/H-.5||0)*-.038-tilt.y)*f
+  if(returning){
+   const f=reduced?0:Math.exp(-dt*12);
+   tilt.x*=f;tilt.y*=f;dirty=true;
+   if(Math.abs(tilt.x)+Math.abs(tilt.y)<.001){
+    tilt.x=tilt.y=0;returning=false
+   }
   }
   if(delta){
    depth+=reduced?delta:Math.sign(delta)*Math.min(Math.abs(delta)*(1-Math.exp(-9*dt)),dt*(isBio()?(depth>5?.36:.78):.88));
@@ -300,47 +330,57 @@
  }
  const ruler=document.createElement('span');ruler.id='measure';panel.append(ruler);
  addEventListener('resize',()=>{dirty=true});
+ // A tap selects the object under the initial contact, even if it moves.
+ // Once a drag or pinch starts, lifting a finger can never select an object.
+ const separation=()=>{
+  const [a,b]=contacts.values();
+  return Math.max(12,Math.hypot(a.x-b.x,a.y-b.y))
+ };
+ function startDrag(pt,moved=false){
+  const k=isBio()?nearPointer(pt).find(withinTarget):null;
+  drag={...pt,d:depth,yaw:tilt.x,pitch:tilt.y,k,moved}
+ }
  panel.onpointerdown=e=>{
-  if(!loaded||!e.target.matches('canvas'))return;
+  if(!loaded||!e.target.matches('canvas')||e.button!==0||contacts.size>=2)return;
+  if(contacts.size&&!isBio())return;
   e.target.setPointerCapture(e.pointerId);closeMenus();
-  const under=drawing?.points.find(p=>Math.hypot(p.x-e.clientX,p.y-e.clientY)<maxRadius(p.r));
-  drag={x:e.clientX,y:e.clientY,d:depth,k:e.pointerType==='touch'?under:hit,axis:''}
+  const pt={x:e.clientX,y:e.clientY};
+  contacts.set(e.pointerId,pt);
+  if(contacts.size===2)drag={gap:separation(),d:depth,moved:true};
+  else startDrag(pt)
  };
  panel.onpointermove=e=>{
-  if(e.target.matches('canvas'))mouse={x:e.clientX,y:e.clientY};else mouse=null;
-  if(!drag)return;
+  mouse=e.target.matches('canvas')?{x:e.clientX,y:e.clientY}:null;
+  if(!drag||!contacts.has(e.pointerId))return;
+  contacts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(contacts.size===2){
+   seek(drag.d+Math.log2(separation()/drag.gap));
+   return
+  }
   const x=e.clientX-drag.x,y=e.clientY-drag.y;
-  if(!drag.axis&&Math.hypot(x,y)>8)drag.axis=Math.abs(x)>Math.abs(y)?'x':'y';
-  if(drag.axis==='y')seek(drag.d-y/H*1.6);
-  if(drag.axis==='x'&&isBio()){
-   const frac=clamp(Math.abs(x)/W*1.45);
-   if(frac<.035){drag.other=null;endCompare();return}
-   to=depth;pending=null;
-   drag.other=comparison(host-Math.sign(x));dirty=true;
-   pair.style.clipPath=x>0?'inset(0 '+(100-frac*100)+'% 0 0)':'inset(0 0 0 '+(100-frac*100)+'%)';
-   pairLabel.style.left=x>0?'var(--edge)':'auto';pairLabel.style.right=x>0?'auto':'var(--edge)'
-  }
+  if(!drag.moved&&Math.hypot(x,y)<7)return;
+  drag.moved=true;
+  if(isBio())look(drag.yaw-x*Math.PI/W,drag.pitch-y*Math.PI/H);
+  else seek(drag.d-y/H*1.6)
  };
- panel.onpointerup=e=>{
-  const a=drag;drag=null;endCompare();if(!a)return;
-  if(a.axis==='x'&&Math.abs(e.clientX-a.x)>58)switchTo(host+Math.sign(a.x-e.clientX));
-  if(!a.axis&&isBio()){
-   const h=a.k||drawing?.points.find(p=>Math.hypot(p.x-e.clientX,p.y-e.clientY)<maxRadius(p.r));
-   if(h)pick(h.id)
-  }
- };
- const maxRadius=r=>Math.max(28,r);
- panel.onpointercancel=()=>{drag=null;endCompare()};panel.onpointerleave=()=>{mouse=null};
- let switched=0;
+ function releaseContact(e){
+  if(!contacts.delete(e.pointerId))return;
+  if(e.pointerType==='touch')mouse=null;
+  if(contacts.size){startDrag(contacts.values().next().value,true);return}
+  const a=drag;drag=null;
+  if(e.type==='pointerup'&&a&&!a.moved&&a.k&&Math.hypot(e.clientX-a.x,e.clientY-a.y)<7)pick(a.k.id)
+ }
+ panel.onpointerup=panel.onpointercancel=panel.onlostpointercapture=releaseContact;
+ panel.onpointerleave=()=>{mouse=null};
  addEventListener('wheel',e=>{
   if(!mode)return;
   e.stopImmediatePropagation();
-  if(e.ctrlKey||e.target.closest('#branches,#variants'))return;
+  if(e.target.closest('#branches,#variants')||e.ctrlKey&&!isBio())return;
   e.preventDefault();
-  if(Math.abs(e.deltaX)>Math.abs(e.deltaY)&&isBio()){
-   if(e.timeStamp-switched>550)switchTo(host+Math.sign(e.deltaX));
-   switched=e.timeStamp
-  }else shift(clamp(e.deltaY*(e.deltaMode===1?18:e.deltaMode===2?450:1)/1120,-.24,.24))
+  const unit=e.deltaMode===1?18:e.deltaMode===2?450:1;
+  if(isBio()&&!e.ctrlKey&&Math.abs(e.deltaX)>Math.abs(e.deltaY)){
+   look(tilt.x+e.deltaX*unit*Math.PI/W,tilt.y)
+  }else shift(clamp(e.deltaY*unit/(e.ctrlKey?-180:1120),-.24,.24))
  },{passive:false,capture:true});
  addEventListener('keydown',e=>{
   if(!mode){
@@ -350,7 +390,7 @@
    return
   }
   e.stopImmediatePropagation();
-  if(e.key==='Escape'){e.preventDefault();if(menus.some(a=>!a.hidden))closeMenus();else leave();return}
+  if(e.key==='Escape'){e.preventDefault();if(menus.some(a=>!a.hidden))closeMenus();else if(paired!==null)endCompare();else leave();return}
   if(e.target===slider||e.target.closest('button')&&['Enter',' '].includes(e.key))return;
   switch(e.key){
    case 'ArrowRight':switchTo(host+1);break;
