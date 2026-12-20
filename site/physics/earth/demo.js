@@ -91,14 +91,14 @@ function start(){
     const blend=smooth(d,.229,.442);
     if(blend<1){
       // Whole cell coordinates in micrometres. Approach the facing patch.
-      cell.cell.rotation.set(b+.07*Math.sin(t*.3),a+.04*Math.sin(t*.4),.117,'YXZ');
-      const fit=Math.max(14.55,17.1/cam.aspect);
+      cell.cell.rotation.set(b+.07*Math.sin(t*.3),a+.04*Math.sin(t*.4),.193,'YXZ');
+      const fit=Math.max(13.5,16.9/cam.aspect);
       cell.cell.updateMatrixWorld();
-      cell.skin.material.depthWrite=d>.122;
       const surface=probe.intersectObject(cell.skin,false)[0]?.point.z??4.25;
       const z=surface+.16+(fit-surface-.16)*Math.pow(.004,smooth(d,0,.55));
       cam.up.set(0,1,0);cam.position.set(0,0,z);cam.lookAt(0,0,0);
-      lensPass.draw(0,cell.scene,cam,z-mix(1.42,surface,smooth(d,.06,.16)),mix(6,1,smooth(d,.05,.22)));
+      cell.prepare(renderer,cam);
+      lensPass.draw(0,cell.scene,cam,z-surface+.27,mix(5,1,smooth(d,.05,.22)));
     }
     if(blend>0){
       // Molecular coordinates in nanometres. Orbit the same pentamer through the dive.

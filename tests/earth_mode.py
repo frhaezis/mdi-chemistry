@@ -278,7 +278,7 @@ def atlas(teacher):
 
 def demo(browser):
     path = '#physics/demo'
-    assets = ['demo.html', 'demo.js', 'demo-life.js', 'demo-optics.js', 'channel-mesh.js']
+    assets = ['demo.html', 'demo.js', 'demo-life.js', 'demo-optics.js', 'demo-tissue.js', 'channel-mesh.js']
     page = browser.new_page(viewport=dict(width=1024, height=768),
                             has_touch=True, reduced_motion='reduce')
     page.set_default_timeout(60000)

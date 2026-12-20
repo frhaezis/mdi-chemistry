@@ -1,7 +1,9 @@
 import * as T from '../../engine/three.module.min.js';
 
-let seed=804;
-export function rand(){seed=seed*16807%2147483647;return seed/2147483647}
+export function sequence(seed){
+  return ()=>{seed=seed*16807%2147483647;return seed/2147483647};
+}
+const rand=sequence(804);
 export const clock={value:0}, cut={value:45}, immersion={value:0};
 const noise=new T.DataTexture(Uint8Array.from({length:256*256},()=>rand()*255),256,256,T.RedFormat);
 noise.wrapS=noise.wrapT=T.RepeatWrapping;
