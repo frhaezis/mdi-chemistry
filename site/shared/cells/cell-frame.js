@@ -10,10 +10,13 @@ export function fitDistance(cell,host,aspect){
  // Height and width matter independently for rods, long dendrites and
  // columnar epithelia. Include external cilia/projections in the frame.
  const [x,y,z]=host.axes;
- const tips=radius>Math.max(x,y,z)*1.25&&!['enterocyte','ciliated','lymphocyte'].includes(host.id);
- const vertical=tips&&host.id!=='fibroblast'?radius*.87:y+(host.id==='ciliated'?4:host.id==='rod'?1:0);
- const horizontal=tips?radius:x;
- return Math.max(z*8.6,vertical*8.75,(horizontal+.145*vertical)*7.15/aspect)
+ const coat=({enterocyte:1.35,ciliated:5.7,lymphocyte:.42,rod:1})[host.id]??0;
+ // A curved terminal branch can reach beyond the nominal field radius.
+ // The two long arms of the spindle run almost parallel to the x axis.
+ const tips=!coat&&radius>Math.max(x,y,z)*1.25;
+ const vertical=tips?radius*(host.id==='fibroblast'?.49:1.15):y+coat;
+ const horizontal=tips?radius*1.26:x;
+ return Math.max(z*8.6,vertical*(tips||coat?9.85:8.75),(horizontal+.145*vertical)*7.15/aspect)
 }
 
 export function setDilution(w){

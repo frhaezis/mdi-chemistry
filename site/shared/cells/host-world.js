@@ -64,6 +64,10 @@ export async function buildHost(id,inside,scene,cell,grain,whenVisible){
       for(const [m,state] of outer){
         if(m.opacity!==state.last)state.base=m.opacity;
         state.last=m.opacity=state.base*(1-f);
+        // The lens reads depth for both focus and atmospheric attenuation.
+        // Thin projections silhouetted against the sky would otherwise be
+        // blurred as background. Release depth as they fade on entry.
+        if(person.has(id)&&m.isMeshPhongMaterial&&m.transparent)m.depthWrite=m.opacity>.45;
       }
     }};
 }

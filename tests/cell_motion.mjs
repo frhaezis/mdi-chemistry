@@ -506,6 +506,25 @@ function checkField(model,host,parts){
    model.scene.updateMatrixWorld(true);model.inside.updateMatrixWorld(true)
   }
   if(w===910){
+   if(host.human&&model.exterior?.children.length){
+    field.reset();draw(0);
+    const renderer={setRenderTarget(){},render(){}};
+    model.prepare(renderer,camera,0,0,w,h);
+    model.exterior.traverseVisible(o=>{
+     if(!o.isMesh||!o.material.transparent||o.material.opacity<=.45)return;
+     assert.ok(o.material.depthWrite,host.id+' projection needs depth for the lens');
+     if(o.isInstancedMesh)return;
+     const v=new T.Vector3(),p=o.geometry.attributes.position;
+     for(let i=0;i<p.count;i+=9){
+      v.fromBufferAttribute(p,i).applyMatrix4(o.matrixWorld).project(camera);
+      assert.ok(Math.abs(v.x)<.88&&Math.abs(v.y)<.67,host.id+' projection clear of controls')
+     }
+    });
+    model.hideExterior();
+    assert.equal(model.exterior.visible,false);
+    model.prepare(renderer,camera,0,0,w,h);
+    assert.equal(model.exterior.visible,true)
+   }
    field.reset();draw();
    checkMirrors(model,host,parts,camera)
   }
