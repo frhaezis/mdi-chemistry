@@ -1,4 +1,4 @@
-import {distance,flux,observations,period} from '../site/physics/carousel/v3/cepheid.js';
+import {distance,flux,observations,period} from '../site/physics/earth/cosmos/cepheid.js';
 import assert from 'node:assert/strict';
 assert.equal(observations.length,64);
 for(let i=0;i<64;i++){

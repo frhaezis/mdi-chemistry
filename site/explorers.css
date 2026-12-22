@@ -151,18 +151,6 @@
   .bio-cell-toolbar .ex-tools>*{flex:none}
 }
 
-.physics-carousel {
-  display: block;
-  width: 100%;
-  height: max(390px, calc(100svh - 6rem));
-  border: 0;
-  border-radius: 12px;
-  margin-bottom: 1.25rem;
-  background: #191420;
-}
-
-.physics-carousel[hidden] { display: none; }
-
 .bio-delivery-panel {
   margin: .55rem 0 1rem;
   padding: clamp(12px,2vw,22px);

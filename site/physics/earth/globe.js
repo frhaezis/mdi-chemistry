@@ -1,13 +1,13 @@
 const TAU=Math.PI*2, clamp=(x,a=0,b=1)=>Math.max(a,Math.min(x,b)), mix=(a,b,t)=>a+(b-a)*t;
 const ease=x=>x*x*(3-2*x), S=(a,b,v)=>ease(clamp((v-a)/(b-a)));
-function surface(w,h=w){
- const c=document.createElement('canvas');c.width=w;c.height=h;return c.getContext('2d')
+function surface(w,h=w,options){
+ const c=document.createElement('canvas');c.width=w;c.height=h;return c.getContext('2d',options)
 }
 const images={};
 const $=q=>document.querySelector(q);
 function createGlobe(){
  const canvas=document.createElement('canvas');
- const gl=canvas.getContext('webgl2',{alpha:true,antialias:false,preserveDrawingBuffer:false,premultipliedAlpha:false,depth:false,stencil:false});
+ const gl=canvas.getContext('webgl2',{alpha:true,antialias:false,preserveDrawingBuffer:false,premultipliedAlpha:false,depth:true,stencil:false});
  if(!gl || gl.getParameter(gl.MAX_TEXTURE_SIZE)<4096)return software();
  const ext=gl.getExtension('WEBGL_debug_renderer_info');
  const cpu=ext&&/SwiftShader|llvmpipe|Software/i.test(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL));
@@ -34,6 +34,7 @@ function createGlobe(){
    uniform vec4 clearing;
    out vec4 frag;
    ${tileShader}
+   ${regionalShader}
    const float PI=3.14159265359;
    vec2 atlas(vec3 n) {
      float sn=look.z,cs=look.w;
@@ -86,7 +87,7 @@ function createGlobe(){
      float air=pow(rim,2.6)*(.09+sunrise*.39)+pow(rim,11.)*(.25+.46*sunrise);
      color+=vec3(.41,.68,1.)*air*(1.-.7*color);
      if(mapped)color=detail(uv,color);
-     frag=vec4(color,1.);
+     frag=vec4(regionAt(color,n,D),1.);
    }`);
  gl.linkProgram(prog);
  if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(prog));
@@ -100,29 +101,56 @@ function createGlobe(){
    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.generateMipmap(gl.TEXTURE_2D);
    gl.uniform1i(loc(name),i)
  });
- const atlas=gpuAtlas(gl,loc);
+ const atlas=gpuAtlas(gl,loc),region=regionalGPU(gl,loc);
  const uv=loc('view'),look=loc('look'),light=loc('light'),clearing=loc('clearing');
  canvas.id='globe';canvas.setAttribute('aria-hidden','true');
  screenCanvas.before(canvas);
  let soft=null;
- canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();soft=software();repaint=true});
+ canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();soft=software();draw.tongariki=null;repaint=true});
  canvas.addEventListener('webglcontextrestored',()=>{canvas.remove();globe=createGlobe();repaint=true});
- return (ctx,p)=>{
-   if(soft){canvas.style.visibility='hidden';soft(ctx,p);return}
-   const {w,h,y,r,lon,lat,L,f,t}=p;
+ function sizeBuffer(w,h){
    const dw=w,dh=h,budget=cpu&&moving?380000:2020000;
    const scale=Math.min(dpr,Math.sqrt(budget/(dw*dh)));
    const cw=Math.round(dw*scale),ch=Math.round(dh*scale);
    if(canvas.width!==cw||canvas.height!==ch){canvas.width=cw;canvas.height=ch;gl.viewport(0,0,cw,ch)}
+ }
+ const draw=(ctx,p)=>{
+   if(soft){canvas.style.visibility='hidden';soft(ctx,p);return}
+   const {w,h,y,r,lon,lat,L,f,t}=p;
+   const dw=w,dh=h;
+   sizeBuffer(w,h);
    gl.uniform4f(uv,dw/r,dh/r,y/dh,f/r);
    gl.uniform4f(look,lon/360,t*.000055,Math.sin(lat),Math.cos(lat));
    gl.uniform2f(light,-.84+.51*L,.425+.53*L);
    gl.uniform4f(clearing,(probe.x-dw*.5)/r,(probe.y-y)/r,r/(80*probe.scale),
      !target&&!paused?probe.clearing:0);
-   atlas(p);
+   atlas(p);region(p);
    gl.drawArrays(gl.TRIANGLES,0,3);
 
  }
+ let terrain,platform;
+ draw.tongariki=(k,duration)=>{
+  if(soft)return false;
+  try{
+   sizeBuffer(W,H);
+   platform??=tongariki(gl);
+   platform(k,duration);
+   return true
+  }catch(error){console.warn(error);draw.tongariki=null;return false}
+  finally{gl.useProgram(prog)}
+ };
+ draw.tongariki.ready=()=>!!platform;
+ draw.relief=(key,span,step,orbit)=>{
+  if(soft||terrain===false||!images['relief-'+key])return false;
+  try{
+   sizeBuffer(W,H);
+   terrain??=terrainRenderer(gl,cpu);
+   terrain(key,span,step,orbit);
+   return true
+  }catch(error){console.warn(error);terrain=false;return false}
+  finally{gl.bindVertexArray(null);gl.disable(gl.DEPTH_TEST);gl.useProgram(prog)}
+ };
+ return draw
 }
 // Same viewing geometry on computers where WebGL is disabled.
 function software(){
@@ -132,10 +160,10 @@ function software(){
  };
  const day=map('day'),night=map('night'),data=map('terrain');
  let g,buf;
- const atlas=cpuAtlas();
+ const atlas=cpuAtlas(),region=regionalCPU();
  return (ctx,view)=>{
   const {w,h,y,r,lon,lat,L,f,t}=view;
-  const detailed=atlas.paint(view);
+  const detailed=atlas.paint(view),regional=region(view);
   plane(stars,1.05);
   const wide=Math.min(w,2.08*r),high=Math.min(h,2.08*r),top=clamp(y-high*.5,0,h-high);
   const k=Math.min(dpr,Math.sqrt((moving?138000:680000)/(wide*high)));
@@ -158,6 +186,7 @@ function software(){
     out[o+1]=mix(day[id+1]*(.50+.62*l),249,fog)*lum+night[id+1]*nightK+air*.68+2;
     out[o+2]=mix(day[id+2]*(.84+.27*l),254,fog)*lum+night[id+2]*nightK*.7+air+5;
     if(detailed)atlas.shade(U,V,out,o);
+    if(regional)regional(x,v,z,out,o);
     out[o+3]=255
    }
   }

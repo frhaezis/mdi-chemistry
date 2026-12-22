@@ -12,6 +12,9 @@ const sites=[
  {id:'australia',name:'Эвкалиптовый лес',country:'Австралия',subject:'Светящийся гриб',lat:-37.56,lon:145.67,
   where:'Штат Виктория',action:'К светящемуся грибу',land:'Светящийся гриб',tint:[97,124,145],
   fact:'В лесах юго-востока Австралии на древесине растёт <i>Omphalotus nidiformis</i>. У этого гриба особенно хорошо заметно свечение пластинок под шляпкой.'},
+ {id:'rapa',name:'Остров Пасхи',country:'Чили',subject:'Человек',lat:-27.1259,lon:-109.276,
+  where:'Рапа-Нуи',action:'К путешественнику',land:'Человек',
+  fact:'На берегу у Аху Тонгарики видны каменные фигуры моаи. Следуйте за человеком в рыжей куртке. В коже кисти проходят мелкие сосуды. В их просвете можно рассмотреть эритроциты, а из каталога перейти к другим клеткам человека.'},
  {id:'klamath',name:'Калифорния',country:'США',subject:'Фитопланктон и секвойя',lat:41.53,lon:-124.084,
   where:'Устье Кламата',action:'К побережью',
   fact:'У устья реки Кламат выберите океан слева или лес справа. Зелёные полосы показывают, как течения распределяют фитопланктон. По цвету воды определить вид микроорганизмов нельзя. В лесу следуйте за освещённой ветвью до плоской хвоинки секвойи вечнозелёной, <i>Sequoia sempervirens</i>. Продолжайте спуск под кожицу хвоинки к мезофиллу и одной из его клеток.'}
@@ -47,10 +50,15 @@ function deselect(){
 }
 function selectSite(site,fromList=false){
  if(!site||!inSpace())return;
+ releaseProbe();
  stopSpin();target=site;
+ pruneScenes();
  requestScene(site.id);
  const dx=wrap(site.lon-cam.lon),dy=site.lat-cam.lat;
- const wide=fromList&&cam.zoom>0;
+ // Selecting a visible bookmark must preserve the current ground scale,
+ // including when it was selected from the list on a small screen.
+ const pin=project(site,worldView(cam.zoom,0));
+ const wide=fromList&&cam.zoom>0&&(!pin.vis||pin.x<0||pin.x>W||pin.y<0||pin.y>H);
  if(reduced||!wide&&Math.abs(dx)+Math.abs(dy)<.001){
   cam.lon=site.lon;cam.lat=site.lat;
   if(wide)cam.dest=cam.zoom=0
@@ -110,6 +118,10 @@ function project(site,view){
  return {x:W*.5+x*mag,y:view.y+y*mag,vis:S(1/D,1/D+.115,z)}
 }
 function drawMarkers(view){
+ // Keep a small destination visible while the island, valley or
+ // shoreline is smaller than the locator ring, including on phones.
+ const gained=p?(viewScale(view)-viewScale(worldView(cam.zoom,0)))*25000/earthRadius:0;
+ const locator=1-S(3,40,gained);
  for(const site of sites){
   const {pin}=site,sel=site===target;
   const {x,y,vis}=project(site,view);
@@ -119,7 +131,7 @@ function drawMarkers(view){
   pin.classList.toggle('selected',sel);
   pin.style.transform='translate3d('+(x-24)+'px,'+(y-24)+'px,0)';
   pin.thread.x=x;pin.thread.y=y;
-  pin.thread.vis=vis*(1-S(.015,.205,p))
+  pin.thread.vis=vis*locator
  }
 }
 

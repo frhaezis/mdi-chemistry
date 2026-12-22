@@ -23,7 +23,12 @@ async function bundle(name){
   if(name==='physics-school.js')code=code.replace("const progressKey='science_sicktion:","const progressKey='local-review:");
   if(name==='biology-intro.js')code=code.replace("'← В кабинет'","'← Биология'").replace("href:'#teacher'","href:'#biology'");
   const deps=[];
-  code=code.replace(/(from\s*|import\s*\()(['"])\.\/([\w./-]+\.js)\2/g,(_,before,q,key)=>{
+  if(name==='shared/cells/model-data.js'||name==='shared/cells/cell-world.js'){
+    code="import {cellDataURL} from 'local-cell-data';\n"+code
+      .replace("new URL(id+'.bin',import.meta.url)","cellDataURL(id)")
+      .replace("new URL('cell-v2.bin',import.meta.url)","cellDataURL('cell-v2')");
+  }
+  code=code.replace(/(from\s*|import\s*\()(['"])(\.\.?\/[\w./-]+\.js)\2/g,(_,before,q,key)=>{
     const next=resolve(site,dirname(name),key).slice(site.length+1);
     deps.push(next);
     return before+q+next+q;
@@ -35,6 +40,13 @@ async function bundle(name){
   imports[name]='data:text/javascript;base64,'+Buffer.from(code).toString('base64');
 }
 const subjects=['chemistry','biology','physics'];
+const geometry={};
+for(const id of ['cell-v2','cell-lod','mito-v2','mito-cell','er','nucleus','golgi']){
+  geometry[id]=await read('shared/cells/'+id+'.bin','base64');
+}
+imports['local-cell-data']='data:text/javascript;base64,'+Buffer.from(
+  'const files='+JSON.stringify(geometry)+'; export const cellDataURL=id=>new URL("data:application/octet-stream;base64,"+files[id])'
+).toString('base64');
 const records={};
 for(const course of ['biology-oge',...subjects.map(s=>s+'-ege')]){
   for(const key of ['lessons','topics','guide',...(course.endsWith('ege')?['workshop']:[])]){

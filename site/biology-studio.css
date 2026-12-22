@@ -140,6 +140,17 @@ body[data-subject=biology] .page{padding-top:0}
   .bc-base{gap:4px}
 }
 
+/* Keep the homework link with the course controls above the microscope. */
+@media(max-width:425px){
+  #view-biology .bio-courses:has(>:nth-child(4)){gap:5px}
+  #view-biology .bio-courses:has(>:nth-child(4)) .exam-entry{
+    min-width:38px;justify-content:center;padding-inline:clamp(5px,10vw - 29px,10px)
+  }
+}
+@media(max-width:350px){
+  #view-biology .bio-courses:has(>:nth-child(4)) .exam-entry{flex:1 1 43%;margin-block:2px}
+}
+
 /* Reaction text stays upright on the optical plane as the specimen rotates. */
 .bc-ring,.bc-carbon{position:absolute;inset:0;display:grid;place-items:center;isolation:isolate;text-align:center}
 .bc-ring{margin:auto;height:min(54%,39cqw);aspect-ratio:1;top:6%;container-type:inline-size}
@@ -186,3 +197,19 @@ body[data-subject=biology] #view-homework .option input{accent-color:var(--accen
 body[data-subject=biology] #view-homework .meter div{background:var(--accent)}
 body[data-subject=biology] #view-homework .preview-key summary{color:var(--accent)}
 #biology-explorer>.bio-assignment{max-width:640px;margin:2rem auto;background:var(--panel);border-color:var(--lab-border)}
+.bc-loading{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;background:#050d12e8;color:#c5e1e8;font-size:.95rem}
+.bc-studio .bc-earth{display:flex;align-items:center;justify-content:space-between;width:100%;margin-top:12px;padding:12px 14px;min-height:44px;background:linear-gradient(100deg,#12324b,#183440);color:#e4faff;border-radius:10px;border:1px solid #639ebe8c;font-weight:550;grid-column:1/-1}
+.bc-earth svg{flex:none;margin-left:10px}
+.bc-studio .bc-earth:hover{background:#215069}
+.bc-stage-body canvas{border-radius:8px}
+.bc-stage-body canvas:not([hidden]){background:#03101e}
+.bc-labels .bc-pin:not(.fixed){text-shadow:0 1px 5px #02070f,0 1px 14px #000}
+.bc-labels .bc-pin:not(.fixed)[hidden],.bc-loading[hidden]{display:none}
+
+.bc-trace{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:hidden}
+.bc-trace text{font:550 14px system-ui;fill:#fff4d8;stroke:#05101f;paint-order:stroke;stroke-width:4;stroke-linejoin:round;text-anchor:middle}
+.bc-trace circle{fill:#fff1b1;stroke:#e9933b;stroke-width:1}
+.bc-trace circle.gas{fill:#72ebff;stroke:#14668c}
+.bc-trace .bc-carrier{fill:#d87699;stroke:#ffe0e4;stroke-width:2}
+.bc-track{stroke:#fcd492;stroke-width:1.75;stroke-dasharray:4 4;fill:none;filter:drop-shadow(0 1px 3px #001)}
+@media(max-width:600px){.bc-trace text{font-size:12px}}

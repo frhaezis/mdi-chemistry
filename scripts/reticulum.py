@@ -129,7 +129,10 @@ def volume(axes, isolated):
 
 
 def bake(axes, isolated):
-    field = volume(axes, isolated)
+    return surface(volume(axes, isolated), origin, step, 148000 if isolated else 385000)
+
+
+def surface(field, origin, step, target):
     assert all(f.min()>0 for axis in range(3) for f in (field.take(0,axis),field.take(-1,axis)))
     pts,f,*_ = marching_cubes(field,0,allow_degenerate=False)
     pts = (pts-origin)*step
@@ -140,7 +143,7 @@ def bake(axes, isolated):
         assert counts.max()>.995*len(f)
         active,indices = np.unique(f[ids==counts.argmax()],return_inverse=True)
         pts,f = pts[active],indices.reshape(-1,3)
-    v,f,_,_ = igl.qslim(pts,f.astype('int32'),148000 if isolated else 385000,False)
+    v,f,_,_ = igl.qslim(pts,f.astype('int32'),target,False)
     f = f.astype('int64')
     adj = igl.adjacency_matrix(f).tocsr()
     degree = np.array(adj.sum(axis=1)).reshape(-1,1)
@@ -185,7 +188,10 @@ def labels(v,f):
     good = np.array(good)
     # Ambient occlusion from other surfaces on the outward side.
     samples = tree.query_ball_point(v+norm*.115,.104,return_length=True)
-    return np.clip(samples*14,0,240),sites[good]
+    # RET2 stores the membrane vertex at each attachment site. The
+    # renderer can orient the ribosome from its normal without a spatial
+    # search across the mesh on the user's first approach.
+    return np.clip(samples*14,0,240),ids[good]
 
 
 if __name__=='__main__':
@@ -204,10 +210,10 @@ if __name__=='__main__':
         sites = sites[np.arange(len(sites))%2==0]*1.009
     else:
         ao,sites = labels(v,f)
-    head = struct.pack('<4sIII',b'RET1',len(v),len(f),len(sites))
+    head = struct.pack('<4sIII',b'RET1' if isolated else b'RET2',len(v),len(f),len(sites))
     payload = (head + np.rint(v*7000).astype('<i2').tobytes() +
                np.rint(ao).astype('<u2').tobytes() + f.astype('<u4').tobytes() +
-               sites.astype('<f').tobytes() + axes.astype('<f').tobytes())
-    dest = Path('site/physics/earth')/('nucleus.bin' if isolated else 'er.bin')
+               sites.astype('<f' if isolated else '<u4').tobytes() + axes.astype('<f').tobytes())
+    dest = Path('site/shared/cells')/('nucleus.bin' if isolated else 'er.bin')
     dest.write_bytes(gzip.compress(payload,compresslevel=7,mtime=0))
     print(len(sites),'ribosomes',dest.stat().st_size,'bytes')

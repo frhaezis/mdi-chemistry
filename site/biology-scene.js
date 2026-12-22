@@ -1,220 +1,291 @@
 import * as T from './engine/three.module.min.js';
-import {makeCell,membranePatch} from './biology-volume.js';
+import {membranePatch} from './biology-volume.js';
+import {specimenModel} from './shared/cells/mito-studio.js';
+import {blenderWorld} from './shared/cells/cell-world.js';
+import {cells} from './shared/cells/models.js';
+import {clock,immersion,lens} from './shared/cells/optics.js';
+import {frameBudget} from './shared/cells/render-budget.js';
+import {fitDistance,indexStructures,structurePoints,setDilution} from './shared/cells/cell-frame.js';
+import {specimenId} from './biology-study.js';
 
 const vec=(...a)=>new T.Vector3(...a);
-const clamp=(x,low,high)=>Math.max(low,Math.min(x,high));
+const clamp=T.MathUtils.clamp;
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-export function microscope(canvas,events){
-  const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:true,powerPreference:'low-power'});
-  const camera=new T.OrthographicCamera(-4,4,3,-3,.01,90);
+
+// The teaching overlay marks a location on the actual mesh. Multiple copies
+// of one organelle are resolved to a visible instance near the caption.
+function landmarks(world){
+  indexStructures(world);
+  const out=[],surface=world.skin.geometry.getAttribute('position');
+  const matrix=new T.Matrix4(),v=vec(),anchors=new Map();
+  return {
+    project(camera,width,height,clip){
+      out.length=0;anchors.clear();
+      function add(part,radius,point){
+        if(!['mito','chloroplast','nucleus','er','golgi','plasmid','lysosome','nucleoid','vacuole',
+          'flagellum','archaellum','membrane','wall'].includes(part))return;
+        if(clip&&point.z>clip+radius)return;
+        v.copy(point).project(camera);
+        if(Math.max(Math.abs(v.x),Math.abs(v.y),Math.abs(v.z))>1)return;
+        const x=(v.x+1)*width/2,y=(1-v.y)*height/2;
+        const key=part==='mito'?'mitochondrion':part;
+        const depth=camera.position.z-point.z;
+        const r=radius*camera.projectionMatrix.elements[5]*height/(2*depth);
+        out.push({key,x,y,r,z:point.z});
+      }
+      structurePoints(world,add);
+      // Sample the rim instead of using guessed screen positions for the
+      // membrane. The wall is just outside the membrane on these prokaryotes.
+      matrix.copy(world.skin.matrixWorld);
+      const n=surface.count,part=world.host.pro?'wall':'membrane';
+      for(let k=0;k<n;k+=Math.max(1,Math.floor(n/280))){
+        const point=vec().fromBufferAttribute(surface,k).applyMatrix4(matrix);
+        if(Math.abs(point.z)<world.width*.25)add(part,.04,point);
+      }
+    },
+    locate(id,u=.5,v=.5){
+      const w=world.host.id;
+      let best,score=Infinity;
+      for(const item of out){
+        if(item.key!==id)continue;
+        const dx=item.x-world.viewport.x*u,dy=item.y-world.viewport.y*v;
+        const value=Math.hypot(dx,dy)-Math.min(item.r,26)-item.z*(w==='animal'?13:5);
+        if(value<score){score=value;best=item}
+      }
+      if(!best)return;
+      anchors.set(id,best);return [best.x,best.y];
+    },
+    pick(x,y){
+      let min=Infinity,id;
+      const candidates=[...anchors.values(),...out];
+      for(const item of candidates){
+        const dist=Math.hypot(item.x-x,item.y-y);
+        const ratio=dist/Math.max(14,item.r);
+        if(dist<8){if(dist<min){min=dist;id=item.key}}
+        else if(ratio<1.15&&ratio+8<min){min=ratio+8;id=item.key}
+      }
+      return id;
+    }
+  };
+}
+
+// A guided diagram shows H+ on the two sides of the selected membrane.
+// The cell and its organelles always come from the same model as Earth.
+function transport(schematic){
+  const scene=new T.Scene(),camera=new T.OrthographicCamera(-4,4,3,-3,.01,90);
+  scene.background=new T.Color(0x051322);
   camera.position.z=20;
-  const scene=new T.Scene(),ray=new T.Raycaster();
   scene.add(new T.HemisphereLight(0xfffaff,0x40527e,1.22));
   for(const [x,y,z,tint,power] of [[3,5,4,0xffefcf,2.1],[-3,1,-1,0x86d6ff,2.6],[1,-3,1,0x84bfee,.73]]){
     const l=new T.DirectionalLight(tint,power);l.position.set(x,y,z);scene.add(l);
   }
-  // Far-field specks are outside the specimen. Their parallax gives a stable
-  // visual reference while moving through the cytosol.
-  const mist=new T.Group();
-  scene.add(mist);
-  const scatter=new T.BufferGeometry().setFromPoints(Array.from({length:1100},(_,i)=>
-    vec(9*Math.sin(i*107.279),5*Math.sin(i*37.927),-6-Math.cos(i)*2)));
-  const dust=new T.ShaderMaterial({
-    transparent:true,depthWrite:false,
-    vertexShader:`varying float alpha;
-      void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
-        float focus=abs(position.z+6.);
-        gl_PointSize=3.+focus*focus*5.;
-        alpha=.45/(1.+focus*focus*4.);
-      }`,
-    fragmentShader:`varying float alpha;
-      void main(){float r=distance(gl_PointCoord,vec2(.5));gl_FragColor=vec4(.55,.88,.96,alpha*(1.-smoothstep(.0,.5,r)));}`
+  const dots=Array.from({length:16},(_,i)=>{
+    const dot=new T.Mesh(new T.SphereGeometry(.067,14,10),new T.MeshBasicMaterial({color:i<12?0xffdc79:0x82faff}));
+    scene.add(dot);return dot;
   });
-  mist.add(new T.Points(scatter,dust));
-  const bank=new Map();
-  let specimen,shown,phase,route,type,mode='overview',t=0,spin=0,tilt=0,zoom=1,playing=true;
-  let visible=false,width=0,height=0,frame=0,last=0,move,drag,swipe=0;
-  let extent=3,focus=vec(),scale=1,offset=0;
-  const anchor=vec();
-  const cargo=[];
-  const vesicle=new T.Mesh(new T.SphereGeometry(.19,24,16),new T.MeshPhongMaterial({
-    transparent:true,opacity:.38,color:0xff9c88,specular:0xffffff,shininess:30,depthWrite:false
-  }));
-  vesicle.renderOrder=6;scene.add(vesicle);
-  function marker(color,r){
-    const dot=new T.Mesh(new T.SphereGeometry(r,14,10),new T.MeshBasicMaterial({color,transparent:true}));dot.renderOrder=4;
-    const glow=new T.Mesh(new T.SphereGeometry(r*1.72,14,10),new T.MeshBasicMaterial({color,transparent:true,opacity:.26,depthWrite:false}));
-    glow.renderOrder=5;dot.add(glow);scene.add(dot);cargo.push(dot);
+  const {root,parts}=membranePatch(schematic);
+  scene.add(root);
+  return (renderer,width,height,zoom,spin,tilt,phase,t)=>{
+    const a=width/height,h=Math.max(3,3.8/a)/zoom;
+    camera.top=h;camera.bottom=-h;camera.left=-h*a;camera.right=h*a;
+    camera.updateProjectionMatrix();
+    root.rotation.set(tilt+.17,spin,0);
+    root.position.y=.23;root.updateMatrixWorld(true);
+    parts.get('rotor').rotation.y=phase==='atp'?t*2:0;
+    for(let i=0;i<16;i++){
+      const dot=dots[i],s=(t*.33+i/12)%1;
+      dot.visible=i<12||phase==='pump';
+      if(i>=12)dot.position.set(-2.01+2.72*((t*.39+i*.25)%1),-.12,.62);
+      else if(phase==='atp')dot.position.set(2.12+.09*Math.sin(s*9)+.72*Math.max(0,3*s-1.9),1.69-s*2.79,.46);
+      else dot.position.set(schematic?-.57:[-1.95,-.57,.65][i%3],-1.28+s*2.9,.49);
+      dot.position.applyMatrix4(root.matrixWorld);
+    }
+    renderer.render(scene,camera);
+    return id=>{
+      const o=parts.get(id);if(!o)return;
+      const p=vec().setFromMatrixPosition(o.matrixWorld).project(camera);
+      return [(p.x+1)*width/2,(1-p.y)*height/2];
+    };
+  };
+}
+
+export function microscope(canvas,events){
+  const renderer=new T.WebGLRenderer({canvas,powerPreference:'high-performance'});
+  renderer.localClippingEnabled=true;
+  const optics=lens(renderer),budget=frameBudget(),patches=new Map();
+  const camera=new T.PerspectiveCamera(20,1,.04,110);
+  const gl=renderer.getContext();
+  let fence,submitted=0,nextMotion=0;
+  let isolated,waiting=false,dirty=true;
+  const specimens=new Map();
+  function activateDetail(kind,stage){
+    const id=kind==='mitochondrion'?'mito-v2':'chloroplast';
+    if(!specimens.has(id)){
+      specimens.set(id,specimenModel(id).catch(error=>{specimens.delete(id);throw error}));
+    }
+    waiting=true;events.busy(true);
+    specimens.get(id).then(model=>{
+      if(phase!==stage||kind!==route)return;
+      waiting=false;isolated=model;events.busy(false);request();
+    }).catch(error=>{if(phase===stage&&kind===route)events.failure(error)});
   }
-  for(let i=0;i<16;i++)marker(i<12?0xffdc79:0x82faff,.067);
-  const local=(id)=>shown.parts.get(id);
-  const vignette=new T.Mesh(new T.PlaneGeometry(8,6.35),new T.ShaderMaterial({
-    transparent:true,depthWrite:false,
-    vertexShader:`varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader:`varying vec2 v;void main(){gl_FragColor=vec4(.01,.04,.06,.94*(1.-smoothstep(.26,.51,distance(v,vec2(.5)))));}`
-  }));
-  vignette.position.z=3.51;vignette.renderOrder=3;scene.add(vignette);
-  function point(id){
-    const g=local(id);
-    return g.localToWorld(anchor.set(...(g.userData.anchor||[0,0,0]))).clone();
+  function showDetail(){
+    const {film,uniforms,group,camera,animate,scene}=isolated;
+    const photo=route==='chloroplast',aspect=width/height;
+    if(film)film.visible=false;
+    uniforms.shell.value=.88;uniforms.lining.value=1;
+    uniforms.slice.value=true;uniforms.section.value=0;
+    uniforms.elapsed.value=t;animate?.(t);
+    const span=photo?Math.max(3,3.8/aspect):Math.max(2.28,3.6/aspect);
+    const distance=span/(2*Math.tan(Math.PI/15));
+    uniforms.pixels.value=canvas.height*.5;uniforms.plane.value=distance;
+    camera.position.z=distance;camera.zoom=zoom;
+    camera.setViewOffset(width,height,0,0,width,height);
+    group.rotation.set(tilt+(photo ? .91:0),spin,.09,'ZXY');
+    renderer.setRenderTarget(null);renderer.render(scene,camera);
+    return id=>{
+      if(!['start','matrix'].includes(id))return;
+      const p=vec(id==='start'?-1.81:-.55,.09,.015).applyMatrix4(group.matrixWorld).project(camera);
+      return [(p.x+1)*width/2,(1-p.y)*height/2];
+    };
   }
-  function display(next){
-    if(next===shown)return;
-    if(shown)scene.remove(shown.root);
-    shown=next;scene.add(next.root);
+  const jobs=new Map(),bank=new Map();
+  let world,phase,route,type,mode='overview',t=0,spin=0,tilt=0,zoom=1,playing=true;
+  let visible=false,width=0,height=0,frame=0,last=0,drag,swipe=0;
+  let selected=0,depth=0,toDepth=0,oldWidth=0,oldHeight=0,intersecting=true;
+  function request(state=true){
+    if(state)dirty=true;
+    if(!frame&&visible&&intersecting)frame=requestAnimationFrame(draw);
   }
-  // All five envelopes share a spherical parameterisation. Blend corresponding
-  // vertices, never the projected pixels or the individual cell contents.
-  function changeShape(a,b,dir){
-    const from=a.parts.get('membrane'),to=b.parts.get('membrane');
-    const layers=from.children.map((o,i)=>{
-      const p=to.children[i].geometry.attributes.position;
-      return {p,src:o.geometry.attributes.position.array,dest:p.array.slice()};
+  // Once the last resource arrives, defer unpacking and the CPU-heavy
+  // geometry pass if the pupil has already moved to another lesson.
+  const pending=new Set();
+  // Assembly can yield several times before the first frame. Yielded
+  // continuations run ahead of ordinary tasks in Chromium. Give the
+  // lesson tab, its controls and the loading indicator a turn as well.
+  let nextTurn=0;
+  function whenVisible(){
+    if(visible&&performance.now()<nextTurn)return;
+    return new Promise(resolve=>{
+      function check(){
+        if(!visible){pending.add(check);return}
+        nextTurn=performance.now()+32;
+        resolve();
+      }
+      setTimeout(check,0);
     });
-    const children=b.root.children.filter(o=>o!==to).map(o=>[o,o.scale.clone()]);
-    return s=>{
-      for(const {p,src,dest} of layers){
-        for(let i=0;i<dest.length;i++)p.array[i]=src[i]+s*(dest[i]-src[i]);
-        p.needsUpdate=true;
-      }
-      for(const [obj,size] of children)obj.scale.copy(size).multiplyScalar(.62+.38*s);
-      offset=dir*.42*Math.sin(Math.PI*s);
-    };
   }
-  function configure(kind,path,stage,inside,dir=0){
-    // Complete a pending interpolation before reusing its cached mesh.
-    if(move)move(Infinity);
-    const prev=type,prior=mode;
+  async function load(kind,token){
+    if(!jobs.has(kind)){
+      const id=specimenId[kind];
+      jobs.set(kind,blenderWorld(id==='animal'?null:id,whenVisible).then(w=>{
+        for(const object of w.scene.children)if(object.name==='tissue')object.visible=false;
+        w.host=cells.get(id);
+        w.viewport=new T.Vector2();
+        setDilution(w);
+        w.landmarks=landmarks(w);
+        return w;
+      }).catch(e=>{jobs.delete(kind);throw e}));
+    }
+    const model=await jobs.get(kind);
+    bank.delete(kind);bank.set(kind,model);
+    if(token===selected){
+      if(world!==model)world?.suspend();
+      world=model;
+      if(!waiting)events.busy(false);
+      if(!reduced.matches)canvas.animate([{opacity:.35},{opacity:1}],{duration:280});
+      request();
+    }
+    for(const [id,m] of bank){
+      if(bank.size<3)break;
+      if(world===m)continue;
+      m.dispose();jobs.delete(id);bank.delete(id);
+    }
+  }
+  function configure(kind,path,stage,inside){
+    const changed=type!==kind;
     type=kind;route=path;phase=stage;mode=inside?'inside':path?'process':'overview';
-    if(!bank.has(type))bank.set(type,makeCell(type));
-    specimen=bank.get(type);
-    const patch=phase==='pump'||phase==='atp';
-    if(patch&&!bank.has(route+'-patch'))bank.set(route+'-patch',membranePatch(route==='chloroplast'));
-    const next=patch?bank.get(route+'-patch'):specimen;
-    const target=next.parts.get(route);
-    const single=target&&mode==='process';
-    spin=tilt=0;zoom=1;swipe=0;t=0;
-    const start=performance.now();
-    const destination=single?(phase==='cycle'?5:2.75)/target.scale.x:mode==='inside'?1.53:1;
-    const center=single?target.position.clone():vec();
-    const previous=shown;
-    const fromScale=scale,from=focus.clone();
-    const transition=prev&&!reduced.matches;
-    const morph=dir&&prior==='overview'&&transition?changeShape(previous,next,dir):null;
-    move=now=>{
-      const u=transition?clamp((now-start)/(dir?500:680),0,1):1;
-      const s=u*u*(3-2*u);
-      const split=!morph&&previous!==next;
-      const enter=split&&s<.5;
-      display(enter?previous:next);
-      offset=0;morph?.(s);
-      if(split)canvas.style.opacity=String(Math.abs(2*s-1));
-      else canvas.style.opacity='1';
-      scale=split?(enter?fromScale:destination):T.MathUtils.lerp(fromScale,destination,s);
-      focus.lerpVectors(from,center,split?(enter?0:1):s);
-      const isolate=single&&(s>.6||previous!==next);
-      for(const obj of shown.root.children){
-        const outside=['wall','membrane'].includes(obj.userData.id);
-        obj.visible=enter||(!isolate||obj===target)&&!(mode==='inside'&&s>.61&&outside);
-      }
-      if(u===1){move=null;offset=0;}
-    };
-    if(!transition||prior!==mode)move(start);
+    spin=tilt=swipe=t=0;zoom=1;
+    isolated=null;waiting=false;
+    if(['entry','cycle','light'].includes(phase))activateDetail(route,phase);
+    else events.busy(false);
+    toDepth=mode==='overview'?0:1;
+    if(changed||reduced.matches)depth=toDepth;
+    if(changed||!world){
+      selected++;events.busy(true);
+      load(type,selected).catch(error=>{if(kind===type)events.failure(error)});
+    }
     request();
   }
-  function layout(){
-    const w=canvas.clientWidth,h=canvas.clientHeight;
-    if(!w||!h)return false;
-    if(width!==w||height!==h){
-      width=w;height=h;
-      renderer.setPixelRatio(Math.min(1.6,window.devicePixelRatio));
-      renderer.setSize(w,h,false);
-    }
-    const a=width/height;
-    const fitting=type==='bacterium'?4.68:type==='plant'?4.65:4.29;
-    extent=Math.max(3.08,(phase?3.96:fitting)/a);
-    camera.top=extent;camera.bottom=-extent;camera.left=-extent*a;camera.right=extent*a;
-    camera.updateProjectionMatrix();return true;
-  }
-  function particles(){
-    cargo.forEach(m=>m.visible=false);
-    vesicle.visible=false;
-    vignette.visible=route==='sugar'&&!move;
-    if(!phase||move)return;
-    const at=(i,v)=>{const dot=cargo[i];dot.visible=true;dot.scale.setScalar(route==='traffic'?1.83:1);dot.position.copy(v)};
-    const pos=(...args)=>shown.root.localToWorld(vec(...args));
-    const organ=local(route);
-    if(phase==='atp'||phase==='pump'){
-      const photo=route==='chloroplast';
-      local('rotor').rotation.y=phase==='atp'?t*2:0;
-      for(let i=0;i<12;i++){
-        const s=(t*.33+i/12)%1;
-        if(phase==='atp')at(i,pos(2.12+.09*Math.sin(s*9)+.72*Math.max(0,3*s-1.9),1.69-s*2.79,.46));
-        else at(i,pos(photo?-.57:[-1.95,-.57,.65][i%3],-1.28+s*2.9,.49));
-      }
-      if(phase==='pump')for(let i=12;i<16;i++)at(i,pos(-2.01+2.72*((t*.39+i*.25)%1),-.12,.62));
-    }else if(organ&&phase==='cycle'){
-      // Reaction diagram is projected in front of the matrix or stroma.
-      return;
-    }else if(organ){
-      for(let i=0;i<4;i++){
-        const s=(t*.32+i*.25)%1;
-        const p=phase==='entry'?vec(-1.28+1.23*s,.26-.25*s,.17):vec(1-s*1.36,1.3*(1-s),.2);
-        at(phase==='light'?i:12+i,organ.localToWorld(p));
-      }
-    }else if(route==='traffic'){
-      const start=point('er'),end=point('golgi'),outer=pos(type==='plant'?3.09:type==='fungus'?1.96:2.82,-.67,0);
-      if(phase==='toGolgi')at(0,start.lerp(end,t*.31%1).add(vec(0,-(type==='plant'?1.43:.41)*Math.sin(t*.31%1*Math.PI),.69)));
-      if(phase==='sorting')at(0,end.add(vec((t*.4%1-.5)*.8,0,.62)));
-      if(phase==='release')at(0,end.lerp(outer,1.32*(t*.32%1)).add(vec(0,0,.46)));
-      vesicle.visible=phase==='toGolgi'||phase==='release'&&t*.32%1<1/1.32;
-      vesicle.position.copy(cargo[0].position);
-    }else{
-      // Count carbons, without suggesting that glucose traverses the nucleus.
-      const k=t*.33%1;
-      for(let j=0;j<6;j++){
-        const side=j<3?-1:1;
-        const split=phase==='split'?k:phase==='single'?0:1;
-        const x=(j-2.5)*.165+side*split*.35;
-        const y=(j%2?1:-1)*.053+side*split*.23+.12*Math.sin(k*6.28);
-        at(6+j,vec(x,y,3.8));
-      }
-    }
+  function presentCell(detail){
+    const aspect=width/height;
+    const fit=fitDistance(world,world.host,aspect)*1.12;
+    const w=canvas.width,h=canvas.height;
+    const front=route==='traffic' ? .82:.40;
+    const cut=depth>.03?fit-world.width*(1-depth*(1-front)):0;
+    clock.value=t;immersion.value=0;
+    world.inside.userData.detail=detail;
+    world.cell.rotation.set(tilt,spin+swipe*.002,.193,'YXZ');
+    world.cell.updateMatrixWorld(true);
+    camera.near=.04;camera.far=Math.max(110,fit*2);camera.position.z=fit;
+    camera.zoom=zoom*(1+.2*depth);
+    camera.setViewOffset(w,h,-swipe*w*.35/width,0,w,h);
+    camera.updateMatrixWorld();
+    optics.size(w,h);
+    world.prepare(renderer,camera,depth,cut);
+    optics.draw(0,world.scene,camera,fit-world.width+.27,3.1*(1-depth));
+    optics.finish(0);
+    world.viewport.set(width,height);
+    world.landmarks.project(camera,width,height,cut?fit-cut:0);
+    return world.landmarks.locate;
   }
   function draw(now){
-    frame=0;if(!visible||!layout())return;
-    if(playing)t+=Math.min(.09,(now-last)/1000);
-    last=now;move?.(now);
-    const g=shown.root;
-    mist.rotation.y=spin*.05+swipe*.0001;mist.rotation.x=tilt*.06;mist.scale.setScalar(1+Math.min(1,scale-1)*.14);
-    const sub=shown!==specimen,selected=local(route);
-    g.rotation.set(tilt+(sub?.17:selected?-.24:-.055),spin+swipe*.002,selected?-selected.rotation.z:0,'ZYX');
-    g.scale.setScalar(scale*zoom);
-    g.position.copy(focus).multiplyScalar(-scale*zoom).applyEuler(g.rotation).add(vec(offset+swipe*.003,sub?.23:0,0));
-    g.updateMatrixWorld(true);
-    particles();renderer.render(scene,camera);
-    events.place(id=>{
-      if(!local(id))return null;
-      const p=point(id).project(camera);return [(p.x+1)*width/2,(1-p.y)*height/2];
-    },!!move,t);
-    if(move||phase&&playing)request();
+    frame=0;
+    if(!visible||!world||!intersecting||world.host.id!==specimenId[type])return;
+    if(waiting)return;
+    if(fence){
+      if(gl.clientWaitSync(fence,0,0)===gl.TIMEOUT_EXPIRED){request(false);return}
+      gl.deleteSync(fence);fence=null;
+      const cost=performance.now()-submitted;
+      budget.sample(cost);
+      nextMotion=cost>100?now+Math.min(520,cost*.45):submitted+25;
+    }
+    if(!dirty&&now<nextMotion){request(false);return}
+    dirty=false;
+    width=canvas.clientWidth;height=canvas.clientHeight;if(!width||!height)return;
+    const dt=last?Math.min(.11,(now-last)/1000):0;
+    submitted=performance.now();
+    last=now;
+    if(playing)t+=dt;
+    depth+=Math.sign(toDepth-depth)*Math.min(Math.abs(toDepth-depth),dt*2.85);
+    const [factor,detail]=budget.settings(!!drag||depth!==toDepth,playing);
+    const ratio=factor*Math.min(1.75,devicePixelRatio,Math.sqrt(1050000/(width*height)));
+    const w=Math.round(width*ratio),h=Math.round(height*ratio);
+    if(oldWidth!==w||oldHeight!==h){
+      oldWidth=w;oldHeight=h;renderer.setSize(w,h,false);
+    }
+    let project;
+    if(isolated)project=showDetail();
+    else if(phase==='pump'||phase==='atp'){
+      if(!patches.has(route))patches.set(route,transport(route==='chloroplast'));
+      project=patches.get(route)(renderer,width,height,zoom,spin,tilt,phase,t);
+    }else project=presentCell(detail);
+    fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
+    events.place(project,false,t);
+    if(playing||depth!==toDepth)request(false);
   }
-  function request(){if(!frame&&visible)frame=requestAnimationFrame(draw)}
-  new ResizeObserver(request).observe(canvas);
+  new ResizeObserver(()=>request()).observe(canvas);
+  new IntersectionObserver(([entry])=>{intersecting=entry.isIntersecting;last=0;request()}).observe(canvas);
   function activate(state){
-    visible=state;last=performance.now();
+    visible=state;last=0;
+    if(visible){for(const resume of pending)setTimeout(resume,0);pending.clear()}
     if(visible)request();
+    else{world?.suspend();optics.size(1,1)}
   }
   function pick(e){
-    if(move||shown!==specimen||mode==='process')return;
+    if(!world||mode==='process')return;
     const r=canvas.getBoundingClientRect();
-    ray.setFromCamera(new T.Vector2((e.clientX-r.left)*2/r.width-1,1-(e.clientY-r.top)*2/r.height),camera);
-    const hits=ray.intersectObject(specimen.root).filter(hit=>hit.object.isMesh&&hit.object.parent.visible);
-    for(const hit of hits){
-      let g=hit.object;while(g.parent!==specimen.root)g=g.parent;
-      if(g.visible&&g.userData.id&&!['membrane','wall'].includes(g.userData.id))return g.userData.id;
-    }
-    if(mode==='overview'&&hits.length)return 'membrane';
+    return world.landmarks.pick(e.clientX-r.left,e.clientY-r.top);
   }
   canvas.addEventListener('pointerdown',e=>{
     if(drag||e.button!==0)return;

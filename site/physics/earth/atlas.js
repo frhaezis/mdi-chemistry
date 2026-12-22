@@ -1,7 +1,7 @@
 // North-up, geographic NASA GIBS grid. The same ray hits the surface in
 // globe.js, the marker projection and the pointer-anchored zoom.
 function groundRay(view,x,y){
- const a=(x-W/2)/view.r,b=(y-view.y)/view.r,h=1-a*a-b*b;
+ const a=(x-(view.w??W)/2)/view.r,b=(y-view.y)/view.r,h=1-a*a-b*b;
  if(h<0)return null;
  const q=view.f/view.r,d=Math.hypot(1,q),u=q*q/(d+Math.sqrt(h));
  return {x:a*u/q,y:b*u/q,z:d-u}
@@ -15,7 +15,7 @@ function groundPoint(view,x,y){
 }
 function worldView(zoom,t){
  const r=radius()*2**zoom;
- return {w:W,h:H,y:H*(.432+.068*S(0,1.42,zoom)),r,f:r*H*2.7/radius(),
+ return {w:W,h:H,y:H*(.432+.068*S(0,1.42,zoom)),r,f:r*focalRatio,
          lon:cam.lon,lat:cam.lat*rad,L:S(0,1.72,zoom),t,zoom}
 }
 function viewScale(view){return view.f/(Math.hypot(1,view.f/view.r)-1)}
@@ -156,6 +156,10 @@ function createAtlas(upload){
  return {table,paint}
 }
 let atlasAnimating=false;
+// Blue Marble paints most of the open ocean a single near-black colour.
+// Retain the globe's weather there until the local survey can resolve
+// the water. Use the same physical sampling scale on both renderers.
+const marineClouds=view=>.83*(1-S(9000,33000,TAU*viewScale(view)));
 // A bounded array of pages and a small address table shared by all levels.
 // Keep the full atlas off the GPU until the first free zoom.
 function gpuAtlas(gl,loc){
@@ -170,7 +174,7 @@ function gpuAtlas(gl,loc){
  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
  gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA32F,32,32*14);
  gl.uniform1i(loc('pages'),5);
- const enabled=loc('mapped');
+ const enabled=loc('mapped'),weather=loc('marineWeather');
  let allocated=false;
  const atlas=createAtlas((slot,g)=>{
   gl.activeTexture(gl.TEXTURE4);
@@ -180,6 +184,7 @@ function gpuAtlas(gl,loc){
  return view=>{
   const active=atlas.paint(view);
   if(active){
+   gl.uniform1f(weather,marineClouds(view));
    gl.activeTexture(gl.TEXTURE5);
    gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,32,32*14,gl.RGBA,gl.FLOAT,atlas.table)
   }
@@ -190,7 +195,9 @@ const tileShader=`
  uniform highp sampler2DArray tiles;
  uniform highp sampler2D pages;
  uniform bool mapped;
+ uniform float marineWeather;
  vec3 detail(vec2 uv,vec3 color){
+  vec3 globe=color;
   vec2 grid=vec2(fract(uv.x)*20.,clamp(uv.y,0.,.999999)*10.);
   float relief=0.;
   for(int i=0;i<7;i++){
@@ -203,7 +210,11 @@ const tileShader=`
     vec4 fade=mix(edges,vec4(1.),smoothstep(vec4(0.),vec4(.17),vec4(p.x,1.-p.x,p.y,1.-p.y)));
     page.a*=fade.x*fade.y*fade.z*fade.w;
     vec3 rgb=textureLod(tiles,vec3(p,page.z),0.).rgb;
-    if(i<4)color=mix(color,rgb*vec3(1.05,1.075,1.10)+vec3(.006,.021,.043),page.a);
+    if(i<4){
+     float sea=marineWeather*(1.-smoothstep(6.,20.,255.*max(rgb.r,rgb.g)));
+     vec3 tile=rgb*vec3(1.05,1.075,1.10)+vec3(.006,.021,.043);
+     color=mix(color,mix(tile,globe,sea),page.a);
+    }
     else relief=mix(relief,rgb.r-.53,page.a);
    }
    grid*=2.;
@@ -212,6 +223,7 @@ const tileShader=`
  }`;
 function cpuAtlas(){
  const pixels=[];
+ let weather=0;
  const atlas=createAtlas((slot,g)=>pixels[slot]=g.getImageData(0,0,512,512).data);
  function shade(u,v,out,index){
   const table=atlas.table;
@@ -228,11 +240,14 @@ function cpuAtlas(){
    if(y-c>.83)alpha*=mix(table[e+3],1,S(0,.17,1-y+c));
    const data=pixels[table[k+2]],j=(((y-c)*512|0)*512+((x-a)*512|0))*4;
    if(z<=7){
-    r=mix(r,data[j]*1.05+1.53,alpha);g=mix(g,data[j+1]*1.075+5.35,alpha);b=mix(b,data[j+2]*1.1+11,alpha)
+    const sea=weather*(1-S(6,20,Math.max(data[j],data[j+1])));
+    r=mix(r,mix(data[j]*1.05+1.53,out[index],sea),alpha);
+    g=mix(g,mix(data[j+1]*1.075+5.35,out[index+1],sea),alpha);
+    b=mix(b,mix(data[j+2]*1.1+11,out[index+2],sea),alpha)
    }else relief=mix(relief,data[j]/255-.53,alpha)
   }
   const shade=1+relief*.97*S(.06,.25,g/255);
   out[index]=r*shade;out[index+1]=g*shade;out[index+2]=b*shade
  }
- return {paint:atlas.paint,shade}
+ return {paint(view){weather=marineClouds(view);return atlas.paint(view)},shade}
 }

@@ -167,6 +167,6 @@ if __name__=='__main__':
     d,_,_=igl.point_mesh_squared_distance(cargo,v,f)
     cargo=cargo[d>.006**2]
     payload=b'GOL1'+pack(v,f,layer,occlusion)+struct.pack('<II',len(ves),len(cargo))+spheres.tobytes()+cargo.astype('<f').tobytes()
-    out=Path('site/physics/earth/golgi.bin')
+    out=Path('site/shared/cells/golgi.bin')
     out.write_bytes(gzip.compress(payload,compresslevel=7,mtime=0))
     print(len(ves),'vesicles',len(cargo),'cargo',out.stat().st_size,'bytes')

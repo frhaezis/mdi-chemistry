@@ -117,7 +117,7 @@ def suspended_sites(data, offset, vertices, fa, fb, split):
             np.rint(sites*20000).astype('<i2').tobytes() + limits.tobytes())
 
 
-root = Path(__file__).resolve().parents[1] / 'site/physics/earth'
+root = Path(__file__).resolve().parents[1] / 'site/shared/cells'
 source = gzip.decompress((root / 'mito-v2.bin').read_bytes())
 assert source[:4] == b'MIT3'
 off, outer, a, fa = reduce_layer(source, 4, 8000)

@@ -110,30 +110,35 @@ def check_explorers(page, shots=None):
     expect(tree.locator('[data-lineage=plants]')).to_have_attribute('aria-pressed','true')
 
     page.get_by_role('link',name='Физика',exact=True).click()
-    carousel = page.frame_locator('iframe.physics-carousel:visible')
-    versions = page.get_by_role('group',name='Версия карусели')
-    expect(versions.get_by_role('button',name='Версия 2')).to_have_attribute('aria-pressed','true')
-    expect(carousel.locator('#chapters option')).to_have_count(11)
-    carousel.locator('#chapters').select_option('hot')
-    expect(carousel.locator('#chapterTitle')).to_have_text('Горячая ранняя Вселенная')
-    page.wait_for_function("""() => {
-      const canvas=document.querySelector('iframe.physics-carousel').contentDocument.querySelector('#stage canvas');
+    expect(page.get_by_role('group',name='Версия карусели')).to_have_count(0)
+    page.click('#earth-open')
+    earth=page.locator('iframe[name=earth]').element_handle().content_frame()
+    earth.click('#ports [data-way=cosmos]')
+    sky=earth.locator('#observatory')
+    sky.locator('#universe').click()
+    expect(sky.locator('#chapter option')).to_have_count(13)
+    sky.locator('#chapter').select_option('6')
+    expect(sky.locator('#title')).to_contain_text('Горячая среда')
+    earth.wait_for_function('''() => {
+      const canvas=document.querySelector('#observatory').shadowRoot.querySelector('#cosmos');
       return canvas.getContext('2d').getImageData(canvas.width/2, canvas.height/2, 1, 1).data[0]>0;
-    }""")
-    versions.get_by_role('button',name='Версия 1').click()
-    stage = carousel.locator('#stage')
-    expect(stage).to_be_visible()
-    # The scene only draws this full-light interval once every texture has loaded.
-    carousel.locator('#phase').evaluate("(el) => {el.value=898; el.dispatchEvent(new Event('input'))}")
-    page.wait_for_function("""() => {
-      const canvas=document.querySelector('iframe.physics-carousel:not([hidden])').contentDocument.querySelector('canvas');
-      const pixel=canvas.getContext('2d').getImageData(0,0,1,1).data;
-      return pixel[0]===255 && pixel[1]===249 && pixel[2]===237;
-    }""")
-    stage.press('ArrowRight')
-    expect(carousel.locator('#phase')).not_to_have_value('898')
-    versions.get_by_role('button',name='Версия 2').click()
-    expect(carousel.locator('#chapters')).to_have_value('hot')
+    }''')
+    sky.locator('#space').click()
+    sky.locator('#chapter').select_option('3')
+    expect(sky.locator('#terrestrial')).to_be_visible()
+    sky.locator('#universe').click()
+    expect(sky.locator('#chapter')).to_have_value('6')
+    # The full-light transition remains available on the unified timeline.
+    sky.locator('#position').fill('1092')
+    earth.wait_for_function('''() => {
+      const root=document.querySelector('#observatory').shadowRoot;
+      const pixel=root.querySelector('#cosmos').getContext('2d').getImageData(0,0,1,1).data;
+      return root.querySelector('#quiet').checked ? pixel[0]>0 :
+             pixel[0]===255 && pixel[1]===249 && pixel[2]===237;
+    }''')
+    sky.locator('#cosmos-stage').press('ArrowRight')
+    expect(sky.locator('#position')).not_to_have_value('1092')
+    page.click('#earth-close')
     physics = page.locator('#physics-explorer')
     expect(physics.locator('[data-epoch-art]')).to_have_count(5)
     if shots: page.screenshot(path=shots/'physics-atlas.png')

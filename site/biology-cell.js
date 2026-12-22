@@ -1,3 +1,4 @@
+import {earthShortcut} from './biology-study.js';
 import {attachPractice} from './biology-cell-practice.js';
 import {dnaFragment} from './biology-dna.js';
 import {cellEnergy} from './biology-energy.js';
@@ -220,6 +221,8 @@ export function createCellLab(modelHost,dialog,jump,course){
       const buttons=related.map(id=>action(structures[id][0],()=>openStructure(id)));
       if(['nucleus','chromatin','chromosome','dna','nucleoid'].includes(which))buttons.push(action('К ДНК и репликации →',()=>{jump('molecule','replication',dialog.suspend())}));
       if(which==='ribosome')buttons.push(action('К трансляции →',()=>{jump('molecule','translation',dialog.suspend())}));
+      const study=earthShortcut(action('Исследовать в «Земле»',null),type,which);
+      if(study)buttons.push(study);
       if(which==='dna')content.splice(1,0,...dnaFragment(box));
       if(buttons.length)content.push(controls('Связанные структуры и процессы',...buttons));
       content.push(link(...biologySources[which==='dna'?'dna':['nucleoid','plasmid','archaellum','flagellum'].includes(which)?'prok':'cells']));

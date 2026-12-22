@@ -29,7 +29,8 @@ try:
    p.goto(url+'#biology')
    expect(button('Схемы')).to_be_visible()
    row=p.locator('.bio-courses')
-   assert row.locator('>*').all_text_contents()==['Вступительные','Курс ОГЭ','Курс ЕГЭ']
+   assert row.locator('>*').all_text_contents()==['Вступительные','Курс ОГЭ','Курс ЕГЭ','ДЗ']
+   expect(row.get_by_role('link',name='Домашняя работа по биологии')).to_have_attribute('href','#biology/homework')
    assert len(set(row.evaluate('e=>[...e.children].map(c=>c.offsetTop)')))==1
    shot('biology-buttons')
    click(button('Курс ОГЭ'))

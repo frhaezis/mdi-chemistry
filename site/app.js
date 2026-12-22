@@ -927,8 +927,12 @@ async function route(){
   if(logo.getAttribute('src')!==logoPath)logo.setAttribute('src',logoPath);
   logo.closest('a').href='#'+firstSubject();
   const earthButton=$('#earth-open');
-  if(earthButton)$('#cell-demo').hidden=$('#earth-atlas').hidden=earthButton.hidden=active!=='physics'||!canStudy('physics')||!enabled('physics','explore');
-  if(earthButton&&!earthButton.hidden&&id==='demo'&&!$('.earth-mode'))$('#cell-demo').click();
+  if(earthButton)earthButton.hidden=active!=='physics'||!canStudy('physics')||!enabled('physics','explore');
+  if(earthButton&&!earthButton.hidden&&['earth','demo'].includes(id)){
+    const frame=$('.earth-mode iframe');
+    if(!frame)earthButton.click();
+    else frame.dispatchEvent(new CustomEvent('earth-navigate',{detail:earthPath()}));
+  }
   $('.role-switch').hidden=integrated();
   $('#account-nav').hidden=!integrated();
   $('#account-nav').href=session.signedIn?(session.teacher?'#teacher':'#account'):'#login';
@@ -1038,57 +1042,69 @@ async function route(){
   }else showArchive();
 }
 // Keep the lesson mounted and the globe completely unloaded until requested.
+function earthPath(){
+  const [,section,...parts]=location.hash.split('/');
+  if(section==='demo'){
+    const [old='v4']=parts;
+    // Keep links from assignments working without mounting retired models.
+    if(['v2','v3','v4','pamir'].includes(old))return 'cell/animal';
+    if(['forest','australia','ocean','taiga','magadi'].includes(old))return 'cell/'+old;
+    return 'cell/animal/part/'+(old==='mito-v2'?'mito':old);
+  }
+  return section==='earth'?parts.join('/'):'';
+}
 function bindEarthMode(){
   const open=$('#earth-open');
   if(!open)return;
-  const atlas=el('button','earth-open');
-  atlas.type='button';atlas.id='earth-atlas';atlas.hidden=true;
-  atlas.title='Земля II · Физика, биология и химия';
-  atlas.setAttribute('aria-label',atlas.title);
-  atlas.innerHTML='<svg viewBox="0 0 40 40" width="36" height="36" fill="none" stroke="currentColor"><circle cx="20" cy="20" r="15"/><ellipse cx="20" cy="20" rx="8" ry="15"/><path d="M5 20h30M8 11q12 5 24 0M8 29q12-5 24 0"/><circle fill="#11222d" cx="30" cy="29" r="9"/><path stroke-width="2" d="M28 25v8m4-8v8"/></svg>';
-  open.after(atlas);
-  const demo=el('button','earth-open');
-  demo.id='cell-demo';demo.type='button';demo.hidden=true;
-  demo.textContent='[демо]';demo.title='Погружение в клетку';
-  atlas.after(demo);
-  for(const trigger of [open,atlas,demo])trigger.onclick=()=>showEarth(trigger);
-  function showEarth(trigger,source,host){
-    const cell=trigger===demo;
+  const launch=(destination='')=>{
+    if($('.earth-mode')||!canStudy('physics')||!enabled('physics','explore'))return;
+    const previous=document.activeElement;
+    const origin=/^#physics\/(earth|demo)(\/|$)/.test(location.hash)?'#physics':location.hash;
+    const fromBiology=origin.startsWith('#biology')&&biologyExplorer;
+    if(fromBiology)biologyExplorer.pause();
     const modal=el('dialog','earth-mode');
-    modal.setAttribute('aria-label',cell?demo.title:'Земля');
+    modal.setAttribute('aria-label','Земля');
     const close=btn('×',()=>modal.close(),'earth-close');
-    close.id=source?'cell-return':'earth-close';
-    close.title=source?'Вернуться к атласу':'Вернуться к занятию';
+    close.id='earth-close';
+    close.title='Вернуться к занятию';
     close.setAttribute('aria-label',close.title);
     const frame=el('iframe');
-    frame.name=source?'atlas-cell':cell?'cell-demo-view':trigger===atlas?'atlas':'earth';
-    frame.title=cell?demo.title:'Интерактивная Земля';
+    frame.name='earth';
+    frame.title='Интерактивная Земля';
     frame.allowFullscreen=true;
-    const url=new URL(cell?'physics/earth/demo.html':'physics/earth/scene.html',location.href);
-    if(cell&&/^#physics\/demo\/[a-z0-9-]+$/.test(location.hash))url.searchParams.set('mode',location.hash.split('/').pop());
-    if(source)url.searchParams.set('mode',host);
-    if(trigger===atlas){
-      url.searchParams.set('atlas','2');
-      frame.addEventListener('explore-cell',event=>{
-        if(!modal.open||demo.hidden||!['v4','forest','taiga','magadi','ocean','australia'].includes(event.detail))return;
-        showEarth(demo,frame,event.detail);
-      });
-    }
+    const url=new URL('physics/earth/scene.html',location.href);
+    const path=destination||earthPath();
+    if(path)url.searchParams.set('path',path);
     if(viewing)url.searchParams.set('preview',viewing);
+    const book=next=>{
+      if(!/^([a-zA-Z0-9_-]+(\/[a-zA-Z0-9_-]+)*)?$/.test(next))return;
+      const hash='#physics/earth'+(next?'/'+next:'');
+      if(location.hash!==hash)history.replaceState(null,'',hash);
+    };
+    book(path);
+    frame.addEventListener('earth-location',e=>{if(modal.open)book(e.detail)});
     frame.src=url.href;
     frame.onload=()=>{if(modal.open)frame.focus({preventScroll:true})};
-    const leave=()=>modal.close();
+    const leave=()=>{if(!/^#physics\/(earth|demo)(\/|$)/.test(location.hash))modal.close()};
     window.addEventListener('hashchange',leave);
     modal.onclose=()=>{
       window.removeEventListener('hashchange',leave);
-      if(cell&&/^#physics\/demo(?:\/[a-z0-9-]+)?$/.test(location.hash))history.replaceState(null,'','#physics');
+      if(/^#physics\/(earth|demo)(\/|$)/.test(location.hash))history.replaceState(null,'',origin||'#table');
       modal.remove();
-      if(source)source.dispatchEvent(new Event('return-to-atlas'));
-      (source||trigger).focus({preventScroll:true});
+      if(fromBiology&&location.hash===origin)biologyExplorer.resume?.();
+      const focus=previous?.isConnected&&(previous.closest('dialog')||fromBiology)?previous:open;
+      focus.focus({preventScroll:true});
     };
     document.body.append(append(modal,close,frame));
     modal.showModal();
   };
+  open.onclick=()=>launch();
+  open.addEventListener('earth-study',e=>{
+    if(/^cell\/[-a-z0-9]+(\/(part|gene|path|step)\/[-a-z0-9]+)*$/.test(e.detail))launch(e.detail);
+  });
+  open.addEventListener('earth-molecule',e=>{
+    if(/^[a-z0-9-]+$/.test(e.detail))launch('cell/animal/molecule/'+e.detail);
+  });
 }
 
 async function load(path){

@@ -13,7 +13,7 @@ window.addEventListener('resize',size);size();
 setupMarkers();
 const atFork=()=>shoreRoute()&&p===1&&goal===1;
 const explorer=()=>target&&!shoreRoute();
-const routeMax=()=>side===1?(secondEarth?needle.tissue:needle.end):2;
+const routeMax=()=>side===1?needle.end:3;
 const routeEnd=()=>p===routeMax()&&goal===p;
 const treeRoute=()=>side===1&&Math.max(p,goal)>1;
 const toTissue=()=>p<needle.tissue||routeEnd();
@@ -30,12 +30,34 @@ function dolly(t){
  if(t>1-ramp)return 1-dolly(1-t);
  return (t-.5*ramp)/(1-ramp)
 }
+// 'p' names a scene. Integrate travel in stops, including the fraction
+// left over when one wheel event spans two scenes at different scales.
+function scalePath(guided=false){
+ const map=mapStops();
+ const land=explorer()?landStops(target.id):side>0?stops:oceanStops;
+ const near=side<0||explorer()?nearSpan():1;
+ const path={
+  span:q=>map*Math.min(q,1)+land*clamp(q-1)+(side===1?needle.stopsAt(Math.max(q,2)):near*Math.max(0,q-2)),
+  depth:u=>u<=map?u/map:u<=map+land?1+(u-map)/land:side===1?needle.depthAt(u-map-land):2+(u-map-land)/near
+ };
+ // The automatic flight keeps its original timing even if the group
+ // finishes loading in transit. Manual input always means optical stops.
+ const rate=guided||!passage()?1:fieldRate();
+ if(rate===1)return path;
+ const start=path.span(routeMax())-lastSpan();
+ return {
+  span(q){const u=path.span(q);return u<=start?u:start+(u-start)*rate},
+  depth:u=>path.depth(u<=start?u:start+(u-start)/rate)
+ }
+}
+function travel(from,amount){
+ const path=scalePath();
+ return path.depth(path.span(from)+amount)
+}
 function duration(from,to){
- if(explorer())return .37+4.4*Math.abs(from-to);
- const micro=Math.abs(Math.max(2,from)-Math.max(2,to));
- const near=Math.abs(clamp(from-1)-clamp(to-1));
- const far=Math.abs(Math.min(1,from)-Math.min(1,to));
- return .5+micro*(from<to?32:22)+near*(side===1?(from<to?20:15):4)+far*(from<to?12:9);
+ const path=scalePath();
+ const distance=Math.abs(path.span(to)-path.span(from));
+ return .39+distance*(to>from?.92:.64)
 }
 function fly(dest){
  if(!target||p===dest&&goal===dest)return;
@@ -43,19 +65,19 @@ function fly(dest){
  if(paused&&!reduced)toggle(false);
  // Keep the pace of each scale range when returning to space via the coast.
  const mid=shoreRoute()&&p>1&&dest<1;
- auto={from:p,t:0,duration:duration(p,mid?1:dest),via:mid?dest:null,land:shoreRoute()&&(p<=1||side===1)};
+ auto={from:p,t:0,duration:duration(p,mid?1:dest),via:mid?dest:null};
  goal=mid?1:dest;repaint=true;
 }
 function step(amount){
  if(journey&&amount>0&&routeEnd())return journey.enter();
- if(!target){zoomWorld(amount*3);return}
+ if(!target){zoomWorld(amount);return}
  if(goal===0&&p===0&&amount<0){deselect();return}
  if(atFork()&&amount>0)return;
  interrupted=null;
  if(auto){auto=null;goal=p;if(p<=1)side=0}
  const min=side&&p>1?1:0,max=side||explorer()?routeMax():1;
  if((goal-p)*amount<0)goal=p;
- goal=clamp(goal+amount,min,max);
+ goal=clamp(travel(goal,amount),min,max);
  if(Math.abs(goal-Math.round(goal))<.00001)goal=Math.round(goal);
  repaint=true
 }
@@ -65,14 +87,15 @@ const labels=[
  ...needle.sections.map(([depth,name])=>[depth-1,name])
 ];
 function title(){
+ if(p>2&&side!==1)return [nearTitle(),auto?'Пауза':interrupted?'Продолжить':passage().title+' ↓'];
  if(journey&&routeEnd())return [side===1?'Мезофилл':side===-1?'Фитопланктон':target.land,journey.label()];
  if(!target)return ['Земля','Вращайте и приближайте'];
  let name=target.name,action='Начать спуск';
  if(explorer()){
-  if(p>=1.305)name=target.land;
+  if(p>=1.84)name=target.land;
   else if(p>.72)name=target.where;
   if(p>=.03)action=target.action;
-  if(routeEnd())action='К Земле';
+  if(p===2)action='К клетке · '+passage().title;
  }else{
   if(p>.857)name='Устье Кламата';
   if(atFork())return [name,'Выберите океан или лес'];
@@ -83,7 +106,7 @@ function title(){
    action=p<2?'К хвоинке':toTissue()?'К мезофиллу':'К клетке';
   }else if(p>1){
    if(p>1.17)name=p<1.53?'Тихий океан':'Фитопланктон';
-   action=routeEnd()?'К побережью':'К завитку'
+   action=p===2?'К цианобактерии':'К завитку'
   }
  }
  if(p===0&&goal===0)action='Прокрутите вниз';
@@ -97,22 +120,27 @@ function refresh(){
  if($('h1').textContent!==label){$('h1').textContent=label;document.title=label+' · science_sicktion'}
  const driving=!!auto;
  const surveying=!target&&cam.zoom>.92;
+ const scaleView=target?routeView(Math.min(p,1),now):worldView(cam.zoom,now);
+ const surfaceStops=explorer()&&p>1?(p-1)*landStops(target.id):0;
+ const stillSurvey=surfaceStops>0&&surfaceStops<landfall[target?.id]-1.36;
+ const onMap=scaleView.zoom>.92&&(p<=1||stillSurvey);
  document.body.classList.toggle('surveying',surveying);
  const scale=$('#scale');
- scale.hidden=!surveying;
- if(surveying){
-  const px=viewScale(worldView(cam.zoom,0))/earthRadius;
+ scale.hidden=!onMap;
+ if(onMap){
+  const px=viewScale(scaleView)*2**surfaceStops/earthRadius;
   const unit=10**Math.floor(Math.log10(150/px));
   const size=unit*(unit*5*px<150?5:unit*2*px<150?2:1);
-  scale.style.width=(size*px)+'px';scale.textContent=size/1000+' км'
+  scale.style.width=(size*px)+'px';scale.textContent=size>=1000?(size/1000).toLocaleString('ru')+' км':size+' м'
  }
- let fades=explorer()?[.72,1.305]:[.857];
+ let fades=explorer()?[.72,1.84]:[.857];
  if(side===1)fades.push(...labels.slice(1).map(([k])=>k+1));
  else if(shoreRoute())fades.push(1.17,1.53);
  const visible=target?Math.min(...fades.map(x=>S(0,side===1?.017:.058,Math.abs(p-x)))):1;
  $('h1').style.opacity=.1+.9*visible;
  go.disabled=shore||!target;
- $('#locations').hidden=!inSpace();
+ const landmarks=$('#locations span'),placesLabel=inSpace()?'Все места':'Организмы';
+ if(landmarks.textContent!==placesLabel)landmarks.textContent=placesLabel;
  const pos=$('#position');
  pos.hidden=!target&&!surveying;
  if(surveying){
@@ -122,6 +150,12 @@ function refresh(){
    if(pos.dataset.key!=='needle'){
      pos.dataset.key='needle';
      pos.innerHTML='Секвойя вечнозелёная<span>Учебная модель</span>'
+   }
+ }else if(target&&p>1&&(explorer()?!stillSurvey:side<0?p>1.12:p>1.26)){
+   const place='reconstruction-'+placeId();
+   if(pos.dataset.key!==place){
+     pos.dataset.key=place;
+     pos.innerHTML=target.where+'<span>Реконструкция</span>'
    }
  }else if(target&&pos.dataset.key!==target.id){
    pos.dataset.key=target.id;
@@ -134,12 +168,16 @@ function refresh(){
  const shape=driving?'M9 6v12m6-12v12':interrupted?'M8 5l10 7-10 7z':'m6 10 6 6 6-6';
  const path=icon.querySelector('path');
  if(path.getAttribute('d')!==shape)path.setAttribute('d',shape);
- const index=Math.round(target?10*(p>1?1+(p-1)/(routeMax()-1):p):cam.zoom/maxZoom*20);
+ // A bookmark changes the itinerary, not the current tick of the camera.
+ const full=Math.log2(earthRadius*coastWidth()/12000/viewScale(worldView(0,0)));
+ const surveyStop=scaleView.zoom/full;
+ const progress=p<=1?surveyStop:surveyStop+(2-surveyStop)*(p-1)/(routeMax()-1);
+ const index=clamp(Math.round(10*progress),0,20);
  if(level!==index){
   level=index;ticks.forEach((v,j)=>v.className=j===level?'here':j<level?'on':'')
  }
- back.disabled=target?stop&&side!==1:cam.zoom===0;
- const caption=side===1&&p>2?'К хвоинке':inSpace()&&target?'Снять выбор':p>1&&shoreRoute()?'К побережью':'К Земле';
+ back.disabled=!target&&cam.zoom===0;
+ const caption=side!==1&&p>2?'К объекту':side===1&&p>2?'К хвоинке':inSpace()&&target?'Снять выбор':p>1&&shoreRoute()?'К побережью':'К Земле';
  if(back.querySelector('span').textContent!==caption){
    back.querySelector('span').textContent=caption;
    back.setAttribute('aria-label',caption);
@@ -162,7 +200,8 @@ function next(){
  if(journey&&routeEnd())return journey.enter();
  if(!target)return;
  if(auto||interrupted){toggle(!!auto);return}
- if(explorer())fly(routeEnd()?0:2);
+ if(p>=2&&side!==1)fly(routeMax());
+ else if(explorer())fly(2);
  else if(side===1&&p>=2)fly(toTissue()?needle.tissue:needle.end);
  else if(!atFork())fly(p<1?1:p<2&&side!==0?2:1)
 }
@@ -172,7 +211,7 @@ function home(){
  else fly(0)
 }
 function prev(){
- if(side===1&&p>2)fly(2);
+ if(p>2)fly(2);
  else if(p>1&&shoreRoute())fly(1);
  else home()
 }
@@ -192,17 +231,42 @@ for(const [button,dir] of [[left,-1],[right,1]]){
  }
 }
 function increment(dir,large=false){
- const coast=shoreRoute()&&p<=1&&goal<=1;
- return dir*(treeRoute()?(large?1:.38)/stops:coast?(large?.052:.035):(large?.20:.10))
+ return dir*(large?.69:.31)
 }
 $('#plus').onclick=()=>step(increment(1,true));$('#minus').onclick=()=>step(increment(-1,true));
 $('#home').onclick=home;
-$('#locations').onclick=()=>{stopSpin();if(target){cam.lon=target.lon;cam.lat=target.lat}repaint=true;picker.showModal()};
-$('#info').onclick=()=>{
+$('#locations').onclick=()=>{if(!inSpace())return journey.search('places');stopSpin();if(target){cam.lon=target.lon;cam.lat=target.lat}repaint=true;picker.showModal()};
+$('#info').onclick=async()=>{
  const section=side===1&&p>2?needle.current():null;
- $('#aboutTitle').textContent=section?.[1]||target?.name||'Земля';
- $('#bio').innerHTML=section?.[2]||target?.fact||'Пять мест на Земле. На Памире ищите снежного барса, в Австралии — светящийся гриб. Устье Кламата открывает два пути, в лес секвой и к фитопланктону Тихого океана.';
- info.showModal()
+ $('#aboutTitle').textContent=section?.[1]||title()[0];
+ $('#bio').innerHTML=section?.[2]||target?.fact||'Выберите место на глобусе и приблизьтесь к организму. У устья Кламата можно уйти в лес секвой или в Тихий океан. На острове Пасхи найдите человека в рыжей куртке.';
+ const panel=$('#fieldbook'),levels=$('#field-level');
+ panel.textContent='Готовим лабораторию…';levels.replaceChildren();
+ info.querySelectorAll('details').forEach(d=>d.open=false);
+ info.showModal();info.scrollTop=0;
+ try{
+  const {fieldbook}=await import('./fieldbook.js');
+  if(!info.open)return;
+  let map;
+  if(p<=1){
+   const view=target?routeView(p,now):worldView(cam.zoom,now);
+   // WebGL releases its drawing buffer after compositing. Capture
+   // globe and registered surveys during the same synchronous paint.
+   paint(p,side,now);
+   const img=surface(Math.round(W*dpr),Math.round(H*dpr));
+   const base=$('#globe');
+   if(base&&base.style.visibility!=='hidden')img.drawImage(base,0,0,img.canvas.width,img.canvas.height);
+   img.drawImage(screenCanvas,0,0);
+   map={view,image:img.canvas,earthRadius,ray:(x,y)=>groundRay(view,x,y),scale:viewScale(view)/earthRadius}
+  }
+  fieldbook(panel,levels,{map,cell:passage()?.cell,site:placeId(),go:(dest)=>{
+   info.close();
+   if(dest==='sites')$('#locations').click();
+   else if(dest==='human')journey.search('human');
+   else if(dest.withCell)journey.visit({cell:dest.cell}).then(()=>journey.visit({compare:dest.withCell}));
+   else journey.visit(dest)
+  }})
+ }catch(error){panel.textContent='Лаборатория недоступна. Закройте окно и попробуйте ещё раз.';console.error(error)}
 };
 for(const box of [info,picker])box.addEventListener('click',e=>{if(e.target===box){const r=box.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)box.close()}});
 function toggle(v){
@@ -219,15 +283,15 @@ if(!document.fullscreenEnabled)full.hidden=true,full.style.display='none';
 full.onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{full.style.display='none'}};
 document.addEventListener('fullscreenchange',()=>{full.classList.toggle('on',!!document.fullscreenElement);full.setAttribute('aria-label',document.fullscreenElement?'Выйти из полноэкранного режима':'На весь экран')});
 window.addEventListener('keydown',e=>{
- if(e.altKey||e.ctrlKey||e.metaKey||info.open||picker.open)return;
+ if(journey?.active||journey?.modal||e.altKey||e.ctrlKey||e.metaKey||info.open||picker.open)return;
  switch(e.key){
+ case 'i':case 'ш':$('#info').click();break;
  case 'ArrowLeft':if(inSpace())cycle(-1);else choose(-1);break;
  case 'ArrowRight':if(inSpace())cycle(1);else choose(1);break;
  case 'ArrowDown':case '+':case '=':step(increment(1));break;
  case 'ArrowUp':case '-':step(increment(-1));break;
  case 'Home':home();break;
  case 'Escape':
-   if(needle.close())break;
    if(inSpace()&&!target&&!cam.zoom&&window.frameElement)window.frameElement.closest('dialog')?.close();
    else prev();
    break;
@@ -240,10 +304,10 @@ window.addEventListener('keydown',e=>{
 });
 let wheelSum=0,lastWheel=0;
 window.addEventListener('wheel',e=>{
- if(e.ctrlKey||e.metaKey||grab||info.open||picker.open)return;
+ if(journey?.active||journey?.modal||e.metaKey||grab||info.open||picker.open)return;
  e.preventDefault();
  const m=e.deltaMode===1?17:e.deltaMode===2?H:1;
- let dx=m*(e.shiftKey?e.deltaY||e.deltaX:e.deltaX),dy=m*e.deltaY;
+ let dx=m*(e.shiftKey?e.deltaY||e.deltaX:e.deltaX),dy=m*e.deltaY*(e.ctrlKey?-3:1);
  if(e.shiftKey||Math.abs(dx)>Math.abs(dy)*1.12){
    let t=performance.now();
    if(t-lastWheel>150||dx*wheelSum<0)wheelSum=0;
@@ -253,29 +317,46 @@ window.addEventListener('wheel',e=>{
    }else if(atFork()){wheelSum+=dx;if(Math.abs(wheelSum)>42){choose(Math.sign(wheelSum));wheelSum=0}}
  }else if(!target){
    zoomWorld(clamp(dy/440,-.44,.44),e.clientX,e.clientY)
- }else if(treeRoute()){
-   step(clamp(dy/Math.max(5100,H*5.2),-.034,.034))
- }else if(shoreRoute()&&p<=1&&goal<=1){
-   step(clamp(dy/Math.max(3950,H*4.1),-.045,.045))
- }else step(clamp(dy/Math.max(1120,H*1.52),-.19,.19));
+ }else step(clamp(dy/440,-.44,.44));
 },{passive:false});
 const fingers=new Map();
 function pair(){
  const [a,b]=fingers.values();
  return {x:(a.x+b.x)*.5,y:(a.y+b.y)*.5,d:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y))}
 }
+// Browsers deliver one pointermove per contact. Sampling the two contacts
+// together avoids a transient zoom when both fingers travel in parallel.
+// Refer to the initial span even while the animated camera catches up.
+function applyPinch(){
+ const g=grab;
+ if(g?.mode!=='pinch'||!g.pending||fingers.size!==2)return;
+ g.pending=false;
+ const {x,y,d}=pair(),change=Math.log2(d/g.d);
+ if(target){
+  if(g.end&&change>.08&&routeEnd())return journey?.enter();
+  const branch=side&&g.from>1;
+  const min=branch?1:0,max=branch||explorer()?routeMax():1;
+  goal=clamp(travel(g.from,change),min,max);
+  if(Math.abs(goal-Math.round(goal))<.00001)goal=Math.round(goal);
+  g.deselect=!goal&&(g.from>0||change<-.08)
+ }else{
+  cam.dest=cam.zoom=clamp(g.zoom+change,0,maxZoom);
+  lockPoint(g.point,worldView(cam.zoom,now),x,y)
+ }
+ repaint=true
+}
 function begin(e){
  if(e.button!==0||picker.open||info.open)return;
  const item=e.target.closest('[data-site]');
  const inspect=e.target.id==='inspect-cell';
  if(!inspect&&!item&&e.target!==screenCanvas)return;
- if(e.pointerType==='touch'&&inSpace()&&!target&&fingers.size<2){
+ if(e.pointerType==='touch'&&(inSpace()||target)&&fingers.size<2){
   fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(fingers.size===2){
    screenCanvas.setPointerCapture(e.pointerId);
-   stopSpin();
+   if(!target)stopSpin();
    const {x,y,d}=pair();
-   grab={mode:'pinch',d,zoom:cam.zoom,point:groundPoint(worldView(cam.zoom,now),x,y)};
+   grab={mode:'pinch',d,from:goal,end:routeEnd(),zoom:cam.zoom,point:target?null:groundPoint(worldView(cam.zoom,now),x,y)};
    repaint=true;return
   }
  }
@@ -297,9 +378,7 @@ screenCanvas.onpointermove=e=>{
  if(fingers.has(e.pointerId)){
   fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(g?.mode==='pinch'&&fingers.size===2){
-   const {x,y,d}=pair();
-   cam.dest=cam.zoom=clamp(g.zoom+Math.log2(d/g.d),0,maxZoom);
-   lockPoint(g.point,worldView(cam.zoom,now),x,y);repaint=true;return
+   g.pending=true;return
   }
  }
  if(!g||e.pointerId!==g.id)return;
@@ -326,11 +405,13 @@ screenCanvas.onpointermove=e=>{
    g.time=e.timeStamp;g.px=e.clientX;g.py=e.clientY;repaint=true
  }else if(g.mode==='z'&&target){
    const branch=g.d>1&&shoreRoute();
-   goal=clamp(g.d-dy/(H*(side===1?3.2:shoreRoute()&&!branch?2.45:.66)),branch?1:0,branch||explorer()?routeMax():1);repaint=true
+   goal=clamp(travel(g.d,-dy*3.4/H),branch?1:0,branch||explorer()?routeMax():1);repaint=true
  }
 };
 function release(e){
+ if(fingers.has(e.pointerId)&&e.type==='pointerup')applyPinch();
  if(fingers.delete(e.pointerId)&&grab?.mode==='pinch'){
+  if(grab.deselect&&target&&inSpace())deselect();
   if(!fingers.size)grab=null;
   repaint=true;return
  }
@@ -361,32 +442,37 @@ let lastPaint=0;
 function frame(t){
  const dt=last?Math.min(.10,(t-last)*.001):0;last=t;
  if(journey?.active){journey.frame(t,dt);requestAnimationFrame(frame);return}
- if(!info.open&&!picker.open){
+ if(!info.open&&!picker.open&&!journey?.modal&&!journey?.opening){
+  applyPinch();
   if(!paused)now+=dt;
   const old=p;
   const turning=updateCamera(dt);
-  const limit=sceneLimit();
+  const limit=Math.min(sceneLimit(),passageLimit());
   if(turning||p>=limit&&goal>p){ /* Preserve pending input until the camera and textures are ready. */ }
   else if(reduced&&!grab){
    if(goal<=limit){p=auto?.via??goal;goal=p;auto=null}
   }
   else if(auto){
-   auto.t+=Math.min(auto.land?.045:.10,dt);
+   auto.t+=Math.min(.055,dt);
    let time=clamp(auto.t/auto.duration);
-   p=mix(auto.from,goal,auto.land?dolly(time):ease(time));
+   const path=scalePath(true);
+   p=path.depth(mix(path.span(auto.from),path.span(goal),dolly(time)));
    if(time===1){const via=auto.via;auto=null;p=goal;if(via!==null)fly(via)}
   }else{
-   const inc=(goal-p)*(1-Math.exp(-dt/(grab?.058:.136)));
-   const far=shoreRoute()&&p<=1&&goal<=1;
-   const maxMove=far?Math.min(.009,dt*(grab?.29:.20)):treeRoute()?Math.min(.011,dt*(grab?.355:.205)):1;
-   p+=clamp(inc,-maxMove,maxMove);
-   if(Math.abs(p-goal)<.0004)p=goal;
+   if(target&&p!==goal){
+    const path=scalePath();
+    const d=path.span(goal)-path.span(p);
+    const inc=d*(1-Math.exp(-dt/(grab?.058:.136)));
+    const maxMove=Math.min(.115,dt*(grab?4.8:2.85));
+    p=Math.abs(d-inc)<.001&&Math.abs(d)<=maxMove?goal:path.depth(path.span(p)+clamp(inc,-maxMove,maxMove))
+   }
   }
   if(p>old)p=Math.min(p,limit);
   moving=p!==old||turning||grab?.mode==="rotate"||grab?.mode==="pinch";
-  if(old>0&&p===0&&goal===0&&!interrupted)deselect();
+  if(old>0&&p===0&&goal===0&&!interrupted&&!(grab?.mode==='pinch'&&fingers.size===2))deselect();
   if(p<=1&&goal<=1)side=0;
-  if(moving||wasMoving||repaint||atlasAnimating||(!paused&&t-lastPaint>96&&p<.60&&cam.zoom<2)){
+  const drift=!paused&&p>2&&side!==1&&t-lastPaint>65&&suspension.sample(placeId());
+  if(moving||wasMoving||repaint||atlasAnimating||drift||(!paused&&t-lastPaint>96&&p<.60&&cam.zoom<2)){
    atlasAnimating=false;
    paint(p,side,now);lastPaint=t;
    if(moving||wasMoving||repaint)refresh();

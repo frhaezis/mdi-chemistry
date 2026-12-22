@@ -15,7 +15,7 @@ with sync_playwright() as pw:
             assert page.locator('input[autocomplete=current-password]').is_visible()
             guest = page.evaluate("async()=>await (await fetch('/api/session')).json()")
             assert guest == {'signedIn':False,'teacher':False,'profile':None,'subjects':[]}
-            for path in ('/api/teacher/reports','/data/elements.json','/data/biology-atlas.js','/physics/carousel/v2/cosmos/dawn.webp'):
+            for path in ('/api/teacher/reports','/data/elements.json','/data/biology-atlas.js','/physics/earth/cosmos/dawn.webp'):
                 status = page.evaluate('async path=>(await fetch(path)).status',path)
                 assert status==401, f'Guest HTTP {status} for {path}'
             print('Recovery screen deployed. Guest access to reports and materials denied.')

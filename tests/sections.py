@@ -5,7 +5,7 @@ server=subprocess.Popen(['node','reports/test-server.mjs','--pages'],stdout=subp
 try:
  url=server.stdout.readline().strip()
  with sync_playwright() as pw:
-  b=pw.chromium.launch(executable_path=os.getenv('CHROMIUM','/usr/bin/chromium'),args=['--no-sandbox'])
+  b=pw.chromium.launch(executable_path=os.getenv('CHROMIUM','/usr/bin/chromium'),args=['--no-sandbox','--enable-unsafe-swiftshader'])
   errors=[]
   def page(role,password):
    p=b.new_page()
@@ -42,6 +42,11 @@ try:
    student.goto(url+'?case='+str(id(subjects))+route)
    student.reload()
    expect(student.locator(selector).first).to_be_visible()
+   # Finish the asynchronous specimen request under its own permissions.
+   # Revoking access on the page heading alone races the module loader.
+   if route=='#biology' and subjects.get('biology')==['explore']:
+    expect(student.locator('.bc-stage-body canvas')).to_have_attribute('aria-busy','false',timeout=30000)
+    assert get(student,'shared/cells/specimen-art.js').status==200
    for path in closed:assert get(student,path).status==403,path
    assert not errors,errors
    assert not blocked,blocked
@@ -51,7 +56,7 @@ try:
   check(dict(chemistry=['homework']),'#homework','[data-question="a1"]',['chemistry-library.js'])
   check(dict(chemistry=['lab']),'#chemistry/lab','.cl-picker',['substances.js'])
   check(dict(biology=['explore']),'#biology','.ex-heading',['biology-oge.js','data/biology-oge-topics.json'])
-  check(dict(biology=['oge']),'#biology/oge','#biology-explorer input',['data/biology-ege-topics.json'])
+  check(dict(biology=['oge']),'#biology/oge','#biology-explorer input',['data/biology-ege-topics.json','shared/cells/specimen-art.js','shared/cells/cell-v2.bin'])
   check(dict(biology=['ege']),'#biology/ege','#view-ege input:visible',['data/biology-oge-topics.json'])
   check(dict(biology=['intro'],chemistry=['table']),'#biology/intro','.tx-hero',['biology-explorer.js'])
   check(dict(physics=['explore']),'#physics','#physics-explorer > *',['physics-school.js'])

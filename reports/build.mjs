@@ -1,4 +1,4 @@
-import {readFile,mkdir,writeFile,readdir,copyFile} from 'node:fs/promises';
+import {readFile,mkdir,writeFile,readdir,copyFile,rm} from 'node:fs/promises';
 import {join,dirname,extname} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {branches as physicsBranches} from '../site/physics-labs.js';
@@ -17,8 +17,8 @@ async function walk(path,prefix=''){
     if(x.isDirectory())await walk(join(path,x.name),prefix+'/'+x.name);
     else{
       const ext=extname(x.name),key=prefix+'/'+x.name;
-      // Serve the large carousel and globe textures as Pages assets, outside the Worker bundle.
-      if(pagesDir && (/^\/physics\/earth\/(?:cell-v2|mito-cell|mito-v2|golgi|er|nucleus)\.bin$/.test(key) || prefix==='/physics/earth/images' || prefix==='/physics/carousel' || prefix.startsWith('/physics/carousel/')) && binaryTypes[ext]){
+      // Serve the large Earth and space textures as Pages assets, outside the Worker bundle.
+      if(pagesDir && (/^\/shared\/cells\/(?:cell-v2|cell-lod|mito-cell|mito-v2|golgi|er|nucleus|segmented)\.bin$/.test(key) || prefix==='/physics/earth/images' || prefix==='/physics/earth/cosmos') && binaryTypes[ext]){
         const target=join(dist,pagesDir,prefix);
         await mkdir(target,{recursive:true});
         await copyFile(join(path,x.name),join(target,x.name));
@@ -28,6 +28,11 @@ async function walk(path,prefix=''){
       else if(binaryTypes[ext])assets[key]={type:binaryTypes[ext],base64:await readFile(join(path,x.name),'base64')};
     }
   }
+}
+// The same checkout may have built earlier locations of the cell meshes
+// and atlas. Never include retired assets in a subsequent Pages package.
+if(pagesDir){
+  for(const tree of ['physics','shared/cells'])await rm(join(dist,pagesDir,tree),{recursive:true,force:true});
 }
 await walk(site);
 const publicDomain=(await readFile(join(root,'pages-domain.txt'),'utf8')).trim();

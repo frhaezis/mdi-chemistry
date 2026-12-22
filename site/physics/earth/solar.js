@@ -47,7 +47,7 @@ function corona(){
  return g.canvas
 }
 const sun=photosphere(),rays=corona(),moon=sheet(768);
-const texture=new Image();texture.src='../carousel/v3/moon.jpg';
+const texture=new Image();texture.src='cosmos/moon.jpg';
 export const ready=new Promise(resolve=>{
 texture.onerror=resolve;
 texture.onload=()=>{

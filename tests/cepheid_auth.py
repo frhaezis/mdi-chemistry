@@ -1,4 +1,4 @@
-"""Serve the third carousel behind Pages authentication and verify its imported experiment."""
+"""Serve the Earth astronomy branch behind Pages authentication and verify its imported experiment."""
 import os,pathlib,subprocess,tempfile
 from playwright.sync_api import sync_playwright,expect
 out=pathlib.Path(os.environ.get('REVIEW_DIR') or tempfile.mkdtemp())
@@ -16,8 +16,10 @@ try:
    assert p.request.post(url+'api/auth/login',headers={'Origin':url.rstrip('/')},data={'role':'teacher','password':'teacher-test-90'}).ok
    p.set_default_timeout(12000)
    p.goto(url+'#physics')
-   p.get_by_role('button',name='Версия 3 · От берега к Вселенной').click()
-   f=p.frame_locator('iframe[src*="v3/index"]')
+   p.click('#earth-open')
+   earth=p.frame_locator('iframe[name=earth]')
+   earth.locator('#ports [data-way=cosmos]').click()
+   f=earth.locator('#observatory')
    f.locator('#sky').click()
    f.locator('#chapter').select_option(index=2)
    f.get_by_text('Цефеида · расстояние',exact=True).click()

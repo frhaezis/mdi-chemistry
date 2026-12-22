@@ -15,8 +15,8 @@ with sync_playwright() as pw:
  target=root/'science-review'/'transition.mp4'
  proc=subprocess.Popen(['ffmpeg','-loglevel','error','-y','-f','image2pipe','-vcodec','mjpeg','-framerate','25','-i','-','-vf','pad=ceil(iw/2)*2:ceil(ih/2)*2','-pix_fmt','yuv420p','-crf','17','-preset','veryfast','-movflags','+faststart',str(target.with_suffix('.tmp.mp4'))],stdin=subprocess.PIPE)
  for i in [*range(0,800,6),*range(800,1201,4),*([1200]*9),*range(1200,800,-5),*range(800,-1,-8)]:
-  data=frame.evaluate("""async n=>{let s=document.querySelector('#position');s.value=n;s.dispatchEvent(new Event('input'));
-    await new Promise(requestAnimationFrame);return document.querySelector('#cosmos').toDataURL('image/jpeg',.965)}""",i)
+  data=frame.evaluate("""async n=>{const view=document.querySelector('#host').shadowRoot;let s=view.querySelector('#position');s.value=n;s.dispatchEvent(new Event('input'));
+    await new Promise(requestAnimationFrame);return view.querySelector('#cosmos').toDataURL('image/jpeg',.965)}""",i)
   proc.stdin.write(base64.b64decode(data.split(',')[1]))
  proc.stdin.close()
  assert proc.wait()==0

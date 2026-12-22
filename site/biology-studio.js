@@ -1,11 +1,19 @@
+import {earthShortcut,lessonTarget} from './biology-study.js';
 import {bioHistory} from './biology-history.js';
 import {append,node,button,svg,pressed} from './explorer-ui.js';
 import {cellTypes,structures} from './data/biology-atlas.js';
-import {cycleDiagram,carbonDiagram} from './biology-reactions.js';
+import {cycleDiagram,carbonDiagram,transferTrace} from './biology-reactions.js';
 import {pathways} from './biology-paths.js';
 
 const types=['animal','plant','fungus','bacterium','archaeon'];
 const titles=['Животная','Растительная','Грибная','Бактерия','Архея'];
+const specimens={
+ animal:'Под шерстью снежного барса лежат клетки кожи. У такой клетки есть ядро и мембранные органоиды. Клеточной стенки и пластид нет.',
+ plant:'В клетке мезофилла секвойи хорошо видны хлоропласты у края большой центральной вакуоли.',
+ fungus:'Это участок гифы светящегося гриба Omphalotus nidiformis. Стенку укрепляют хитин и глюканы. Внутри видны вакуоли и ядра.',
+ bacterium:'У сенной палочки нет ядра и митохондрий. Найдите петли ДНК в цитоплазме и жгутики на поверхности.',
+ archaeon:'Архея Natrialba magadii живёт в щелочном рассоле. Её поверхность покрыта белковой решёткой. Двигаться помогают археллумы.'
+};
 const names={er:'Шероховатая ЭПС',membrane:'Мембрана',golgi:'Аппарат Гольджи'};
 const name=id=>names[id]||structures[id][0];
 const labels={
@@ -23,7 +31,7 @@ const kicker=t=>node('div','bc-kicker',t);
 const tag=(t,cls)=>node('span',cls,t);
 export function createStudio(el,cell,jump){
   let index=0,mode='overview',path,step=0,running=!matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let diagram,scene,active=false,tags=[],annotated=true,tab='paths';
+  let diagram,trace,shortcut,cycleIndex,scene,active=false,tags=[],annotated=true,tab='paths';
   const type=()=>types[index],data=()=>cellTypes[type()],paths=()=>pathways(type());
   const current=()=>paths()[path]?.[1][step];
   const canvas=node('canvas');canvas.tabIndex=0;
@@ -32,6 +40,8 @@ export function createStudio(el,cell,jump){
   const panel=node('aside','bc-side'),stage=node('div','bc-stage');
   const legend=node('div','bc-legend'),hint=node('span','bc-hint'),menu=node('div','bc-menu');
   const fallback=node('div','bc-fallback');fallback.hidden=true;
+  const progress=node('div','bc-loading','Загружаем клетку…');
+  progress.setAttribute('role','status');
   const toggle=button('Подписи',()=>{annotated=!annotated;updateLabels()},'bc-toggle');
   const controls=append(node('div','bc-controls'),toggle,icon('Приблизить',()=>scene?.magnify(1.21),'+'),
     icon('Отдалить',()=>scene?.magnify(1/1.21),'−'),icon('Исходный ракурс',()=>scene?.magnify(0),'⟲'));
@@ -40,36 +50,58 @@ export function createStudio(el,cell,jump){
   const typeTabs=titles.map((title,i)=>row(title,()=>switchType(i-index),'bc-type'));
   menu.append(prev,...typeTabs,next);
   const title=node('h2'),head=append(node('div','bc-title'),kicker(''),title);
-  const wrap=append(node('div','bc-stage-body'),canvas,lines,pins,fallback);
+  const wrap=append(node('div','bc-stage-body'),canvas,lines,pins,progress,fallback);
   stage.append(head,wrap,legend,append(node('div','bc-base'),hint,controls));
   el.append(append(node('div','bc-studio ex-heading'),append(node('div','bc-work'),stage,panel),menu));
   function updateLabels(){
     pressed(toggle,annotated);pins.hidden=!annotated;lines.style.display=annotated?'':'none';
   }
   function place(project,moving,t){
-    if(diagram&&!moving)diagram.draw(t);
+    if(diagram&&!moving){
+      diagram.draw(t);
+      if(shortcut&&cycleIndex!==diagram.current){
+        cycleIndex=diagram.current;
+        shortcut.dataset.earth=lessonTarget(type(),path,step,cycleIndex);
+      }
+    }
     pins.style.opacity=lines.style.opacity=moving?'0':'1';
     if(moving)return;
-    const w=canvas.clientWidth,h=canvas.clientHeight;
+    const w=canvas.clientWidth,h=canvas.clientHeight,placed=[];
+    trace?.draw(project,w,h,t);
     for(const [id,b,line,dot,right,at] of tags){
-      const xy=project(id);if(!xy)continue;
-      if(!line){b.style.left=xy[0]+'px';b.style.top=xy[1]+h*(id==='complex3'?.32:.257)+'px';continue;}
-      const cut=xy[0]<0||xy[0]>w||xy[1]<0||xy[1]>h;
-      b.hidden=cut;line.style.display=dot.style.display=cut?'none':'';
-      const [x,y]=xy,end=right?w-b.offsetWidth-23:b.offsetWidth+23,ey=h*at;
-      b.style.top=ey+'px';
-      line.setAttribute('d','M'+x+' '+y+' L'+(end+(right?-20:20))+' '+ey+' H'+end);
-      dot.setAttribute('cx',x);dot.setAttribute('cy',y);
+      const xy=project(id,right ? .8 : .2,at);
+      if(!xy){b.hidden=true;if(line)line.style.display='none';if(dot)dot.style.display='none';continue}
+      b.hidden=false;
+      if(!line){b.style.left=xy[0]+'px';b.style.top=xy[1]+h*(id==='complex3'?.32:.257)+'px';continue}
+      placed.push({id,b,line,dot,x:xy[0],y:xy[1]});
+    }
+    // Rotate the list along with the actual organelles. On each side
+    // use their top-to-bottom order to avoid crossed leader lines.
+    placed.sort((a,b)=>a.x-b.x);
+    const half=Math.ceil(placed.length/2);
+    for(const [right,side] of [placed.slice(0,half),placed.slice(half)].entries()){
+      side.sort((a,b)=>a.y-b.y);
+      for(const [i,{b,line,dot,x,y}] of side.entries()){
+        const start=right ? .21 : .28;
+        const v=side.length===1 ? .55 : start+(.83-start)*i/(side.length-1);
+        const ey=h*v;
+        b.classList.toggle('right',!!right);b.style.top=ey+'px';
+        const near=right?w-b.offsetWidth-19:b.offsetWidth+19;
+        line.style.display=dot.style.display='';
+        line.setAttribute('d','M'+x+' '+y+' L'+(near+(right?-14:14))+' '+ey+' H'+near);
+        dot.setAttribute('cx',x);dot.setAttribute('cy',y);
+      }
     }
   }
   function createLabels(){
     tags=[];pins.replaceChildren();lines.replaceChildren();legend.replaceChildren();
     const phase=current()?.[4],patch=phase==='pump'||phase==='atp',photo=path==='chloroplast';
-    diagram=null;
+    diagram=null;trace=transferTrace(phase);
+    if(trace)pins.append(trace.layer);
     toggle.hidden=!!path&&!patch&&phase!=='cycle'&&path!=='sugar';
     if(phase==='cycle'){
       diagram=cycleDiagram(photo,time=>{
-        running=false;
+        cycleIndex=Math.floor(time/4);running=false;
         scene?.seek(time);
         sidebar();
       });
@@ -164,13 +196,20 @@ export function createStudio(el,cell,jump){
         if(type()==='animal')body.append(row('Путь фермента в лизосому',()=>{jump('cell',type());cell.process('delivery')}));
         if(type()==='archaeon'||type()==='bacterium')body.append(row('Обмен энергии',()=>{jump('cell',type());cell.process('energy')}));
         if(type()==='animal')body.append(row('Репликация ДНК',()=>jump('molecule','replication')));
-        body.append(node('p','bc-desc',data().intro));
+        body.append(node('p','bc-desc',specimens[type()]));
       }else{
-        const ids=[...new Set([...labels[type()],'membrane','ribosome',...(['animal','plant','fungus'].includes(type())?['vesicle']:[])])];
+        const ids=[...new Set([...labels[type()],'membrane','ribosome','cytoplasm',
+          ...(type()==='animal'?[]:['wall']),...(['animal','plant','fungus'].includes(type())?['vesicle']:[])])];
         for(const id of ids)body.append(row(name(id),()=>{cell.choose(type());cell.openStructure(id)}));
       }
       body.append(row(mode==='overview'?'Внутрь клетки':'Общий вид',()=>mode==='overview'?depth(1):back(),'bc-go'),
         row('Схема и сравнение клеток',()=>jump('cell',type()),'bc-alt'));
+    }
+    shortcut=earthShortcut(row(path?'Изучить реакцию в «Земле»':'Исследовать в «Земле»',null,'bc-earth'),type(),path,step,cycleIndex);
+    if(shortcut){
+      const chevron=svg('svg',{viewBox:'0 0 24 24',width:20,height:20,'aria-hidden':'true'});
+      chevron.append(svg('path',{d:'M5 19L19 5M6 5H19V18',fill:'none',stroke:'currentColor','stroke-width':1.7}));
+      shortcut.append(chevron);body.append(shortcut);
     }
     panel.replaceChildren(body);
   }
@@ -180,12 +219,12 @@ export function createStudio(el,cell,jump){
     head.firstChild.textContent=path?'Этап 0'+(step+1)+' / 0'+paths()[path][1].length:((index<3?'Эукариоты':'Прокариоты')+'   /   0'+(index+1)+' — 05');
     title.textContent=path?({mitochondrion:'Митохондрия',chloroplast:'Хлоропласт',traffic:'Секреция белка',sugar:'Гликолиз'})[path]:data().name;
     hint.textContent=type()==='archaeon'&&mode==='inside'?'↔ Вращать   ·   Прокрутка к схеме':mode==='overview'?'↔ Сменить клетку   ·   Прокрутка внутрь':'↔ Вращать   ·   Прокрутка по этапам';
-    sidebar();createLabels();updateLabels();
+    cycleIndex=undefined;sidebar();createLabels();updateLabels();
     scene?.configure(type(),path,current()?.[4],mode==='inside',dir);
     if(!fallback.hidden)schematic();
   }
   function schematic(){
-    fallback.hidden=false;canvas.hidden=true;controls.hidden=true;pins.hidden=true;lines.style.display='none';
+    progress.hidden=true;fallback.hidden=false;canvas.hidden=true;controls.hidden=true;pins.hidden=true;lines.style.display='none';
     const img=node('div','bc-plate');
     if(path)img.append(node('strong','',current()[1]),node('p','',current()[3]));
     else img.append(cell.thumbnail(type()));
@@ -200,9 +239,24 @@ export function createStudio(el,cell,jump){
   });
   render();
   canvas.addEventListener('webglcontextlost',()=>{scene?.activate(false);scene=null;schematic()});
-  import('./biology-scene.js').then(({microscope})=>{
-    scene=microscope(canvas,{place,select,switch:switchType,depth,atEnd:()=>step===paths()[path][1].length-1});
-    scene.play(running);scene.configure(type(),path,current()?.[4],mode==='inside');scene.activate(active);
-  }).catch(schematic);
-  return value=>{active=value;scene?.activate(active)};
+  // The lesson can switch to a diagram while the viewer is downloading.
+  // Don't create an invisible WebGL context or queue the cell in that case.
+  let loading=false;
+  async function mount(){
+    loading=true;
+    const {microscope}=await import('./biology-scene.js');
+    loading=false;
+    if(!active)return;
+    scene=microscope(canvas,{place,select,switch:switchType,depth,
+      busy(pending){
+        progress.hidden=!pending;canvas.setAttribute('aria-busy',String(pending));
+        if(pending){pins.style.opacity=lines.style.opacity='0'}
+      },failure(error){console.warn(error);scene?.activate(false);scene=null;schematic()},atEnd:()=>step===paths()[path][1].length-1});
+    scene.activate(active);scene.play(running);scene.configure(type(),path,current()?.[4],mode==='inside');
+  }
+  return value=>{
+    active=value;
+    if(scene)scene.activate(active);
+    else if(active&&!loading&&fallback.hidden)mount().catch(error=>{console.warn(error);schematic()})
+  };
 }

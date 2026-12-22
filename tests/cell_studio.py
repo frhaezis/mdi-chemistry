@@ -10,7 +10,7 @@ try:
         errors=[]
         def start(w,h,touch=False):
             p=browser.new_page(viewport=dict(width=w,height=h),has_touch=touch)
-            p.set_default_timeout(12000)
+            p.set_default_timeout(30000)
             p.on('pageerror',lambda e:errors.append(str(e)))
             p.on('response',lambda r:errors.append((r.status,r.url)) if r.status>=400 else None)
             assert p.request.post(url+'api/auth/login',data=dict(role='teacher',password='teacher-test-90'),headers={'Origin':url.rstrip('/')}).ok
@@ -39,6 +39,18 @@ try:
         expect(root.locator('.bc-center')).to_contain_text('5C + CO₂')
         expect(root.locator('.bc-actions button').nth(1)).to_have_attribute('aria-label','Продолжить')
         see('krebs')
+        # Enter the exact chosen reaction, return to that same substrate.
+        shortcut=root.locator('.bc-earth')
+        expect(shortcut).to_have_attribute('data-earth','cell/animal/path/krebs/step/2')
+        shortcut.click()
+        lab=p.frame_locator('iframe[name=earth]').locator('#microscope #study')
+        expect(lab).to_be_visible(timeout=30000)
+        expect(lab).to_contain_text('Изоцитрат',timeout=20000)
+        assert '/path/krebs/step/2' in p.url
+        p.click('#earth-close')
+        expect(p).to_have_url(url+'#biology')
+        expect(shortcut).to_be_focused()
+        expect(root.locator('.bc-center')).to_contain_text('5C + CO₂')
         click('.bc-actions button:nth-child(2)')
         click('.bc-index:nth-child(3)')
         see('chain')
@@ -78,6 +90,7 @@ try:
         see('pyruvate')
         click('.bc-return')
         click('[data-process=traffic]')
+        expect(root.locator('.bc-trace .bc-carrier')).to_be_visible(timeout=20000)
         see('golgi')
         click('.bc-return')
         p.mouse.move(x,y)

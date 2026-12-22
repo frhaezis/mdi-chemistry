@@ -47,7 +47,7 @@ export function cycleDiagram(plant,select){
     buttons.forEach((b,j)=>pressed(b,i===j));
   }
   draw(0);
-  return {ring,draw};
+  return {ring,draw,get current(){return current}};
 }
 const glycolysis=[
  ['Глюкоза','2 АТФ → 2 АДФ','Фруктозо-1,6-бисфосфат'],
@@ -57,4 +57,72 @@ const glycolysis=[
 export function carbonDiagram(step){
   const [start,yieldText,end]=glycolysis[step];
   return append(node('div','bc-carbon'),node('span','',start),node('strong','',yieldText),node('span','',end));
+}
+
+// A schematic marker on the projected structures. Its size, speed and
+// pathway are deliberately educational, not a velocity measurement.
+export function transferTrace(phase){
+  if(!['entry','toGolgi','sorting','release'].includes(phase))return;
+  const layer=svg('svg',{'aria-hidden':'true',class:'bc-trace'});
+  const track=svg('path',{class:'bc-track'});
+  const vesicle=svg('circle',{r:9,class:'bc-carrier'});
+  const signals=Array.from({length:3},()=>svg('circle',{r:4.2}));
+  const labels=[svg('text',{}),svg('text',{})];
+  layer.append(track,vesicle,...signals,...labels);
+  const names={
+    entry:['Пируват','Ацетил-КоА + CO₂'],
+    toGolgi:['ЭПС','Аппарат Гольджи'],
+    sorting:['Цис-сторона','Транс-сторона'],
+    release:['Гольджи','Мембрана']
+  }[phase];
+  labels.forEach((text,i)=>text.textContent=names[i]);
+  let previous;
+  function draw(project,w,h,time){
+    let a,b;
+    const origin=project('er',.7,.5),golgi=project('golgi',.4,.4);
+    if(phase==='entry'){
+      a=project('start');b=project('matrix');
+    }else if(phase==='toGolgi'){a=origin;b=golgi}
+    else if(phase==='release'){
+      a=golgi;b=project('membrane',a?.[0]>w/2 ? .9 : .1,.65);
+    }else if(golgi){
+      const size=Math.max(19,Math.min(w,h)*.068);
+      a=[golgi[0]-.25*size,golgi[1]-size];b=[golgi[0]+.25*size,golgi[1]+size];
+    }
+    const show=a&&b&&Math.hypot(a[0]-b[0],a[1]-b[1])>9;
+    layer.style.display=show?'':'none';
+    if(!show)return;
+    const bend=phase==='sorting'?[.08*w,0]:[0,.13*h];
+    const c=[(a[0]+b[0])/2+bend[0],(a[1]+b[1])/2+bend[1]];
+    const curve='M'+a+' Q'+c+' '+b;
+    if(curve!==previous){
+      previous=curve;
+      track.setAttribute('d',curve);
+      const vertical=Math.abs(a[1]-b[1])>h*.16;
+      for(const [i,n] of labels.entries()){
+        const [x,y]=i?b:a;
+        const upper=vertical?y<((a[1]+b[1])/2):!i;
+        const d=Math.min(w/2,n.getComputedTextLength()/2+5);
+        n.setAttribute('x',Math.max(d,Math.min(w-d,x)));
+        n.setAttribute('y',Math.min(h-35,Math.max(33,y+(upper?-15:28))));
+      }
+    }
+    const t=(time*.28+.26)%1;
+    const u=Math.min(1,t/.8);
+    const point=[0,1].map(k=>a[k]*(1-u)**2+2*u*(1-u)*c[k]+u*u*b[k]);
+    const split=Math.max(0,(t-.67)/.33);
+    layer.style.opacity=Math.min(1,t*8,(1-t)*10);
+    const enters=phase==='entry',exit=phase==='release';
+    vesicle.style.display=enters?'none':'';
+    vesicle.setAttribute('r',exit?9*(1-split):9);
+    vesicle.setAttribute('cx',point[0]);vesicle.setAttribute('cy',point[1]);
+    for(const [i,n] of signals.entries()){
+      n.style.display=enters||exit&&split>.25?'':'none';
+      const shift=enters?i===2?split*22:0:split*18;
+      n.setAttribute('cx',point[0]+(i-1)*7+(exit?(b[0]<w/2?-1:1):1)*shift);
+      n.setAttribute('cy',point[1]+(i===1?-4:1)+(exit?(i-1)*shift:shift));
+      n.classList.toggle('gas',enters&&i===2&&split>.15);
+    }
+  }
+  return {layer,draw};
 }

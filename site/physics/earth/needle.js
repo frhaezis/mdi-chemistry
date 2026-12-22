@@ -2,48 +2,22 @@
 // Keep the two optical sections registered on the same cell, at every aspect ratio.
 const needle=(()=>{
  const tissue=2.33,end=2.50;
+ const first=.41*12.3,second=first+.25*4.8,fieldStops=1.15;
+ function stopsAt(depth){
+   const u=(depth-2)/(end-2);
+   return u<=.41?u*12.3:u<=.66?first+(u-.41)*4.8:second+(u-.66)/.34*fieldStops
+ }
+ function depthAt(n){
+   const u=n<=first?n/12.3:n<=second?.41+(n-first)/4.8:.66+.34*(n-second)/fieldStops;
+   return 2+u*(end-2)
+ }
  const sections=[
    [2.068,'Поверхность хвоинки','Капля лежит на кутикуле. Этот наружный слой защищает лист и уменьшает потерю воды.'],
    [2.185,'Эпидерма','Эпидерма — кожица листа. Её плотно прилегающие клетки защищают внутренние ткани. Снаружи эпидерму покрывает кутикула.'],
-   [2.292,'Мезофилл','Мезофилл — фотосинтезирующая ткань внутри листа. В клетках видны зелёные хлоропласты. Между клетками остаются воздушные промежутки, по которым распространяется углекислый газ. Выберите клетку с фиолетовым ядром в центре кадра.'],
-   [2.442,'Клетка мезофилла','Большую часть этой клетки занимает вакуоль. В слое цитоплазмы вдоль стенки видны ядро, хлоропласты и митохондрии. Коснитесь светлых точек, чтобы изучить эти структуры.']
+   [2.292,'Мезофилл','Мезофилл — фотосинтезирующая ткань внутри листа. В клетках видны зелёные хлоропласты. Между клетками остаются воздушные промежутки, по которым распространяется углекислый газ. Найдите в центре кадра группу клеток с хорошо различимыми хлоропластами.'],
+   [2.442,'Клетка мезофилла','Большую часть этой клетки занимает вакуоль. В слое цитоплазмы вдоль стенки видны ядро, хлоропласты и митохондрии. В микроскопе включите подписи и выберите нужную структуру.']
  ];
- // Coordinates in the full-resolution optical section, before camera projection.
- const structures=[
-   [821,248,'Хлоропласт','В хлоропластах идёт фотосинтез. Хлорофилл поглощает свет.'],
-   [1264,325,'Ядро','В ядре хранится основная часть ДНК клетки. Внутри видно тёмное ядрышко.'],
-   [719,480,'Центральная вакуоль','Вакуоль заполнена клеточным соком и помогает поддерживать тургор клетки.'],
-   [226,681,'Митохондрия','Здесь при клеточном дыхании образуется АТФ. Растения дышат и днём, и ночью.'],
-   [372,158,'Клеточная стенка','Стенка содержит целлюлозу и придаёт клетке прочность.']
- ];
- const hud=$('#micro'),inspect=$('#inspect-cell'),readout=$('#structure');
- let selected=null;
- const buttons=structures.map(([x,y,name,fact])=>{
-   const b=document.createElement('button');
-   b.className='organelle';
-   b.setAttribute('aria-label',name);
-   b.setAttribute('aria-pressed','false');
-   b.onclick=()=>select(selected===b?null:b);
-   hud.append(b);
-   return b
- });
- function select(b){
-   if(selected===b)return;
-   selected?.setAttribute('aria-pressed','false');
-   selected=b;
-   selected?.setAttribute('aria-pressed','true');
-   readout.hidden=!b;
-   if(b){
-     const [,,name,fact]=structures[buttons.indexOf(b)];
-     readout.querySelector('strong').textContent=name;
-     readout.querySelector('span').textContent=fact
-   }
- }
- function close(){
-   if(!selected)return false;
-   selected.focus({preventScroll:true});select(null);return true
- }
- readout.querySelector('button').onclick=close;
+ const hud=$('#micro'),inspect=$('#inspect-cell');
  inspect.onclick=e=>{if(!e.detail)fly(routeMax())};
  // A fixed soft edge joins the two registered magnifications. An optical
  // section is brought into focus as a whole; the tissue never changes shape.
@@ -60,46 +34,36 @@ const needle=(()=>{
    return g.canvas
  }
  let dew,skin,detail;
- async function load(){
-   await Promise.all(['dew','epidermis','mesophyll','cell'].map(id=>loadImage('needle-'+id)));
+ function release(){dew=skin=detail=blurred=null}
+ async function load(read){
+   await Promise.all(['dew','epidermis','mesophyll','cell'].map(id=>read('needle-'+id)));
    dew=plate('dew',[.145,.145]);
    skin=plate('epidermis',[.14,.14]);
-   detail=plate('cell',[.065,.14]);
+   detail=plate('cell',[.042,.059]);
  }
- // The wide frame and close frame share a wall and nucleus. Anchor the
- // magnification at (754,502) on the wide plate and (730,476) on the detail.
- const registration=.296;
+ // Match the magnification of the wall, chloroplasts and nucleus to the
+ // specimen, including the distance still to travel before the field.
  function view(u){
-   const portrait=H>W*1.12;
-   const across=portrait?H:W,down=portrait?W:H;
-   const wide=Math.max((portrait?1.19:1.11)*across,1.77*down);
-   const fit=portrait?Math.min(H*.741,W*1.67):Math.min(W*1.04,H*1.402);
-   const progress=(u-.66)/.34;
-   const width=wide*registration*Math.pow(fit/(wide*registration),progress);
-   return {portrait,x:W*.5,y:H*(.46-.023*S(.64,1,u)),k:width/1536}
- }
- function project(v,x,y){
-   const dx=v.k*(x-730),dy=v.k*(y-476);
-   return v.portrait?[v.x-dy,v.y+dx]:[v.x+dx,v.y+dy]
+   const section=specimenFrame('needle-cell');
+   const distance=u<=.66?stopsAt(2+u*(end-2)):second+fieldRate()*fieldStops*(u-.66)/.34;
+   const w=section.span*coastWidth()*2**(stops+distance)/(surveyWidth()*1e6);
+   return {...section,w,h:w*992/1586}
  }
  function section(u){
-   const v=view(Math.max(.66,u));
-   const k=v.k*2**(Math.min(0,u-.66)*.58);
-   out.save();
-   out.translate(v.x,v.y);
-   if(v.portrait)out.rotate(Math.PI/2);
-   out.scale(k,k);
-   const s=1/registration;
-   out.drawImage(images['needle-mesophyll'],-754*s,-502*s,1536*s,1024*s);
-   out.imageSmoothingQuality='medium';
-   out.drawImage(detail,-730,-476);
-   out.restore()
+   const v=view(u);
+   const solid=S(1,1.13,v.w/v.width);
+   if(solid<1){
+     // Peripheral tissue beyond the sharply focused optical section.
+     plane(images['needle-mesophyll'],1.1);
+     projectSpecimen(detail,v,1)
+   }
+   if(solid>0)projectSpecimen(images['needle-cell'],v,solid)
  }
  function macro(u){
    // Track a point on the cuticle just below the droplet. Shift the axis
    // while the whole needle is still in view. No cut through the water.
    const slide=S(0,.154,u);
-   const z=2**(Math.min(u,.41)*12.3+Math.max(0,u-.41)*4.8);
+   const z=2**stopsAt(2+u*(end-2));
    const full=coastWidth(),k=full*.063/endSpan*z/1536;
    const x=W*.5+(1536*.574-878)*k*slide,y=H*.46+(1024*.527-574)*k*slide;
    if(u<.27)forest(1+Math.log2(z)/stops,x,y,full);
@@ -141,26 +105,18 @@ const needle=(()=>{
  let blurred;
  function sync(){
    const idle=side===1&&p===goal&&!auto&&!grab;
-   const here=idle&&p>=2.31&&p<2.405,cell=idle&&p===end;
-   hud.hidden=!(here||cell);
-   if(!cell)select(null);
+   hud.hidden=!(idle&&p>=2.31&&p<=tissue);
    if(hud.hidden)return;
    const v=view((p-2)/(end-2));
-   inspect.hidden=!here;
-   if(here){
-     inspect.style.left=v.x+'px';inspect.style.top=v.y+'px';
-     inspect.style.width=1340*v.k+'px';inspect.style.height=664*v.k+'px';
-     inspect.style.rotate=v.portrait?'90deg':'0deg'
-   }
-   buttons.forEach((b,i)=>{
-     b.hidden=!cell;
-     if(!cell)return;
-     const [x,y]=project(v,...structures[i]);
-     b.style.left=x+'px';b.style.top=y+'px'
-   })
+   inspect.style.left='50%';inspect.style.top='50%';
+   inspect.style.width=v.w*.115+'px';inspect.style.height=v.w*.062+'px';
+   inspect.style.rotate=(-v.roll-.193)+'rad'
  }
  function current(){
    return sections.filter(([at])=>at<=p).at(-1)
  }
- return {tissue,end,sections,current,load,draw,sync,close}
+ function registrationAt(progress){
+   return view(.66+.34*progress)
+ }
+ return {tissue,end,sections,current,load,release,draw,sync,stopsAt,depthAt,fieldStops,registrationAt}
 })();

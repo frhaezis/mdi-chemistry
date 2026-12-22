@@ -2,7 +2,8 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 mkdir -p dist
-rm -rf dist/data
+# Replace generated trees that may still contain retired scenes.
+rm -rf dist/data dist/physics dist/shared/cells
 cp -R site/. dist/
 node --input-type=module - <<'JS'
 import {readFileSync, writeFileSync} from 'node:fs';

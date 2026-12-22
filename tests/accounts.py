@@ -28,7 +28,7 @@ try:
             expect(p.get_by_role('button',name='Войти',exact=True)).to_be_visible()
             expect(p.locator('.element')).to_have_count(0)
         for path in ['chemistry-library.js','chemistry-discoveries.js','chemistry-names.js','chemistry-silver.js','chemistry-electron-transfer.js','physics-inverse.js','discovery.js','chemistry-lab.js','data/elements.json','data/biology-atlas.js','physics/carousel/v2/index.html',
-                     'art/cell-atlas.webp','physics/carousel/v2/cosmos/dawn.webp','about/','app.js']:
+                     'art/cell-atlas.webp','physics/earth/cosmos/dawn.webp','about/','app.js']:
             assert student.request.get(url+path).status==401, path
         def signed_headers(page):
             return {'Cookie':'; '.join(c['name']+'='+c['value'] for c in page.context.cookies())}
@@ -273,7 +273,7 @@ try:
         expect(bio).to_have_url(url+'#biology')
         assert bio.locator('nav[data-nav], [data-nav="physics"], [data-nav="table"]').count()==0
         assert bio.request.get(url+'data/physics-atlas.js',headers=signed_headers(bio)).status==403
-        assert bio.request.get(url+'physics/carousel/v2/cosmos/dawn.webp',headers=signed_headers(bio)).status==403
+        assert bio.request.get(url+'physics/earth/cosmos/dawn.webp',headers=signed_headers(bio)).status==403
         for asset in ['chemistry-library.js','chemistry-discoveries.js','chemistry-names.js','chemistry-silver.js','chemistry-electron-transfer.js','physics-inverse.js','chemistry-lab.js','chemistry-elements.js','physics-history-a.js']:
             assert bio.request.get(url+asset,headers=signed_headers(bio)).status==403
         assert bio.request.get(url+'data/elements.json',headers=signed_headers(bio)).status==403

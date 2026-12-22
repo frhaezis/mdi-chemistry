@@ -20,7 +20,7 @@ V2 = False
 STEP = .006
 ORIGIN = np.array([256,84,84])
 L, R = 1.36, .384
-OUT = Path('site/physics/earth/mito.bin')
+OUT = Path('site/shared/cells/mito.bin')
 
 
 def wall(x,y,z):

@@ -25,7 +25,8 @@ export function historyButton(read){
       modal.remove();
       if(trigger.isConnected)trigger.focus({preventScroll:true});
     });
-    document.body.append(modal);
+    const root=trigger.getRootNode();
+    (root instanceof ShadowRoot?root:document.body).append(modal);
     modal.showModal();
   },'discovery-trigger');
   trigger.setAttribute('aria-label','История открытия');

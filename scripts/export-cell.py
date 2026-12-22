@@ -1,5 +1,5 @@
 """blender -b /workspace/cell-cycles/Animal-cell.blend -t 4 --python-exit-code 1 -P scripts/export-cell.py
-Export the v2 organelles for the cell view.
+Export the surface, cortical web and background for the integrated cell.
 Pack the turntable in object space and the surrounding tissue in world space.
 The original meshes are wrapped quad grids. Keeping their dimensions allows
 the viewer to reconstruct indices and normals without shipping either.
@@ -97,7 +97,10 @@ def bake(pt):
             if d.y-d.x>.55:key+=1-distance/.54
     return round(255*(1-blocked/32)),round(255*(1-key/sum(d.y-d.x>.55 for d in rays)))
 
-dest=Path('site/physics/earth')/'cell-v2.bin'
+# Preserve the original occlusion bake. Replacement organelles and
+# cytoplasmic populations now have their own geometry and LODs.
+blocks=[block for block in blocks if block[0] in ('skin','tissue','actin','branch','sugar')]
+dest=Path('site/shared/cells')/'cell-v2.bin'
 with dest.open('wb') as out:
     out.write(struct.pack('<4sI',b'SSC1',len(blocks)))
     for name,vs,n,k in blocks:

@@ -8,6 +8,7 @@
 <link rel="preload" as="image" href="images/day.jpg">
 <link rel="preload" as="image" href="images/terrain.jpg">
 <link rel="preload" as="image" href="images/night.jpg">
+<link rel="stylesheet" href="atlas-mode.css">
 <style>
 *{box-sizing:border-box}
 :root{color:#f4f8fa;background:#030911;font:15px/1.4 'Segoe UI',system-ui,sans-serif;--edge:clamp(22px,3.8vw,82px);--gap:clamp(20px,4.7vh,65px)}
@@ -95,6 +96,8 @@ h2{font:400 28px Georgia,serif;margin:4px 42px 25px 0}
 .side:hover span,.side:focus-visible span{opacity:1}
 #scale{font-size:12px;letter-spacing:.08em;text-shadow:0 1px 5px #000;white-space:nowrap;line-height:2.1}
 #scale::after{content:'';display:block;height:5px;border:solid #fff;border-width:0 1px 1px;box-shadow:0 2px 3px #0113}
+body:not(.surveying) #scale{position:absolute;bottom:calc(100% + 12px);left:50%;transform:translateX(-50%);font-size:11px}
+@media(max-height:500px){body:not(.surveying) #scale{display:none}}
 .surveying h1,.surveying #go{display:none}
 .surveying .center{bottom:calc(var(--gap) + 10px)}
 .surveying header,.surveying footer{text-shadow:0 2px 5px #001}
@@ -136,19 +139,12 @@ body:not([data-ready]) .hud{visibility:hidden}
 @media(min-aspect-ratio:3/2){#right span{top:auto;bottom:calc(50% + 33px)}}
 @media(prefers-reduced-motion:reduce){#loading::before{animation:none!important}}
 #micro{position:absolute;inset:0;pointer-events:none}
-#inspect-cell,.organelle{position:absolute;transform:translate(-50%,-50%);border-radius:50%;width:44px;height:44px}
+#inspect-cell{position:absolute;transform:translate(-50%,-50%);border-radius:50%;width:44px;height:44px}
 #inspect-cell{touch-action:none;translate:-50% -50%;transform:none}
-#inspect-cell::before,.organelle::before{content:"";width:6px;height:6px;flex:none;border-radius:100%;background:#fffadc;box-shadow:0 0 7px #fff3a7,0 1px 5px #06120d}
-#inspect-cell::after,.organelle::after{content:"";position:absolute;inset:50% auto auto 50%;transform:translate(-50%,-50%);border:1px solid #fffbd9b8;border-radius:50%;width:20px;height:20px;box-shadow:0 0 7px #0e190b73;transition:width .23s,height .23s,background .23s}
+#inspect-cell::before{content:"";width:6px;height:6px;flex:none;border-radius:100%;background:#fffadc;box-shadow:0 0 7px #fff3a7,0 1px 5px #06120d}
+#inspect-cell::after{content:"";position:absolute;inset:50% auto auto 50%;transform:translate(-50%,-50%);border:1px solid #fffbd9b8;border-radius:50%;width:20px;height:20px;box-shadow:0 0 7px #0e190b73;transition:width .23s,height .23s,background .23s}
 #inspect-cell::after{width:32px;height:32px}
-#inspect-cell:is(:hover,:focus-visible)::after,.organelle:is(:hover,:focus-visible,[aria-pressed=true])::after{width:40px;height:40px;background:#fff2}
-.organelle[aria-pressed=true]::after{border-color:white;box-shadow:0 0 20px #fff7aa9c}
-#structure{position:absolute;left:50%;top:calc(var(--gap) + 52px);transform:translateX(-50%);width:min(86vw,440px);padding:16px 48px 18px 22px;background:#031c1cea;backdrop-filter:blur(14px);border:1px solid #fff3;border-radius:18px;color:#fff;line-height:1.4;pointer-events:auto}
-#structure strong{display:block;font:400 23px/1.26 Georgia,'Noto Serif',serif;margin-bottom:5px}
-#structure span{font-size:14px;color:#ecf3eb}
-#structure button{position:absolute;right:4px;top:5px;width:40px;height:40px}
-@media(min-width:950px){#structure{top:auto;bottom:calc(var(--gap) + min(6vw,9vh) + 63px)}}
-@media(max-height:540px){#structure{padding:10px 38px 10px 15px;top:52px}#structure strong{font-size:18px}#structure span{font-size:12px}}
+#inspect-cell:is(:hover,:focus-visible)::after{width:40px;height:40px;background:#fff2}
 </style>
 <main>
 <canvas aria-label="Вращайте Землю мышью или пальцем. Приближайте колёсиком или двумя пальцами. Облачные шлейфы ведут к маршрутам. Стрелки вправо и влево выбирают место, вверх и вниз меняют масштаб."></canvas>
@@ -160,23 +156,20 @@ body:not([data-ready]) .hud{visibility:hidden}
 <div id="micro" hidden role="group" aria-label="Строение мезофилла">
 <button id="inspect-cell" aria-label="Приблизить клетку мезофилла"></button>
 </div>
-<aside id="structure" hidden aria-live="polite">
-<strong></strong><span></span>
-<button aria-label="Скрыть пояснение"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></svg></button>
-</aside>
 <header>
 <button id="home" class="logo" title="К Земле" aria-label="Вернуться к Земле">
 <svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="13"/><ellipse cx="18" cy="18" rx="18" ry="5.6" transform="rotate(-32 18 18)"/><circle cx="27.8" cy="5.9" r="2" fill="currentColor"/></svg>
 science_sicktion</button>
 <div class="tools">
-<button id="locations" aria-haspopup="dialog"><svg viewBox="0 0 24 24"><path d="M12 22S4.5 14.3 4.5 9.5a7.5 7.5 0 0 1 15 0C19.5 14.3 12 22 12 22Z"/><circle cx="12" cy="9.5" r="2.6"/></svg>Все места</button>
+<button id="locations" aria-haspopup="dialog"><svg viewBox="0 0 24 24"><path d="M12 22S4.5 14.3 4.5 9.5a7.5 7.5 0 0 1 15 0C19.5 14.3 12 22 12 22Z"/><circle cx="12" cy="9.5" r="2.6"/></svg><span>Все места</span></button>
+<button id="find" class="round" title="Поиск и переход к объекту" aria-label="Найти объект" aria-haspopup="dialog"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.8"/><path d="m16 16 5 5"/></svg></button>
 <button id="pause" class="round" aria-label="Остановить движение"><svg viewBox="0 0 24 24"><path d="M9 6v12m6-12v12" class="stop" stroke-width="2"/><path d="M7 5l11 7-11 7z" class="play"/></svg></button>
 <button id="full" class="round" aria-label="На весь экран"><svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5" class="expand"/><path d="M4 9h5V4m6 0v5h5m0 6h-5v5m-6 0v-5H4" class="restore"/></svg></button>
 </div></header>
 <button class="side" disabled id="left"><i></i><span>Тихий океан</span></button>
 <button class="side" disabled id="right"><i></i><span>Секвойи</span></button>
 <footer>
-<div class="tips"><button id="info" class="round" title="О маршруте" aria-label="О маршруте"><svg viewBox="0 0 24 24"><path d="M12 11v6M12 7v.25" stroke-width="2.1"/></svg></button><button class="tip" id="back"><svg viewBox="0 0 24 24"><path d="M12 21V3m-6 6 6-6 6 6"/></svg><span>К побережью</span></button></div>
+<div class="tips"><button id="info" class="round" title="О маршруте и лаборатория" aria-label="О маршруте и лаборатория" aria-haspopup="dialog"><svg viewBox="0 0 24 24"><path d="M12 11v6M12 7v.25" stroke-width="2.1"/></svg></button><button class="tip" id="back"><svg viewBox="0 0 24 24"><path d="M12 21V3m-6 6 6-6 6 6"/></svg><span>К побережью</span></button></div>
 <div class="zoom">
 <button id="minus" aria-label="Отдалить" title="Отдалить"><svg viewBox="0 0 24 24"><path d="M4 12h16"/></svg></button><div id="ticks" aria-hidden="true"></div>
 <button id="plus" aria-label="Приблизить" title="Приблизить"><svg viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/></svg></button>
@@ -192,14 +185,21 @@ science_sicktion</button>
 <dialog id="about" aria-labelledby="aboutTitle">
 <button class="round" aria-label="Закрыть" autofocus onclick="this.parentNode.close()"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></svg></button>
 <h2 id="aboutTitle">Земля</h2>
+<div id="field-level"></div>
 <p id="bio"></p>
+<section id="fieldbook" aria-label="Лаборатория"></section>
+<details><summary>Как управлять</summary>
 <p>Потяните Землю в любую сторону. Приближайте место под курсором колёсиком или разведите два пальца. Масштабная линейка относится к центру кадра.</p>
 <p>Проведите курсором над картой или коснитесь её. Облачные шлейфы подскажут, где начинаются маршруты. Выберите точку и прокрутите вниз для спуска. В списке «Все места» есть и те маршруты, что за горизонтом.</p>
 <p>На глобусе стрелки ← и → выбирают место, на побережье — океан или лес. Стрелки ↑ и ↓ меняют масштаб. Клавиша Home возвращает к Земле.</p>
-<small>Свободный обзор — спутниковая мозаика Blue Marble с теневой отмывкой рельефа ASTER GDEM (NASA и METI). Детальные фрагменты подгружаются из NASA GIBS по мере приближения.</small>
+</details>
+<details><summary>Источники и точность</summary>
+<small>Свободный обзор и маршруты используют спутниковую мозаику Blue Marble и рельеф ASTER GDEM (NASA и METI). Для регионов добавлены снимки Landsat WELD за разные годы из NASA GIBS. Сезон и цвет поверхности могут различаться.</small>
+<small>Тихий океан вокруг острова Пасхи показан по наблюдениям VIIRS со спутника NOAA-20 за 4 января 2024 года (NASA GIBS). Ближе к берегу видна мозаика Landsat.</small>
 <small>Калифорния и устье Кламата собраны из снимков разных лет. Источники — <a href="https://gibs.earthdata.nasa.gov/" target="_blank" rel="noopener">NASA GIBS</a> (Blue Marble, Terra MODIS, Landsat WELD) и <a href="https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer" target="_blank" rel="noopener">USGS The National Map</a> (USDA NAIP).</small>
 <small>Точки обозначают районы исследования. Крупные планы организмов, завиток фитопланктона и пейзажи других маршрутов воссозданы с помощью ImageGen. Оптические срезы листа и клетки — учебные реконструкции. Цвета условны.</small>
 <small>Карты Земли © <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noopener">Solar System Scope</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> · адаптация <a href="https://github.com/mrdoob/three.js/tree/dev/examples/textures/planets" target="_blank" rel="noopener">three.js</a>. Проекция, освещение и облака рассчитаны для этой сцены.</small>
+</details>
 </dialog>
 <div id="waiting" hidden role="status"><span></span><button class="retry" hidden>Повторить</button></div>
 <div id="loading" role="status"><span>Загружаем Землю…</span><button class="retry" hidden onclick="location.reload()">Повторить</button></div>
@@ -213,24 +213,19 @@ function loadingFailed(){
 }
 </script>
 <script src="atlas.js" onerror="loadingFailed()"></script>
+<script src="regional.js" onerror="loadingFailed()"></script>
+<script src="relief.js" onerror="loadingFailed()"></script>
+<script src="tongariki.js" onerror="loadingFailed()"></script>
 <script src="globe.js" onerror="loadingFailed()"></script>
 <script src="forest.js" onerror="loadingFailed()"></script>
 <script src="scenes.js" onerror="loadingFailed()"></script>
 <script src="silk.js" onerror="loadingFailed()"></script>
 <script src="places.js" onerror="loadingFailed()"></script>
 <script src="needle.js" onerror="loadingFailed()"></script>
-<script>
-const secondEarth=new URLSearchParams(location.search).get('atlas')==='2';
-let journey;
-</script>
+<script>let journey;</script>
+<script src="passages.js" onerror="loadingFailed()"></script>
+<script src="water-column.js" onerror="loadingFailed()"></script>
 <script src="engine.js" onerror="loadingFailed()"></script>
-<script>
-if(secondEarth){
- const style=document.createElement('link');
- style.rel='stylesheet';style.href='atlas-mode.css';document.head.append(style);
- const script=document.createElement('script');
- script.src='atlas-mode.js';script.onerror=loadingFailed;document.body.append(script)
-}
-</script>
-
+<script src="astronomy.js" onerror="loadingFailed()"></script>
+<script src="atlas-mode.js" onerror="loadingFailed()"></script>
 </html>

@@ -76,8 +76,9 @@ function electronCounts(atoms,bonds){
 }
 
 export function moleculeViews(item){
-  if(!Object.hasOwn(graphs,item.formula))return null;
-  const [atoms,bonds,aromatic]=graphs[item.formula];
+  const model=item.molecule?.graph??graphs[item.formula];
+  if(!model?.[1]?.length)return null;
+  const [atoms,bonds,aromatic]=model;
   let initial=bonds.findIndex((edge,k)=>edge[2]>1&&!aromatic.includes(k));
   if(initial<0)initial=bonds.findIndex(([i,j])=>[atoms[i][0],atoms[j][0]].some(s=>s!=='C'&&s!=='H'));
   const state={tab:'structure',edge:Math.max(initial,0),yaw:.19,pitch:.32,zoom:1,focus:false,measure:'',angleIndex:0,alternate:false};
@@ -113,7 +114,7 @@ export function moleculeViews(item){
     const chooser=append(node('label','cm-choose'),node('span','','Связь'),selectBox);
     const panel=node('div','cm-panel'),side=node('aside','cm-side');
     main.replaceChildren(chooser,append(node('div','cm-layout'),panel,side));
-    const concept=notes[item.formula]||kindNotes[item.kind];
+    const concept=item.metabolite?item.molecule.note:notes[item.formula]||kindNotes[item.kind];
     if(state.tab==='structure'||state.tab==='orbitals'){
       const clouds=state.tab==='orbitals';
       if(clouds){
@@ -168,7 +169,7 @@ export function moleculeViews(item){
         'Одна черта соответствует одной общей паре. Точки у символов показывают неподелённые пары. Формальный заряд равен числу валентных электронов свободного атома минус неподелённые электроны и половина электронов связей.'));
       side.append(node('strong','cm-count',counts.valence+' валентных электронов'),
         paragraph('2 × '+counts.shared+' общих пар + 2 × '+counts.lone.reduce((sum,x)=>sum+x,0)+' неподелённых.'));
-      if(aromatic.length||item.formula==='HNO3'){
+      if(!item.metabolite&&aromatic.length||item.formula==='HNO3'){
         const switcher=simpleButton('Резонансная запись '+(state.alternate?'2':'1')+' ⇄',()=>{state.alternate=!state.alternate;render();});
         side.append(switcher,paragraph('Атомы сохраняют свои места. Разные записи описывают распределение электронов в одной молекуле.'));
       }

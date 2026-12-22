@@ -94,6 +94,7 @@ const tableAssets=new Set(`
   chemistry-catalog.js chemistry-profiles.js chemistry-names.js chemistry-library.js
   chemistry-silica.js chemistry-conduction.js chemistry-salt.js chemistry-solubility.js
   chemistry-ions.js chemistry-ion-links.js chemistry-ions-data.js chemistry-ions-figure.js
+  molecule-conformers.js molecular-registry.js metabolites-data.js
   chemistry-molecules.js chemistry-molecules-data.js chemistry-molecules-scene.js chemistry-discoveries.js
 `.trim().split(/\s+/).map(file=>'/'+file));
 const subjectsOf=user=>user?.teacher?subjects:user?.sections
@@ -105,12 +106,15 @@ function permits(user,s,key){
   return !user.sections&&!user.lesson||selectedSections(user,s).includes(key);
 }
 const examAccess=(user,s)=>permits(user,s,'ege')||s==='biology'&&permits(user,s,'oge');
+const sharedMolecules=new Set(['/molecule-conformers.js','/molecular-registry.js','/metabolites-data.js']);
 function sectionAsset(user,path){
   const chem=k=>permits(user,'chemistry',k),bio=k=>permits(user,'biology',k),phys=k=>permits(user,'physics',k);
   const exam=path.match(/^\/data\/(chemistry|biology|physics)-(ege|oge|atlas)-/);
   if(exam)return permits(user,exam[1],exam[2]);
   const investigations=path.match(/^\/(biology|physics|chemistry)-investigations\.js$/);
   if(investigations)return examAccess(user,investigations[1]);
+  if(sharedMolecules.has(path))return chem('substances')||phys('explore');
+  if(path.startsWith('/shared/cells/'))return bio('explore')||phys('explore');
   if(path.startsWith('/physics/earth/'))return phys('explore');
   if(path.endsWith('.css')||path.startsWith('/art/brand/'))return true;
   if(path.startsWith('/data/homework'))return chem('homework');
@@ -284,8 +288,17 @@ export function application(assets,catalog){
         if(!user&&home&&url.searchParams.has('preview'))return Response.redirect(new URL('/#teacher',url),302);
         if(!user)return home?assetResponse(assets['/gate.html'],method):fail('Сначала войдите.',401);
         const allowed=subjectsOf(user);
+        if(path.startsWith('/shared/cells/')&&!permits(user,'biology','explore')&&!permits(user,'physics','explore'))return fail('Этот раздел пока закрыт.',403);
+        if(sharedMolecules.has(path)&&!allowed.some(s=>s==='chemistry'||s==='physics'))return fail('Этот раздел пока закрыт.',403);
         if(user.sections&&!home&&!sectionAsset(user,path))return fail('Этот раздел пока закрыт.',403);
         if(tableLesson(user)&&!home&&!tableAssets.has(path))return fail('Этот материал пока закрыт.',403);
+        if(/^\/physics\/carousel\/(?:v[23]\/)?(?:index\.html)?$/.test(path)){
+          if(!permits(user,'physics','explore'))return fail('Этот раздел пока закрыт.',403);
+          const link=new URL('/',url);
+          if(url.searchParams.has('preview'))link.searchParams.set('preview',url.searchParams.get('preview'));
+          link.hash=path.includes('/v3/')?'physics/earth/cosmos/space/0':'physics/earth/cosmos/universe/0';
+          return Response.redirect(link,302);
+        }
         if(path==='/about'&&allowed.includes('chemistry'))return Response.redirect(new URL('/about/',url),308);
         const assetPath=home?'/index.html':path==='/about/'?'/about/index.html':path;
         const subject=requiredSubject(path==='/about'?'/about/':assetPath);
@@ -319,7 +332,7 @@ export function application(assets,catalog){
         }
         const asset=assets[assetPath];
         if(asset)return assetResponse(asset,method);
-        if(env.ASSETS && (/^\/physics\/earth\/(?:cell-v2|mito-cell|mito-v2|golgi|er|nucleus)\.bin$/.test(path)||/^\/physics\/earth\/images\/[a-z0-9-]+\.(?:webp|jpg)$/.test(path)||/^\/physics\/carousel\/(?:(?:v2\/(?:cosmos\/)?)?[a-z0-9-]+\.webp|v3\/[a-z0-9-]+\.(?:webp|jpg))$/.test(path))){
+        if(env.ASSETS && (/^\/shared\/cells\/(?:cell-v2|cell-lod|mito-cell|mito-v2|golgi|er|nucleus|segmented)\.bin$/.test(path)||/^\/physics\/earth\/(?:images|cosmos)\/[a-z0-9-]+\.(?:webp|jpg)$/.test(path))){
           const response=await env.ASSETS.fetch(request);
           const headers=new Headers(response.headers);
           headers.set('Cache-Control','private, no-store');

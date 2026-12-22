@@ -20,9 +20,21 @@ try:
    errors=[]
    p.on('pageerror',lambda e:errors.append(str(e)))
    assert p.request.post(url+'api/auth/login',headers={'Origin':url.rstrip('/')},data={'role':'student','password':password}).ok
-   p.goto(url+'#biology')
+   paused=[]
+   if width==1440:
+    # Leave the last ER mesh in flight until the other lesson is visible.
+    # Keep the phone's normal network timing as a separate exercise.
+    asset='**/shared/cells/er.bin'
+    p.route(asset,lambda route:paused.append(route),times=1)
+    with p.expect_request(asset,timeout=20000):
+     p.goto(url+'#biology')
+   else:
+    p.goto(url+'#biology')
    def button(title):return p.get_by_role('button',name=title,exact=True).first
    button('Схемы').click()
+   if width==1440:
+    assert len(paused)==1
+    paused.pop().continue_()
    button('Животная').click()
    button('Синтез и доставка фермента').click()
    panel=p.locator('.bio-delivery-panel:visible')
@@ -71,6 +83,12 @@ try:
    launch()
    expect(modal.locator('legend')).to_contain_text('брожении')
    leave()
+   # Returning must finish the deferred geometry pass without blocking
+   # the button for the duration of a cold WebGL render.
+   button('Клетка в 3D').click()
+   p.wait_for_function("document.querySelector('.bc-lines path')?.hasAttribute('d')",timeout=30000)
+   expect(p.locator('.bc-stage canvas')).to_have_attribute('aria-busy','false')
+   expect(p.locator('.bc-fallback')).to_be_hidden()
    p.reload()
    button('Курс ОГЭ').click()
    p.locator('.oge-filters:visible input').fill('ДНК, РНК')

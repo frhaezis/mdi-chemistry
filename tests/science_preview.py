@@ -79,12 +79,13 @@ try:
    shot('measurements','.pa-workbench')
    go('physics/atlas/quantum-hydrogen-ionization')
    shot('orbital','.pe-experiment')
-   go('physics');btn('Версия 3 · От берега к Вселенной').click()
-   fr=p.frame_locator('iframe.physics-carousel:visible')
+   go('physics/earth/cosmos/space/0')
+   fr=p.frame_locator('iframe[name=earth]').locator('#observatory')
    fr.locator('#chapter option').first.wait_for(state='attached')
-   p.wait_for_timeout(800);shot('river','iframe.physics-carousel:visible')
+   p.wait_for_timeout(800);shot('river','iframe[name=earth]')
    fr.locator('#chapter').select_option(index=4);p.wait_for_timeout(750)
-   shot('earth','iframe.physics-carousel:visible')
+   shot('earth','iframe[name=earth]')
+   p.click('#earth-close')
    for sub in ['physics','biology','chemistry']:
     go(sub+'/ege');btn('Олимпиадная лаборатория').click()
     for i in range(3):

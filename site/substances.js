@@ -1,3 +1,4 @@
+import {molecules,ionSign} from './molecular-registry.js';
 import {alternateNames} from './chemistry-names.js';
 import library from './chemistry-library.js';
 import {counts,compoundBody,experimentLinks} from './chemistry-catalog.js';
@@ -43,8 +44,20 @@ for(const item of library){
   substances.push({...item,id:'compound-'+item.formula,aliases:item.aliases??[],symbols:Object.keys(counts(item.formula))});
 }
 
+// Formulas are not unique identifiers. Preserve dedicated cards for
+// isomers and link the existing chemistry entries to their original graph.
+for(const m of molecules.values()){
+  const entry=m.existing&&substances.find(item=>item.formula===m.existing);
+  const names=[m.label,m.id,m.name,m.formula,m.text,...m.aliases.split(' ')].filter(Boolean);
+  if(entry){
+    entry.molecule=m;entry.aliases=[...entry.aliases,...names];continue
+  }
+  if(!m.graph[1].length)continue; // atomic ions already have element pages
+  substances.push({id:'molecule-'+m.id,name:m.name,formula:m.formula+ionSign(m.charge),
+    symbols:Object.keys(m.counts),kind:m.group,aliases:names,molecule:m,metabolite:true});
+}
 for(const item of substances){
-  item.aliases=[...new Set([...item.aliases,...(alternateNames[item.formula]??[])])];
+  item.aliases=[...new Set([...item.aliases,...(item.metabolite?[]:alternateNames[item.formula]??[])])];
 }
 const normalized=text=>text.normalize('NFKC').trim().toLowerCase().replaceAll('ё','е').replace(/\s+\(/g,'(').replace(/\s+/g,' ');
 const formulaKey=text=>normalized(text).replaceAll(' ','').replaceAll('·','.');
@@ -54,8 +67,8 @@ export const substancesFor=symbol=>substances.filter(item=>item.symbols.includes
 function matchesSubstances(query,catalog){
   const q=normalized(query);
   if(!q)return catalog;
-  const exact=catalog.find(item=>formulaKey(item.formula)===formulaKey(query)||[item.name,...item.aliases].some(name=>normalized(name)===q));
-  if(exact)return [exact];
+  const exact=catalog.filter(item=>formulaKey(item.formula)===formulaKey(query)||[item.name,...item.aliases].some(name=>normalized(name)===q));
+  if(exact.length)return exact;
   return catalog.filter(item=>[item.name,...item.aliases].some(name=>normalized(name).includes(q))||
     formulaKey(item.formula).startsWith(formulaKey(query)));
 }
@@ -715,6 +728,14 @@ function standardCard(item,onClose){
   const card=node('article','substance-card compound-dialog');
   const formula=prettyFormula(item.formula),title=node('h2','',item.name+' '+formula);
   const close=button('×',onClose,'icon close');close.setAttribute('aria-label','Закрыть вещество');
+  if(item.metabolite){
+    const m=item.molecule;
+    const desc=node('p','muted small',m.note);
+    const charge=m.charge?'Формальный заряд выбранной частицы '+(m.charge>0?'+':'')+m.charge+'. ':'';
+    const note=node('p','muted small',charge+'Условия среды могут менять протонирование и пространственную форму.');
+    append(card,append(node('div','dialog-body'),close,node('p','eyebrow',item.kind),title,desc,compoundBody(item,elements,formula),note));
+    return {card,title,close};
+  }
   if(item.history){
     append(card,append(node('div','dialog-body'),close,node('p','eyebrow',item.kind),title,
       compoundBody(item,elements,formula),facts(item)));
@@ -807,10 +828,21 @@ export function openSubstance(item,opener=document.activeElement,{restoreFocus}=
     entry.title.id=dialogId+'-card-'+ ++nextCard;
     entry.card.setAttribute('aria-labelledby',entry.title.id);
     entry.card.setAttribute('role','region');
-    const data=selected.history?selected:profile(selected);
-    const more=append(node('details','cc-more'),node('summary','','Получение, реакции и применение'),facts(data));
-    if(!selected.history)entry.card.firstElementChild.append(more,experimentLinks(prettyFormula(selected.formula)));
-    entry.card.firstElementChild.append(append(node('div','substance-card-actions'),historyButton(()=>data.history),compareButton));
+    const actions=node('div','substance-card-actions');
+    if(!selected.metabolite){
+      const data=selected.history?selected:profile(selected);
+      if(!selected.history){
+        const more=append(node('details','cc-more'),node('summary','','Получение, реакции и применение'),facts(data));
+        entry.card.firstElementChild.append(more,experimentLinks(prettyFormula(selected.formula)));
+      }
+      actions.append(historyButton(()=>data.history));
+    }
+    const earth=document.getElementById('earth-open');
+    if(selected.molecule&&earth)actions.append(button('В клетке',()=>{
+      earth.dispatchEvent(new CustomEvent('earth-molecule',{detail:selected.molecule.id}));
+    },'tool-btn'));
+    actions.append(compareButton);
+    entry.card.firstElementChild.append(actions);
     return entry;
   }
   picker.id=dialogId+'-picker-panel';

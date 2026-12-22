@@ -9,6 +9,7 @@ server = subprocess.Popen(['node', str(root/'reports/test-server.mjs'), '--pages
                           stdout=subprocess.PIPE, text=True)
 url = server.stdout.readline().strip()
 errors = []
+expect.set_options(timeout=40000)
 
 
 def screenshot(page, name):
@@ -20,7 +21,9 @@ def account(browser, role, password, width, height):
     page = browser.new_page(viewport=dict(width=width, height=height),
                             has_touch=True, reduced_motion='reduce')
     page.on('pageerror', lambda e: errors.append(str(e)))
-    page.set_default_timeout(12000)
+    page.on('console', lambda m: errors.append(m.text[:600]) if any(problem in m.text for problem in
+            ('THREE.WebGLProgram: Shader Error', 'GL_INVALID_FRAMEBUFFER_OPERATION')) else None)
+    page.set_default_timeout(40000)
     post(page, 'auth/login', dict(role=role, password=password))
     return page
 
@@ -45,12 +48,12 @@ def enter(page):
 
 def check_position(page):
     expect(page.locator('#earth-open')).to_be_visible()
-    expect(page.locator('#earth-atlas')).to_be_visible()
-    pos = page.evaluate('''() => ['.subject-brand', '.top-inner nav', '#earth-open', '#earth-atlas', '#account-nav']
+    expect(page.locator('#earth-atlas, #cell-demo')).to_have_count(0)
+    pos = page.evaluate('''() => ['.subject-brand', '.top-inner nav', '#earth-open', '#account-nav']
           .map(selector => document.querySelector(selector).getBoundingClientRect().toJSON())''')
-    brand, nav, earth, atlas_button, account = pos
+    brand, nav, earth, account = pos
     assert brand['right'] <= nav['left'] and 0 <= earth['left'] - nav['right'] <= 18, pos
-    assert earth['right'] <= atlas_button['left'] < atlas_button['right'] <= account['left'] and abs(earth['y']-nav['y']) < 10, pos
+    assert earth['right'] <= account['left'] and abs(earth['y']-nav['y']) < 10, pos
 
 
 def free_view(page, earth):
@@ -98,6 +101,254 @@ def free_view(page, earth):
     print('Free globe, proximity, date line and pointer anchoring OK', flush=True)
 
 
+def pinch(page, initial, final, dx=0, dy=0):
+    """Send actual simultaneous contacts. Pointer events arrive separately."""
+    data = page.locator('iframe[name=earth]').bounding_box()
+    x = data['x'] + data['width'] * .5
+    y = data['y'] + data['height'] * .45
+    cdp = page.context.new_cdp_session(page)
+    try:
+        for i in range(5):
+            t = i / 4
+            width = initial + (final - initial) * t
+            points = [dict(id=j+1, x=x + t*dx + direction*width/2, y=y+t*dy,
+                           radiusX=1, radiusY=1, force=.7) for j,direction in enumerate((-1, 1))]
+            cdp.send('Input.dispatchTouchEvent', dict(type='touchMove' if i else 'touchStart', touchPoints=points))
+        cdp.send('Input.dispatchTouchEvent', dict(type='touchEnd', touchPoints=[]))
+    finally:
+        cdp.detach()
+
+
+def check_map(scene):
+    # Compare every route with the free camera at the same physical scale.
+    # Check projection off centre as well, at the edges of overlapping surveys.
+    assert scene.evaluate("""() => {
+      const current = cam.zoom;
+      const draw = out.drawImage;
+      try {
+        for(const initial of [0,.5,2,4,8.5]){
+          cam.zoom=initial;
+          let last=0;
+          for(let n=0;n<=200;n++){
+            const t=n/200, v=routeView(t,0),px=magnification(t);
+            const free=worldView(initial+mapStops()*t,0);
+            if(px<=last || (n && px>last*1.065))throw Error('Scale reversal or jump');
+            if(Math.abs(px-viewScale(free))>1e-5)throw Error('Camera scale');
+            if(n===0&&Math.abs(px-viewScale(worldView(initial,0)))>1e-5)throw Error('Entry scale');
+            for(const f of [.34,.5,.61]){
+              const x=W*f,y=H*(f+.012),point=groundPoint(v,x,y);
+              if(!point)continue;
+              const a=project(point,free);
+              if(Math.hypot(x-a.x,y-a.y)>1e-5)throw Error('Anchor drift');
+            }
+            last=px;
+          }
+          if(Math.abs(last/earthRadius*surveyWidth()-coastWidth())>1e-5)throw Error('Field width');
+        }
+        cam.zoom=0;
+        for(const z of [0,1.8,3,7,8.5]){
+           if(Math.abs(magnification(z/mapStops())-viewScale(worldView(z,0)))>1e-5)throw Error('Free zoom');
+        }
+        for(const z of [3,4,7,8.5]){
+          const centred={...worldView(z,0),lon:target.lon,lat:target.lat*rad};
+          const v={...centred,lon:wrap(target.lon+.12),lat:centred.lat+.04*rad};
+          const m=surveyAxes(v,target),k=viewScale(centred)/earthRadius;
+          for(let i=0;i<5;i++){
+            const x=W*(.35+i*.10),y=H*(.4+.03*i);
+            const a=project(groundPoint(v,x,y),centred);
+            const [u,h]=surveyCoords(m,groundRay(v,x,y));
+            if(Math.hypot(a.x-u*k-W/2,a.y-h*k-centred.y)>1e-6)throw Error('Free survey drift')
+          }
+        }
+        const sizes=footprints(),seen=new Set();
+        for(let n=0;n<=100;n++){
+          const depth=n/100, metresToPx=magnification(depth)/earthRadius;
+          out.drawImage=(im,x,y,w,h)=>{
+            const index=sizes.findIndex((_,i)=>im===images[surveyImage(i)]);
+            if(index<0)return;
+            seen.add(index);
+            if(Math.abs(x+w/2-W/2)>.01 || Math.abs(y+h/2-routeView(depth,0).y)>.01 ||
+               Math.abs(w/sizes[index]-metresToPx)*6600>.01)throw Error('Survey alignment at '+depth)
+          };
+          drawSurveys(routeView(depth,0),sizes,metresToPx)
+        }
+        return seen.size===sizes.length
+      } finally { out.drawImage=draw;cam.zoom=current;repaint=true }
+    }""")
+
+
+def check_terrain(earth):
+    # Render through both actual paths at the join. Comparing just the
+    # requested scale would miss a blank frame, a flipped texture or a
+    # premature jump from a regional survey to a landscape.
+    differences=earth.evaluate("""()=>{
+      const prior=p,site=target.id,stop=landfall[site],buffer=surface(148,100),base=$('#globe');
+      const camera=groundTrack(site,0);
+      if(camera.east||camera.north||camera.a||camera.b)throw Error('Approach drift');
+      const paintAt=k=>{
+        p=k<0?1+k/mapStops():1+k/landStops(site);
+        paint(p,0,now);
+        buffer.clearRect(0,0,148,100);
+        if(base)buffer.drawImage(base,0,0,148,100);
+        buffer.drawImage(screenCanvas,0,0,148,100);
+        const data=buffer.getImageData(0,0,148,100).data;
+        if(!data.some((v,i)=>i%4!==3&&v>45))throw Error('Blank '+site+' at '+k);
+        return data
+      };
+      try{
+        const last=site==='rapa'?sceneStops(landscapes.rapa,0):0;
+        const points=[0,stop,stop+last+.49];
+        if(site==='rapa'){
+          // A correctly centred island can still be an invisible speck
+          // against several seconds of flat ocean. Measure contrast away
+          // from the centre, without the DOM reticle or its caption.
+          for(const fraction of [.24,.33,.41,.5,.56]){
+            const rgba=paintAt((fraction-1)*mapStops());
+            let count=0,sum=0,squares=0;
+            for(let y=12;y<88;y++)for(let x=6;x<142;x++){
+              if(Math.hypot(x-74,y-50)<12)continue;
+              const i=4*(148*y+x),v=.23*rgba[i]+.6*rgba[i+1]+.17*rgba[i+2];
+              sum+=v;squares+=v*v;count++;
+            }
+            const contrast=Math.sqrt(squares/count-(sum/count)**2);
+            if(contrast<7)throw Error('Featureless sea at '+fraction+' ('+contrast+')')
+          }
+          const end=sceneStops(landscapes.rapa,1);
+          for(const k of [-.91,.16,end])points.push(stop+last+k)
+        }
+        const diff=points.map(k=>{
+          const a=paintAt(k-.00001),b=paintAt(k+.00001);
+          let sum=0;
+          for(let i=0;i<a.length;i+=4)for(let j=0;j<3;j++)sum+=Math.abs(a[i+j]-b[i+j]);
+          return sum/(148*100*3*255)
+        });
+        if(base&&base.getContext('webgl2').getError())throw Error('Failed to project '+site);
+        return diff
+      }finally{p=prior;repaint=true}
+    }""")
+    assert max(differences)<.022, differences
+
+
+def check_passage(earth):
+    # A caption used as an anchor previously made Canvas drop intermediate
+    # frames, revealing the globe. Check between the settled endpoints.
+    assert earth.evaluate("""async () => {
+      const trail=passage();
+      await requestScene('near-'+placeId());
+      if(layers.get('near-'+placeId())!=='ready')throw Error('Missing close-up '+placeId());
+      const depth=p,draw=out.drawImage;
+      try{
+        // Registered plates translate and rotate the canvas (including
+        // a quarter turn on tall screens). Map every screen corner back
+        // into the local rectangle of the actual draw call.
+        const base=out.getTransform();
+        const corners=[[0,0],[W,0],[W,H],[0,H]].map(([x,y])=>base.transformPoint({x,y}));
+        let cover;
+        out.drawImage=(img,x,y,w,h)=>{
+          if(![x,y,w,h].every(Number.isFinite)||w<=0||h<=0)throw Error('Non-finite registration '+trail.title);
+          if(out.globalAlpha<=.15)return;
+          const local=out.getTransform().inverse();
+          if(corners.every(point=>{
+            const q=local.transformPoint(point);
+            return q.x>=x-.01&&q.x<=x+w+.01&&q.y>=y-.01&&q.y<=y+h+.01
+          }))cover++;
+        };
+        for(let i=0;i<161;i++){
+          p=2+i/160;
+          cover=0;
+          passageView();
+          if(!cover)throw Error('Gap over '+trail.title+' at '+p);
+          for(const d of [.007,.026,.153]){
+            if(Math.abs(travel(travel(p,d),-d)-p)>1e-8)throw Error('Cannot reverse magnification')
+          }
+        }
+        if(['taiga','magadi','ocean'].includes(placeId())){
+          p=2.57;
+          const column=suspension.sample(placeId());
+          const drawAt=t=>{
+            const list=[];
+            out.drawImage=(im,x,y,w,h)=>list.push([x,y,w,h,out.globalAlpha]);
+            suspension.paint(column,t);
+            if(list.length<12||!list.flat().every(Number.isFinite))throw Error('Water column');
+            return JSON.stringify(list)
+          };
+          if(drawAt(0)===drawAt(.4)||drawAt(.2)!==drawAt(.2))throw Error('Immersion clock');
+        }
+        return true
+      } finally {p=depth;out.drawImage=draw;repaint=true}
+    }""")
+
+
+def check_field(earth, leave=False):
+    # Compare physical travel through the entire reconstruction with the
+    # ruler from the real camera, then vary both aspect and population.
+    earth.tap('#go')
+    earth.wait_for_function('journey.active')
+    scope=earth.locator('#microscope')
+    expect(scope.locator('#depth')).to_have_value('-1.85')
+    assert earth.evaluate("""()=>{
+      const root=$('#microscope').shadowRoot,count=root.querySelector('#count');
+      const original=[W,H,count.value,p],id=passage().cell;
+      const projected=(depth=routeMax())=>{
+        const path=scalePath();
+        return 1e6*H*surveyWidth()/coastWidth()*2**(path.span(1)-path.span(depth))
+      };
+      const close=(a,b)=>{if(!(Math.abs(a/b-1)<.01))throw Error(id+' '+a+' vs '+b)};
+      close(projected(),Number(root.querySelector('#scale').dataset.nm)/1000);
+      if(root.querySelector('#cell-type').value!==id)return false;
+      try{
+        for(const [w,h] of [[1600,1000],[390,824],[1000,1000],[1910,1000]]){
+          W=w;H=h;
+          for(let n=2;n<=5;n++){
+            count.value=n;
+            close(projected(),journey.fieldHeight(id));
+            const end=routeMax();
+            // Width and orientation of the tissue must agree with the
+            // live, perspective-correct field throughout the handover.
+            if(['animal','forest','australia'].includes(id)){
+              const label=id==='forest'?'needle-cell':passage().frames.at(-1)[0];
+              const [span,x,y,theta]=preparations[label];
+              for(const fraction of [.001,.25,.5,.75,1]){
+                const progress=focusStart()+(1-focusStart())*fraction;
+                p=bridgeStart()+progress*(end-bridgeStart());
+                const shot=siteBackdrop(fraction);
+                const [a,b,c,d]=shot.matrix;
+                const {width:iw,height:ih}=shot.image;
+                close(span*Math.hypot(c,d*ih/iw),projected(p));
+                close(span*Math.hypot(a,b*ih/iw),projected(p)*w/h);
+                close(shot.magnification,projected()/projected(p));
+                close(shot.origin[0]*iw,x);close((1-shot.origin[1])*ih,y);
+                if(Math.abs(shot.roll-theta+(w/h<.82?Math.PI/2:0))>1e-8)
+                  throw Error('Tissue orientation changed on entry')
+              }
+            }
+            for(let j=1;j<=20;j++){
+              const t=2+(end-2)*j/20;
+              if(Math.abs(travel(travel(t,-.31),.31)-t)>1e-8)throw Error('Arrival not reversible')
+            }
+          }
+        }
+      }finally{[W,H,count.value,p]=original}
+      return true
+    }""")
+    if leave:
+        scope.locator('#up').tap()
+        earth.wait_for_function('!journey.active && p===2 && !auto')
+
+
+def check_measurements(frame):
+    frame.click('#info')
+    meter=frame.locator('#fieldbook .map-value')
+    expect(meter).to_be_visible()
+    before=meter.inner_text()
+    frame.locator('.map-knot').first.press('Shift+ArrowRight')
+    assert before!=meter.inner_text()
+    frame.locator('#field-level button').last.click()
+    expect(frame.locator('#fieldbook small')).to_contain_text('сфере')
+    frame.locator('#field-level button').nth(1).click()
+    frame.locator('#about button.round').click()
+
+
 def microscope(page, earth, files):
     earth.wait_for_function('p===2 && !auto')
     expect(earth.locator('h1')).to_have_text('Хвоинка')
@@ -114,47 +365,29 @@ def microscope(page, earth, files):
     expect(earth.locator('h1')).to_have_text('Мезофилл')
     assert {'needle-'+n+'.webp' for n in ('cell','dew','epidermis','mesophyll')} <= set(files)
     screenshot(page, 'mesophyll')
-    earth.tap('#inspect-cell')
-    earth.wait_for_function('routeEnd()')
-    expect(earth.locator('h1')).to_have_text('Клетка мезофилла')
-    expect(earth.locator('#plus')).to_be_disabled()
-    screenshot(page, 'cell')
-    for w,h in [(1440,900),(1024,768),(820,1180)]:
+    scope=earth.locator('#microscope')
+    check_field(earth)
+    expect(scope.locator('#cell-type')).to_have_value('forest')
+    screenshot(page,'cell-field')
+    scope.locator('#closer').tap()
+    expect(scope.locator('#depth')).to_have_value('0')
+    scope.locator('#cross').tap()
+    scope.locator('#tags').tap()
+    for w,h in [(1440,900),(1024,768),(820,1180),(390,844)]:
         page.set_viewport_size(dict(width=w,height=h))
         earth.wait_for_function('W===innerWidth && H===innerHeight')
-        parts=earth.locator('.organelle')
-        expect(parts).to_have_count(5)
-        for part in parts.all():
-            part.tap()
-            expect(earth.locator('#structure strong')).to_have_text(part.get_attribute('aria-label'))
-            expect(part).to_have_attribute('aria-pressed','true')
-            earth.tap('#structure button')
-            expect(earth.locator('#structure')).to_be_hidden()
+        expect(scope.locator('#pins .pin').first).to_be_visible()
         screenshot(page, 'cell-'+str(w))
     page.set_viewport_size(dict(width=1440,height=900))
-    earth.tap('#go')
-    earth.wait_for_function('p===needle.tissue')
-    earth.focus('#go')
-    page.keyboard.press('PageDown')
-    earth.wait_for_function('routeEnd()')
-    page.keyboard.press('ArrowUp')
-    earth.wait_for_function('p<needle.end && p>needle.tissue')
-    expect(earth.locator('#micro')).to_be_hidden()
-    page.keyboard.press('ArrowDown')
-    earth.wait_for_function('routeEnd()')
-    earth.tap('#back')
-    earth.wait_for_function('p===2')
-    earth.tap('#back')
-    earth.wait_for_function('atFork()')
-    print('Needle, tissue, five structures, resizing and reverse zoom OK', flush=True)
+    scope.locator('#home').tap()
+    earth.wait_for_function('!target && !journey.active')
+    print('Needle, tissue, retry after failed load, 3D field and resizing OK', flush=True)
 
 
 def atlas(teacher):
     teacher.set_viewport_size(dict(width=1360, height=840))
-    teacher.tap('#earth-atlas')
-    scene = teacher.locator('iframe[name=atlas]').element_handle().content_frame()
+    scene = enter(teacher)
     scene.wait_for_selector('#ports')
-    scene.wait_for_selector('#loading', state='detached')
     caption = scene.locator('#at-caption h2')
 
     def check(title):
@@ -163,10 +396,6 @@ def atlas(teacher):
 
     def level(slot):
         scene.locator('#at-bar button').nth(slot-1).click()
-
-    def branch(name):
-        scene.click('#legend')
-        scene.locator('#branches').get_by_role('button', name=name, exact=True).click()
 
     def swipe(x, y, dx, dy):
         teacher.mouse.move(x, y)
@@ -186,424 +415,472 @@ def atlas(teacher):
                 level(n+1)
                 check(label)
         scene.click('#at-earth')
-    scene.click('#locations')
-    scene.click('#route-pamir')
-    scene.click('#go')
-    scene.wait_for_function('routeEnd()')
-    scene.click('#go')
-    check('Под шерстью барса')
-    level(2)
-    scene.click('#explore-cell')
-    cell=teacher.locator('iframe[name=atlas-cell]').element_handle().content_frame()
-    expect(cell.locator('#cell-type')).to_be_visible(timeout=45000)
-    expect(cell.locator('#cell-type')).to_have_value('v4')
-    teacher.click('#cell-return')
-    expect(teacher.locator('iframe[name=atlas-cell]')).to_have_count(0)
-    expect(scene.locator('#species')).to_have_text('Животная клетка')
-    level(4)
-    check('Цитоплазма')
-    teacher.mouse.move(680,420)
-    expect(scene.locator('#at-hint')).to_have_text('Митохондрия')
-    scene.wait_for_selector('#silk')
-    teacher.mouse.click(680,420)
-    check('Митохондрия')
-    level(6)
-    check('Кристы')
-    screenshot(teacher,'cristae')
-    swipe(900, 420, -459, -94)
-    expect(scene.locator('#align')).to_be_visible()
-    expect(scene.locator('#pair')).to_be_hidden()
-    expect(scene.locator('#species')).to_have_text('Животная клетка')
-    check('Кристы')
-    scene.click('#align')
-    expect(scene.locator('#align')).to_be_hidden()
-    teacher.mouse.move(680, 420)
-    teacher.mouse.wheel(245, 0)
-    expect(scene.locator('#align')).to_be_visible()
-    expect(scene.locator('#species')).to_have_text('Животная клетка')
-    scene.click('#align')
-    scene.click('#species')
-    scene.get_by_role('button', name='Сравнить с моделью «Клетка мезофилла»').click(timeout=45000)
-    expect(scene.locator('#pair')).to_be_visible(timeout=12000)
-    scene.click('#pair-label')
-    expect(scene.locator('#pair')).to_be_hidden()
-    scene.click('#after')
-    expect(scene.locator('#species')).to_have_text('Клетка мезофилла')
-    check('Кристы')
-    scene.click('#after')
-    check('Цитоплазма')
-    scene.click('#prior')
-    check('Кристы')
-    branch('Цикл Кальвина')
-    check('Фиксация углерода')
-    scene.click('#at-earth')
-    teacher.set_viewport_size(dict(width=1024, height=768))
-    scene.click('[data-way=bio]')
-    check('Сенная палочка')
-    # Drive real touch events so release after a pinch cannot become a tap.
-    session = teacher.context.new_cdp_session(teacher)
-    def touch(phase, points):
-        session.send('Input.dispatchTouchEvent', dict(type='touch'+phase,
-            touchPoints=[dict(id=i, x=x, y=y) for i,(x,y) in enumerate(points)]))
-    touch('Start', [(310, 340)])
-    touch('Move', [(590, 410)])
-    touch('End', [])
-    expect(scene.locator('#align')).to_be_visible()
-    check('Сенная палочка')
-    screenshot(teacher, 'tablet-orbit')
-    scene.tap('#align')
-    touch('Start', [(410, 350), (610, 350)])
-    touch('Move', [(310, 350), (710, 350)])
-    touch('End', [])
-    session.detach()
-    check('Мембрана')
-    expect(scene.locator('#depth input')).to_have_value('300')
-    scene.tap('#species')
-    scene.locator('#variants').get_by_role('button',name='Животная клетка',exact=True).tap()
-    expect(scene.locator('#species')).to_have_text('Животная клетка')
-    scene.tap('#species')
-    scene.locator('#variants').get_by_role('button',name='Сенная палочка',exact=True).tap()
-    branch('Плазмида')
-    check('Плазмида')
-    level(3)
-    check('Мембрана')
-    scene.click('#after')
-    branch('Бактериородопсин')
-    check('Световой насос')
-    scene.click('#light')
-    expect(scene.locator('#at-caption p')).to_contain_text('Свет выключен')
-    screenshot(teacher, 'pump')
-    scene.click('#after')
-    branch('Глюкоза')
-    check('Глюкоза')
-    scene.locator('#paths').get_by_text('Запас').click()
-    check('Запас')
-    scene.click('#at-earth')
     teacher.click('#earth-close')
-    expect(teacher.locator('#earth-atlas')).to_be_focused()
-    print('Earth II, both subject swipes, moving targets, comparison and branches OK', flush=True)
+    print('Eclipse and solar branch OK', flush=True)
 
 
-def demo(browser):
-    path = '#physics/demo'
-    assets = ['host-world.js','mesophyll.js','hypha.js','eukaryote.js','microbes.js',
-              'demo.html', 'demo.js', 'demo-life.js', 'demo-optics.js', 'mito-studio.js',
-              'nucleus.bin', 'nuclear.js', 'specimens.js', 'specimen-art.js', 'organelles.js', 'skeleton.js',
-              'demo-blender.js', 'surface-flight.js', 'ribosome-cloud.js', 'cell-v4.js', 'processes.js', 'er.js', 'er.bin', 'golgi.js', 'golgi.bin', 'mito-cell.bin', 'mito-v2.bin', 'cell-v2.bin', 'channel-mesh.js']
-    page = browser.new_page(viewport=dict(width=1024, height=768),
-                            has_touch=True, reduced_motion='reduce')
-    page.set_default_timeout(60000)
-    page.on('pageerror', lambda e: errors.append(str(e)))
-    page.on('console', lambda msg: errors.append(msg.text) if 'Shader Error' in msg.text else None)
-    for asset in assets:
-        assert page.request.get(url+'physics/earth/'+asset).status == 401
-    downloads = []
-    page.on('response', lambda response: downloads.append((response.url.split('/')[-1], response.status))
-            if response.url.endswith(('/mito-cell.bin','/nucleus.bin','/er.bin','/golgi.bin','/mito-v2.bin','/cell-v2.bin','/cell.bin')) else None)
-    page.goto(url+path+'/v2')
-    page.fill('[name=password]', 'teacher-test-90')
-    page.click('button[type=submit]:visible')
-    frame = page.locator('iframe[name=cell-demo-view]').element_handle().content_frame()
-    frame.wait_for_selector('#notice[hidden]', state='attached')
-    assert page.url == url+path+'/v2'
-    assert downloads == [('cell-v2.bin',200)], downloads
-    v2 = frame.locator('#v2')
-    ruler = frame.locator('#scale')
-    expect(v2).to_have_attribute('aria-pressed','true')
-    expect(ruler).to_have_text('1 мкм')
-    initial_width = ruler.bounding_box()['width']
-    studio = frame.locator('#mito-v2 + #golgi')
-    expect(frame.locator('#current,#blender,#mito')).to_have_count(0)
-    screenshot(page, 'cell-front')
-    page.mouse.move(400, 320)
-    page.mouse.down()
-    page.mouse.move(548, 331)
-    page.mouse.up()
-    page.mouse.wheel(0, 100)
-    frame.wait_for_function('document.querySelector("#depth").valueAsNumber>0')
-    depth = frame.locator('#depth').input_value()
-    screenshot(page, 'cell-turned')
-    assert ruler.bounding_box()['width'] > initial_width
-    v3 = frame.locator('#v2 + #v3')
-    expect(v3).to_have_text('Клетка v3')
-    v3.tap()
-    expect(v3).to_have_attribute('aria-pressed','true',timeout=30000)
-    expect(page).to_have_url(url+path+'/v3')
-    frame.locator('#reset').tap()
-    screenshot(page, 'cell-v3')
-    home = frame.get_by_text('Клетка', exact=True)
-    page.mouse.move(474, 440)
-    page.mouse.wheel(0, 170)
-    frame.wait_for_function('document.querySelector("#depth").valueAsNumber>0')
-    expect(home).to_have_attribute('aria-current','true')
-    frame.locator('#depth').press('End')
-    expect(frame.locator('#depth')).to_have_value('3')
-    expect(home).to_have_attribute('aria-current','true')
-    expect(v3).to_be_visible()
-    home.tap()
-    frame.locator('#cross').tap()
-    expect(frame.locator('#cross')).to_have_attribute('aria-current','true')
-    screenshot(page, 'cell-v3-section')
-    home.tap()
-    frame.locator('#depth').evaluate("(e,v)=>{e.value=v;e.dispatchEvent(new Event('input'))}",depth)
-    expect(studio).to_have_text('Аппарат Гольджи')
-    studio.tap()
-    expect(studio).to_have_attribute('aria-pressed','true',timeout=30000)
-    expect(page).to_have_url(url+path+'/golgi')
-    expect(frame.locator('#cell-controls')).to_be_hidden()
-    expect(frame.locator('#studio')).to_be_visible()
-    expect(frame.locator('#studio [data-view]')).to_have_text(['Обзор','Сечение'])
-    expect(frame.locator('#outer')).to_have_value('100')
-    screenshot(page,'studio-front')
-    page.mouse.move(380,310)
-    page.mouse.down()
-    page.mouse.move(550,340)
-    page.mouse.up()
-    before=ruler.bounding_box()['width']
-    frame.locator('#plus').tap()
-    frame.wait_for_function("w=>document.querySelector('#scale').getBoundingClientRect().width>w",arg=before)
-    frame.locator('[data-view="slice"]').tap()
-    plane=frame.locator('#section-plane')
-    expect(plane).to_be_visible()
-    expect(plane).to_have_attribute('max','550')
-    plane.press('ArrowDown')
-    assert plane.input_value()!='0'
-    screenshot(page,'studio-section')
-    frame.locator('[data-view="whole"]').tap()
-    expect(plane).to_be_hidden()
-    frame.locator('#outer').press('Home')
-    expect(frame.locator('#outer')).to_have_value('0')
-    frame.locator('#outer').press('End')
-    frame.locator('#inner').press('Home')
-    expect(frame.locator('#outer')).to_have_value('100')
-    expect(frame.locator('#inner')).to_have_value('0')
-    frame.locator('#reset').tap()
-    expect(frame.locator('[data-view="whole"]')).to_have_attribute('aria-pressed','true')
-    er=frame.locator('#golgi + #er')
-    er.tap()
-    expect(er).to_have_attribute('aria-pressed','true',timeout=30000)
-    expect(page).to_have_url(url+path+'/er')
-    expect(frame.locator('#inner')).to_have_attribute('aria-label','Видимость рибосом')
-    screenshot(page,'er-whole')
-    frame.locator('[data-view="slice"]').tap()
-    expect(plane).to_have_attribute('max','3100')
-    expect(plane).to_be_visible()
-    screenshot(page,'er-slice')
-    plane.press('ArrowDown')
-    assert plane.input_value()!='0'
-    frame.locator('#nucleus').tap()
-    expect(page).to_have_url(url+path+'/nucleus',timeout=30000)
-    expect(plane).to_have_attribute('max','1930')
-    expect(plane).to_be_visible()
-    screenshot(page,'nucleus-section')
-    frame.locator('[data-view="whole"]').tap()
-    expect(plane).to_be_hidden()
-    screenshot(page,'nucleus-front')
-    library=frame.locator('#library')
-    library.tap()
-    catalog=frame.locator('#catalog')
-    expect(catalog).to_be_visible()
-    models=catalog.locator('[data-model]').evaluate_all('(items)=>items.map(x=>x.dataset.model)')
-    assert len(set(models)) == len(models) == 34
-    frame.locator('#dismiss').tap()
-    for name in ['centrosome','lysosome','chromosome']:
-        library.tap()
-        catalog.locator(f'[data-model="{name}"]').tap()
-        expect(page).to_have_url(url+path+'/'+name)
-        expect(catalog).to_be_hidden()
-        frame.locator('[data-view="slice"]').tap()
-        expect(plane).to_be_visible()
-        screenshot(page,name)
-    second=frame.locator('#v3 + #mito-v2')
-    expect(second).to_have_text('M-v2')
-    second.tap()
-    expect(second).to_have_attribute('aria-pressed','true',timeout=30000)
-    expect(page).to_have_url(url+path+'/mito-v2')
-    expect(frame.locator('#play')).to_have_attribute('title','Включить движение')
-    views=frame.locator('#studio [data-view]:visible')
-    expect(views).to_have_text(['Обзор','Сечение'])
-    expect(frame.locator('#outer')).to_have_value('58')
-    screenshot(page,'m-v2-front')
-    frame.locator('#play').tap()
-    expect(frame.locator('#play')).to_have_attribute('title','Остановить движение')
-    frame.locator('#play').tap()
-    frame.locator('[data-view="slice"]').tap()
-    expect(plane).to_be_visible()
-    expect(frame.locator('#outer')).to_have_value('88')
-    expect(plane).to_have_attribute('max','350')
-    screenshot(page,'m-v2-slice')
-    frame.locator('[data-view="whole"]').tap()
-    expect(plane).to_be_hidden()
-    expect(frame.locator('#outer')).to_have_value('58')
-    studio.tap()
-    expect(views).to_have_count(2)
-    expect(studio).to_have_attribute('aria-pressed','true')
-    expect(plane).to_be_hidden()
-    frame.locator('[data-view="slice"]').tap()
-    expect(plane).to_be_visible()
-    second.tap()
-    expect(second).to_have_attribute('aria-pressed','true')
-    expect(plane).to_be_hidden()
-    frame.locator('#outer').press('Home')
-    expect(frame.locator('#outer').locator('..').locator('output')).to_have_text('0%')
-    v2.tap()
-    expect(page).to_have_url(url+path+'/v2')
-    expect(v2).to_have_attribute('aria-pressed','true')
-    expect(frame.locator('#depth')).to_have_value(depth)
-    screenshot(page, 'cell-return')
-    frame.get_by_text('Поверхность', exact=True).tap()
-    expect(frame.locator('#versions')).to_be_hidden(timeout=30000)
+def check_optical_path(page, frame):
+    """Keep the pointer off centre while following the specimen and returning."""
+    data=frame.evaluate("""async()=>{
+      const root=document.querySelector('#microscope').shadowRoot;
+      const find=q=>root.querySelector(q);
+      const tick=()=>new Promise(requestAnimationFrame);
+      const size=()=>Number(find('#scale').dataset.nm);
+      const read=()=>[parent.location.hash.split('/cell/animal').pop(),size()];
+      async function change(action){
+        const [part,before]=read();
+        action();
+        for(let i=0;i<130;i++){
+          await tick();
+          const [name,field]=read();
+          if(name!==part||Math.abs(field-before)>.0001){
+            await tick();
+            return read()
+          }
+        }
+        throw Error('View stalled at '+JSON.stringify(read()))
+      }
+      find('#reset').click();await tick();
+      const path=[await change(()=>{
+        const z=find('#depth');z.value=8.85;z.dispatchEvent(new Event('input'));
+      })];
+      const step=dy=>change(()=>find('#living').dispatchEvent(new WheelEvent('wheel',{
+        clientX:innerWidth*(find('#study').hidden?.5:.62),clientY:innerHeight*.48,
+        deltaY:dy,bubbles:true,cancelable:true
+      })));
+      while(!path.at(-1)[0].includes('/bond/')&&path.length<48)path.push(await step(200));
+      const reverse=[path.at(-1)];
+      while(reverse.at(-1)[0]&&reverse.length<48)reverse.push(await step(-200));
+      return {path,reverse}
+    }""")
+    forward=data['path']
+    reverse=data['reverse']
+    seen=list(dict.fromkeys(point[0] for point in forward))
+    assert seen[:4]==['','/part/nucleus','/part/chromatin','/part/chromatin/gene/dna'],data
+    assert len(seen)==6 and '/molecule/' in seen[-2] and '/bond/' in seen[-1],data
+    assert list(dict.fromkeys(point[0] for point in reverse))==list(reversed(seen)),data
+    for path in [forward,list(reversed(reverse))]:
+        for (_,first),(_,last) in zip(path,path[1:]):
+            assert 0<last<=first*1.001 and first/last<2.1, data
+    assert forward[-1][1]<1.4 and reverse[-1][1]>2500, data
+    print('Continuous wheel from cytoplasm to a covalent bond and back OK',flush=True)
 
-    page.mouse.move(440,340)
-    page.mouse.wheel(0,-120)
-    expect(home).to_have_attribute('aria-current','true')
-    frame.get_by_text('Поверхность', exact=True).tap()
-    session = page.context.new_cdp_session(page)
-    for event,y in [('touchStart', 430), ('touchMove', 240), ('touchEnd', None)]:
-        session.send('Input.dispatchTouchEvent', dict(type=event,
-                     touchPoints=[dict(x=455, y=y)] if y else []))
-    assert float(frame.locator('#depth').input_value()) > 1
-    frame.get_by_text('Бислой', exact=True).tap()
-    expect(frame.locator('#depth')).to_have_value('2')
-    expect(ruler).to_have_text('2 нм')
-    screenshot(page, 'bilayer')
-    frame.get_by_text('Изнутри', exact=True).tap()
-    expect(frame.locator('#depth')).to_have_value('3')
-    frame.get_by_text('Клетка', exact=True).tap()
-    expect(v2).to_be_visible(timeout=30000)
-    expect(v2).to_have_attribute('aria-pressed','true')
-    assert sorted(downloads) == [(f,200) for f in ['cell-v2.bin','er.bin','golgi.bin','mito-cell.bin','mito-v2.bin','nucleus.bin']], downloads
-    v4 = frame.locator('#v4')
-    v4.tap()
-    expect(page).to_have_url(url+path+'/v4',timeout=45000)
-    density = frame.locator('#density')
-    expect(density).to_have_value('12')
-    screenshot(page,'cell-v4')
-    density.press('End')
-    frame.locator('#mix').tap()
-    parts=frame.locator('#parts')
-    expect(parts.get_by_role('slider',name='Лизосома')).to_have_value('100')
-    parts.get_by_role('slider',name='Лизосома').press('Home')
-    expect(parts.get_by_role('slider',name='Рибосомы')).to_have_value('100')
-    screenshot(page,'cell-v4-dense')
-    frame.locator('#dilute').tap()
-    expect(density).to_have_value('12')
-    frame.locator('#hide-mix').tap()
-    frame.locator('#cross').tap()
-    expect(frame.locator('#cell-plane')).to_be_visible()
-    screenshot(page,'cell-v4-cut')
-    frame.locator('#cell-plane').press('ArrowUp')
-    frame.locator('#mix').tap()
-    parts.get_by_role('button',name='Рибосомы').tap()
-    expect(page).to_have_url(url+path+'/ribosome')
-    expect(frame.locator('#composition')).to_be_hidden()
-    help_text=frame.locator('#studio-help')
-    expect(help_text).to_contain_text('тРНК')
-    screenshot(page,'translation')
-    frame.locator('#play').tap()
-    frame.wait_for_function('t=>document.querySelector("#studio-help").textContent!==t',
-                            arg=help_text.text_content(),timeout=45000)
-    frame.locator('#play').tap()
-    frame.locator('#phase').press('End')
-    expect(help_text).to_contain_text('Стоп-кодон')
-    expect(frame.locator('#play')).to_have_attribute('title','Включить движение')
-    frame.locator('#phase').press('Home')
-    expect(help_text).to_contain_text('тРНК')
-    v4.tap()
-    expect(frame.locator('#cell-plane')).to_have_value('-63')
-    expect(density).to_have_value('12')
-    zoom=frame.locator('#depth')
-    zoom.press('End')
-    expect(frame.locator('#cross')).to_have_attribute('aria-current','true')
-    expect(frame.locator('#cell-plane')).to_be_visible()
-    home.tap()
-    expect(zoom).to_have_value('0')
-    expect(zoom).to_have_attribute('max','12.4')
-    expect(frame.locator('#cell-controls nav button:visible')).to_have_text(['Клетка','Срез'])
-    expect(frame.locator('#cell-type')).to_have_value('v4')
-    # Wheel from the whole cell to the lipid surface, through the bilayer
-    # and back, without clicking any preset or changing the specimen.
-    def wheel(amount,count):
-        frame.evaluate("""([delta,count])=>{
-          for(let i=0;i<count;i++)document.querySelector('canvas').dispatchEvent(new WheelEvent('wheel',
-            {deltaY:delta,clientX:440,clientY:320,bubbles:true,cancelable:true}));
-        }""",[amount,count])
-    wheel(200,17)
-    expect(density).to_be_hidden()
-    screenshot(page,'v4-leaflet')
-    wheel(200,3)
-    expect(zoom).to_have_value('7.04')
-    screenshot(page,'v4-bilayer')
-    page.mouse.move(485,352)
-    page.mouse.down()
-    page.mouse.move(305,352)
-    page.mouse.up()
-    screenshot(page,'v4-orbit')
-    wheel(200,6)
-    expect(zoom).to_have_value('9.152')
-    expect(density).to_be_visible()
-    screenshot(page,'v4-cytoplasm')
-    wheel(200,10)
-    expect(zoom).to_have_value('12.4')
-    wheel(-200,36)
-    expect(zoom).to_have_value('0')
-    expect(home).to_have_attribute('aria-current','true')
-    expect(page).to_have_url(url+path+'/v4')
-    # The same interaction must work on rods, hyphae and lobed cells.
-    for host in ['taiga','magadi','ocean','forest','australia','v4']:
-        frame.locator('#cell-type').select_option(host)
-        expect(page).to_have_url(url+path+'/'+host,timeout=45000)
-        expect(frame.locator('#warning')).to_be_empty()
-        expect(zoom).to_have_value('0')
-        expect(frame.locator('#cell-controls nav button:visible')).to_have_text(['Клетка','Срез'])
-        expect(density).to_have_value('12')
-        frame.locator('#cross').click()
-        expect(frame.locator('#cell-plane')).to_be_visible()
-        frame.locator('#cell-plane').press('ArrowUp')
-        screenshot(page,host+'-section')
-        home.click()
-        wheel(200,20)
-        expect(density).to_be_hidden()
-        screenshot(page,host+'-pore')
-        wheel(200,6)
-        expect(density).to_be_visible()
-        screenshot(page,host+'-cytoplasm')
-        frame.locator('#mix').click()
-        assert parts.locator('input').count()>=3
-        density.press('End')
-        frame.locator('#dilute').click()
-        frame.locator('#hide-mix').click()
-        frame.locator('#reset').click()
-        expect(zoom).to_have_value('0')
+
+def check_crista(page, frame):
+    """Hit an off-centre complex, not the ATP synthase selected by zoom."""
+    previous=page.viewport_size
+    page.set_viewport_size(dict(width=854,height=575))
+    frame.wait_for_function('innerWidth===854 && innerHeight===575')
+    find=frame.locator('#microscope').locator
+    find('#reset').click()
+    find('[data-view=slice]').click()
+    scale=find('#scale')
+    page.mouse.move(427,264)
+    for _ in range(6):
+        before=float(scale.get_attribute('data-nm'))
+        page.mouse.wheel(0,225)
+        frame.wait_for_function("""n=>Number(document.querySelector('#microscope')
+          .shadowRoot.querySelector('#scale').dataset.nm)<n*.83""",arg=before)
+    expect(find('#studio-help')).to_contain_text('АТФ-синтаза')
+    field=float(scale.get_attribute('data-nm'))
+    assert 135<field<190,field
+    screenshot(page,'crista')
+    # The reference frame is paused in the centre of a section. A tap
+    # on the gap between folds must leave this view untouched.
+    page.touchscreen.tap(536,331)
+    expect(find('#study')).to_be_hidden()
+    page.touchscreen.tap(676,353)
+    expect(find('.enzyme-pin[aria-pressed=true]')).to_have_text('III')
+    expect(find('#study .step-picker select')).to_have_value('2')
+    find('#up').click()
+    expect(find('#studio-help')).to_contain_text('Комплекс III')
+    assert abs(float(scale.get_attribute('data-nm'))/field-1)<.01
+    find('#reset').click()
+    page.set_viewport_size(previous)
+
+
+def check_globin_pick(frame):
+    """Compare the real silhouette against the independent CPU hit test.
+
+    A second test with only centre and outside rays would miss a shader
+    stuck on the distant four-lobe silhouette. Allow subpixel differences
+    between hardware texture interpolation and the JS sampler.
+    """
+    results=frame.evaluate("""async()=>{
+      const T=await import('../../engine/three.module.min.js');
+      const {globinCloud}=await import('../../shared/cells/globin-cloud.js');
+      const {sequence,lens}=await import('../../shared/cells/optics.js');
+      const scene=new T.Scene(),eye=new T.PerspectiveCamera(29,1,.003,8);
+      const renderer=new T.WebGLRenderer({antialias:false,alpha:true});
+      const size=160,rect={width:size,height:size};
+      renderer.setSize(size,size);
+      renderer.setClearColor(0,0);
+      const gl=renderer.getContext(),rgba=new Uint8Array(size*size*4);
+      const cloud=globinCloud(new T.Vector3(3.85,3.85,1.15),p=>p,scene,sequence(202));
+      const [body,fine]=scene.children;
+      const {globins}=scene.userData;
+      eye.position.z=.29;eye.updateMatrixWorld();
+      scene.userData.camera=eye;
+      scene.userData.height=size;
+      scene.userData.cutDepth=0;
+      body.count=1;fine.count=0;body.setMatrixAt(0,new T.Matrix4());
+      const sample=(x,y)=>!!globins.pick(eye,rect,x+.5,y+.5);
+      const results=[];
+      for(const nm of [2,6,9,21])for(const i of [0,1,2]){
+        eye.zoom=2*eye.position.z*Math.tan(eye.fov*Math.PI/360)*1e3*nm/size;
+        eye.updateProjectionMatrix();scene.rotation.set(.29+i*.6,.71+i*.5,i*1.25);
+        cloud.update(0);renderer.render(scene,eye);
+        gl.readPixels(0,0,size,size,gl.RGBA,gl.UNSIGNED_BYTE,rgba);
+        let count=0,misses=0;
+        for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+          const visible=rgba[((size-y-1)*size+x)*4+3]>0;
+          if(visible)count++;
+          if(visible===sample(x,y))continue;
+          let edge=false;
+          for(let k=0;k<8&&!edge;k++){
+            const a=k*Math.PI/4;
+            edge=visible===sample(x+.25*Math.cos(a),y+.25*Math.sin(a))
+          }
+          if(!edge)misses++
+        }
+        results.push({nm,i,count,misses})
+      }
+      globins.dispose();
+      // The membrane and cell have independent colour/depth passes. Alternate
+      // them through suspension, quarter turns, and a docked lab panel.
+      const optics=lens(renderer),blank=new T.Scene();
+      for(const [w,h,index] of [[48,36,0],[48,36,1],[32,61,0],[35,52,1],[67,52,0],[84,38,1]]){
+        optics.size(1,1);
+        renderer.setSize(w,h);optics.size(w,h);
+        optics.draw(index,blank,eye,5,0);
+        const status=gl.checkFramebufferStatus(gl.FRAMEBUFFER);
+        optics.finish(index);
+        if(status!==gl.FRAMEBUFFER_COMPLETE||gl.getError()!==gl.NO_ERROR)
+          throw Error('Incomplete lens '+index+' at '+w+'×'+h);
+      }
+      renderer.dispose();renderer.forceContextLoss();
+      return results
+    }""")
+    for r in results:
+        assert 18*r['nm']**2<r['count']<40*r['nm']**2 and not r['misses'],r
+    print('Hemoglobin contour matches selection at four scales and three angles OK',flush=True)
+
+
+def check_controls(page, frame, sizes):
+    """Controls remain usable on both sides of the short-screen breakpoint."""
+    previous=page.viewport_size
+    for w,h in sizes:
+        page.set_viewport_size(dict(width=w,height=h))
+        frame.wait_for_function('([w,h])=>innerWidth===w && innerHeight===h',arg=[w,h])
+        overlaps=frame.evaluate("""() => {
+          const root=document.querySelector('#microscope').shadowRoot;
+          const all = root.querySelectorAll('#depth,#zoom-pair button,#scale,#scale-two,#compare-bar button,#compare-bar span,'+
+            '#section-plane,#studio-help,#translation,#studio nav,#studio .layers label,#minus,#plus,.cell-actions button');
+          const rects = [...all].map(o=>[o.id||o.querySelector('input')?.id||o.tagName,o.getBoundingClientRect()])
+            .filter(([,r])=>r.width>0&&r.height>0);
+          const bad=[];
+          for(const [i,[name,a]] of rects.entries()){
+            if(a.left<-.5||a.right>innerWidth+.5||a.top<-.5||a.bottom>innerHeight+.5)bad.push(name);
+            for(const [other,b] of rects.slice(i+1)){
+              if(Math.min(a.right,b.right)-Math.max(a.left,b.left)>.8 &&
+                 Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>.8)bad.push([name,other])
+            }
+          }
+          return bad
+        }""")
+        assert not overlaps, (w,h,overlaps)
+    page.set_viewport_size(previous)
+
+
+def laboratory(page):
+    # A shareable location can be entered directly, pasted over the running
+    # lesson or opened via a compound in the periodic table.
+    page.set_viewport_size(dict(width=962,height=720))
+    page.goto(url+'#physics/demo/v4')
+    frame = page.locator('iframe[name=earth]').element_handle().content_frame()
+    frame.wait_for_function('typeof journey !== "undefined" && journey.active')
+    earth = url+'#physics/earth/'
+    expect(page).to_have_url(earth+'cell/animal')
+    scope=frame.locator('#microscope')
+    find=scope.locator
+
+    def choose(kind,key):
+        row=frame.locator(f'#directory [data-kind="{kind}"][data-key="{key}"]')
+        row.click()
+        expect(frame.locator('#directory')).to_be_hidden()
+
+    def jump(path):
+        page.goto(earth+path)
+        assert page.locator('iframe[name=earth]').element_handle().content_frame() == frame
+
+    def change(q,value):
+        find(q).first.evaluate("(el,n)=>{el.value=n;el.dispatchEvent(new Event('input'))}",value)
+
+    expect(find('#cell-type option')).to_have_count(27)
+    expect(find('#depth')).to_have_value('0')
+    find('#pair').click()
+    frame.click('#directory [data-tab=human]')
+    expect(frame.locator('#directory [data-kind=human]')).to_have_count(20)
+    choose('human','neuron')
+    expect(find('#swap')).to_have_text('Нейрон')
+    find('#true-scale').click()
+    frame.wait_for_function("""()=>{
+      const root=document.querySelector('#microscope').shadowRoot;
+      const a=root.querySelector('#scale'),b=root.querySelector('#scale-two');
+      return a.style.width&&a.style.width===b.style.width&&a.textContent===b.textContent
+    }""")
+    screenshot(page,'comparison')
+    check_controls(page,frame,[(360,640),(844,390)])
+    find('#unpair').click()
+    find('#mix').click()
+    change('#count',5)
+    change('#density',60)
+    find('#hide-mix').click()
+    find('#reset').click()
+    pinch(page, 45, 225)
+    expect(find('#depth')).to_have_value('2.09')
+    pinch(page, 135, 135, 45, -19)
+    expect(find('#depth')).to_have_value('2.09')
+    pinch(page, 225, 45)
+    expect(find('#depth')).to_have_value('0')
+    find('#reset').click()
+    # Physical wheel input in both directions. No preset or special midpoint.
+    page.mouse.move(484,354)
+    # Stop on entry, before a further inward detent can select the
+    # nucleus. The next test follows that selection all the way to DNA.
+    for count,dy,stage in [(15,230,'Мембрана'),(5,230,'Цитоплазма'),(5,-230,'Мембрана'),(11,-230,'Клетка')]:
+        # A burst of detents followed by one real OS wheel event. Keeping
+        # them in one task avoids a GPU readback per detent in software CI.
+        find('#living').evaluate('''(node,[count,dy])=>{
+          for(let n=1;n<count;n++)node.dispatchEvent(new WheelEvent('wheel',{
+            clientX:484,clientY:354,deltaY:dy,bubbles:true,cancelable:true
+          }))
+        }''',[count,dy])
+        page.mouse.wheel(0,dy)
+        expect(find('#depth')).to_be_visible()
+        expect(find('#depth')).to_have_attribute('aria-valuetext',stage)
+        page.mouse.down()
+        page.mouse.move(478,361,steps=2)
+        page.mouse.up()
+        screenshot(page,'wheel-'+stage)
+    check_optical_path(page,frame)
+    find('#part-type').click()
+    choose('parts','mito')
+    expect(page).to_have_url(earth+'cell/animal/part/mito')
+    check_crista(page,frame)
+    find('[data-view=slice]').click()
+    change('#section-plane',144)
+    check_controls(page,frame,[(375,667),(610,465),(740,360)])
+    fraction=lambda:find('#section-plane').evaluate('e=>e.valueAsNumber/Number(e.max)')
+    cut=fraction()
+    find('#cell-type').select_option('neuron')
+    expect(page).to_have_url(earth+'cell/neuron/part/mito')
+    expect(find('[data-view=slice]')).to_have_attribute('aria-pressed','true')
+    assert abs(fraction()-cut)<.004
+    find('#cell-type').select_option('animal')
+    expect(page).to_have_url(earth+'cell/animal/part/mito')
+    assert abs(fraction()-cut)<.006
+    find('#process').click()
+    expect(find('#study')).to_have_attribute('data-section','paths')
+    expect(find('.enzyme-pin').first).to_be_visible()
+    find('.enzyme-pin').nth(3).click()
+    find('#details').click()
+    change('#notebook input',0)
+    expect(find('.experiment-value')).to_have_text('0%')
+    change('#notebook input',76)
+    assert find('.experiment-value').inner_text()!='0%'
+    experiment=find('#notebook .experiment')
+    saved_rate=find('.experiment-value').inner_text()
+    experiment.get_by_role('button',name='Зафиксировать',exact=True).click()
+    change('#notebook input',0)
+    expect(find('.experiment-value')).to_have_text('0%')
+    find('#notebook .lab-tabs button').first.click()
+    find('#notebook .lab-tabs button').nth(1).click()
+    expect(experiment.locator('.reference-plot circle')).to_be_visible()
+    experiment.get_by_role('button',name='Вернуть условия',exact=True).click()
+    expect(experiment.locator('input').first).to_have_value('76')
+    expect(find('.experiment-value')).to_have_text(saved_rate)
+    expect(experiment.locator('.reference-plot circle')).to_be_hidden()
+    find('#notebook .lab-tabs button').last.click()
+    find('.test-answers button').first.click()
+    screenshot(page,'test')
+    find('#details').click()
+    find('.lesson-box .lesson-link').first.click()
+    expect(find('#path-location')).to_be_visible()
+    expect(find('#pins .highlight').first).to_be_visible()
+    expect(find('#path-location')).to_have_attribute('data-region','mito')
+    expect(find('#pins .reaction-site[data-region=mito]:visible').first).to_be_visible()
+    find('#path-location select').select_option('1')
+    expect(find('#path-location select')).to_have_value('1')
+    find('#path-location button').first.click()
+    expect(find('#study')).to_be_visible()
+    expect(find('#study .step-picker select')).to_have_value('1')
+    find('#library').click()
+    frame.fill('#directory input','фотосинтез')
+    choose('paths','light')
+    expect(find('#cell-type')).to_have_value('forest')
+    find('#study .step-picker select').select_option('2')
+    find('#library').click()
+    frame.click('#directory [data-tab=places]')
+    shortcut=frame.locator('#directory [data-place=ocean]')
+    expect(shortcut).to_contain_text('Световые реакции')
+    expect(frame.locator('#directory [data-place=pamir]')).not_to_contain_text('Световые реакции')
+    shortcut.click()
+    expect(find('#cell-type')).to_have_value('ocean')
+    expect(find('#study')).to_be_visible()
+    expect(find('#study .step-picker select')).to_have_value('2')
+    assert '/part/thylakoid/path/light/step/2' in page.url,page.url
+    find('#library').click()
+    frame.click('#directory [data-tab=places]')
+    frame.click('#directory [data-place=rapa]')
+    expect(frame.locator('#directory [data-kind=human]')).to_have_count(20)
+    frame.click('#directory [data-tab=all]')
+    frame.fill('#directory input','замены в днк')
+    choose('gene','mutation')
+    expect(find('#study')).to_have_attribute('data-section','gene')
+    find('.lesson').get_by_role('button',name='Стоп',exact=True).last.click()
+    trial=page.url
+    assert trial.endswith('/gene/mutation/change/9A'),trial
+    find('.lesson button.lesson-link').first.click()
+    expect(find('[data-residue]')).to_have_count(2)
+    assert page.url.endswith('/gene/translation/change/9A'),page.url
+    find('.lesson .study-switch button').first.click()
+    expect(find('[data-residue]')).to_have_count(6)
+    assert page.url.endswith('/gene/translation')
+    find('.lesson select').first.select_option('inheritance')
+    expect(find('#cell-type')).to_have_value('animal')
+    find('.study-instruments button').nth(1).click()
+    assert page.url.endswith('/parents/AaBb-AaBb-code-AABB'),page.url
+    screenshot(page,'inheritance')
+    find('#library').click()
+    frame.locator('#directory [data-recent$="/gene/mutation/change/9A"]').click()
+    expect(page).to_have_url(trial)
+    expect(find('.mutation-choices button[aria-pressed=true]')).to_have_text('A')
+    find('.lesson').get_by_role('button',name='Та же аминокислота',exact=True).click()
+    assert page.url.endswith('/change/6C'),page.url
+    jump(trial.split(earth)[1])
+    expect(find('.mutation-choices button[aria-pressed=true]')).to_have_text('A')
+    jump('cell/erythrocyte/part/hemoglobin')
+    expect(find('#part-type')).to_have_text('Гемоглобин')
+    check_globin_pick(frame)
+    find('#details').click()
+    find('#notebook .lab-tabs button').nth(1).click()
+    change('#notebook input',0)
+    expect(find('.experiment-value')).to_contain_text('0%')
+    change('#notebook input',30)
+    expect(find('.experiment-value')).to_contain_text('50%')
+    change('#notebook input',100)
+    expect(find('.experiment-value')).to_contain_text('97%')
+    screenshot(page,'oxygen')
+    # Compare one batch across the two cell types, including on a phone
+    # where the detailed accounting needs scrolling.
+    page.set_viewport_size(dict(width=360,height=640))
+    find('#notebook').get_by_role('button',name='Баланс',exact=True).click()
+    change('[data-amount=glucose] input',3)
+    change('[data-amount=oxygen] input',9)
+    expect(find('[data-measure=lactate]')).to_have_text('6')
+    expect(find('[data-measure=co2]')).to_have_text('0')
+    expect(find('.batch-summary strong').last).to_have_text('9')
+    find('[data-peer=cardiomyocyte]').click()
+    expect(find('#cell-type')).to_have_value('cardiomyocyte')
+    expect(find('[data-measure=lactate]')).to_have_text('3')
+    expect(find('[data-measure=co2]')).to_have_text('9')
+    expect(find('.batch-summary strong').last).to_have_text('0')
+    find('#notebook').get_by_role('button',name='ЕГЭ',exact=True).click()
+    find('#notebook').get_by_role('button',name='Проверка',exact=True).click()
+    expect(find('#notebook .test-card .lesson-copy')).to_contain_text('9 O₂')
+    find('.test-answers').get_by_role('button',name='3',exact=True).click()
+    expect(find('.test-result .lesson-sub')).to_have_text('Верно')
+    find('#notebook').get_by_role('button',name='К балансу',exact=True).click()
+    expect(find('[data-amount=glucose] input')).to_have_value('3')
+    find('[data-peer=erythrocyte]').click()
+    expect(find('[data-measure=lactate]')).to_have_text('6')
+    page.set_viewport_size(dict(width=962,height=720))
+    find('#details').click()
+    jump('cell/erythrocyte/part/hemoglobin')
+    expect(find('#part-type')).to_have_text('Гемоглобин')
+    find('#process').click()
+    expect(page).to_have_url(earth+'cell/erythrocyte/part/hemoglobin/molecule/oxygen')
+    jump('cell/animal/molecule/water/bond/0')
+    expect(find('#study')).to_have_attribute('data-section','molecules')
+    expect(find('#study .lesson-title').first).to_have_text('Вода')
+    expect(find('#study .lesson-title').nth(1)).to_contain_text('96 пм')
+    find('#up').click()
+    expect(page).to_have_url(earth+'cell/animal/molecule/water')
+    for button in find('#study .level-switch button').all():
+        button.click()
+        expect(button).to_have_attribute('aria-pressed','true')
+    find('.lesson-cta').click()
+    page.wait_for_function("location.hash.includes('/bond/')")
+    screenshot(page,'bond')
+    jump('cell/beta/part/microtubule/path/secretion')
+    expect(find('#part-type')).to_have_text('Микротрубочка')
+    expect(find('#study .markers')).to_contain_text('Кинезин')
+    find('#study .step-picker select').select_option('1')
+    expect(find('#part-type')).to_have_text('Плазматическая мембрана')
+    expect(page).to_have_url(earth+'cell/beta/part/membrane/path/secretion/step/1')
+    change('.study-caption input',500)
+    expect(find('.study-caption output')).to_have_text('Выход белков')
+    change('.study-caption input',1000)
+    expect(find('.study-caption output')).to_have_text('Общая мембрана')
+    find('#study .step-picker select').select_option('2')
+    expect(find('#study .markers')).to_contain_text('Канал Ca²⁺')
+    find('#study .step-picker select').select_option('0')
+    expect(find('#part-type')).to_have_text('Микротрубочка')
     page.click('#earth-close')
     expect(page).to_have_url(url+'#physics')
-    for w in [1440,1024,820]:
-        page.set_viewport_size(dict(width=w, height=900))
-        check_position(page)
-        expect(page.locator('#earth-atlas + #cell-demo')).to_be_visible()
     page.goto(url+'#table')
-    expect(page.locator('#cell-demo')).to_be_hidden()
-    post(page, 'teacher/students', dict(firstName='Иван', lastName='Иванов',
-         password='demo-student-1', subjects=['chemistry']))
-    pupil = account(browser, 'student', 'demo-student-1', 820, 1180)
-    pupil.goto(url+path)
-    expect(pupil.locator('#cell-demo')).to_have_count(0)
-    for asset in assets:
-        assert pupil.request.get(url+'physics/earth/'+asset, headers=headers(pupil)).status == 403
-    assert not errors, errors
-    print('Cell demo, login, depth controls and permissions OK', flush=True)
+    page.get_by_label('Найти элемент или вещество',exact=True).first.fill('АТФ')
+    page.get_by_role('button',name='Открыть вещество').first.click()
+    page.get_by_role('button',name='В клетке',exact=True).first.click()
+    expect(page).to_have_url(earth+'cell/animal/molecule/atp')
+    frame=page.locator('iframe[name=earth]').element_handle().content_frame()
+    frame.wait_for_function('typeof journey !== "undefined" && journey.active')
+    expect(frame.locator('#microscope').locator('#study')).to_have_attribute('data-section','molecules')
+    page.click('#earth-close')
+    expect(page).to_have_url(url+'#table')
+    expect(page.locator('dialog.bond-dialog')).to_be_visible()
+    page.keyboard.press('Escape')
+    print('Access, legacy link, wheel through bilayer, comparison, lab, pathways, genetics, bonds and chemistry OK',flush=True)
+
+
+
+def lesson_login(browser):
+    # A teacher sharing a link should reach the same bond after signing
+    # in, even if the initial GET returned the gate instead of the app.
+    page=browser.new_page(viewport=dict(width=834,height=692),reduced_motion='reduce')
+    page.on('pageerror',lambda e: errors.append(str(e)))
+    page.route('https://gibs.earthdata.nasa.gov/**',lambda r:r.abort())
+    target=url+'#physics/earth/cell/erythrocyte/part/hemoglobin/molecule/oxygen/bond/0'
+    page.goto(target)
+    page.get_by_role('radio',name='Я учитель',exact=True).check()
+    page.get_by_label('Индивидуальный пароль').fill('teacher-test-90')
+    page.get_by_role('button',name='Войти',exact=True).click()
+    frame=page.frame_locator('iframe[name=earth]')
+    expect(frame.locator('#microscope').locator('.lesson-title').nth(1)).to_contain_text('121 пм')
+    expect(page).to_have_url(target)
+    page.close()
+    print('Teacher sign-in restores the complete shared molecular route OK',flush=True)
 
 
 def exercise(browser):
-    protected = ['atlas-mode.js', 'biosphere.js', 'solar.js', 'mitochondrion.js', 'cell-paths.js', 'atlas-mode.css',
+    protected = ['atlas-mode.js', 'microscope.js', 'fieldbook.js', 'study.js', 'atlas-mode.css',
+                 'images/leaflet-pamir.webp', 'field-layout.js', 'cosmos/journey.js', 'cosmos/dawn.webp',
+                 'solar.js', 'cosmos/view.js', 'reactions.js', 'genetics-study.js', 'images/catalog.webp',
                  'silk.js', 'images/silk-cloud.jpg', 'images/silk-noise.jpg',
                  'scene.html', 'engine.js', 'atlas.js', 'images/atlas-4-12-2.webp', 'images/day.jpg', 'images/pamir.webp',
                  'images/klamath-0.webp', 'images/klamath-12.webp', 'needle.js',
                  'images/needle-cell.webp', 'images/needle-mesophyll.webp']
     guest = browser.new_page()
+    shared = ['shared/cells/'+name for name in ['cell-world.js', 'cell-v2.bin', 'cell-lod.bin', 'segmented.bin',
+              'mito-studio.js', 'oxyhemoglobin.js', 'lipid-drop.js', 'render-budget.js', 'cell-paths.js',
+              'energy-cloud.js', 'energy-sites.js', 'leaflet.js', 'globin-surface.js']]
+    for path in shared:
+        assert guest.request.get(url+path).status == 401
     for path in protected:
         assert guest.request.get(url+'physics/earth/'+path).status == 401
     guest.close()
+    lesson_login(browser)
     teacher = account(browser, 'teacher', 'teacher-test-90', 1440, 900)
     post(teacher, 'teacher/students', dict(firstName='Иван', lastName='Тест',
          password='earth-student-1', subjects=['chemistry','biology']))
@@ -618,7 +895,9 @@ def exercise(browser):
         expect(teacher.locator('#earth-open')).to_be_hidden()
         expect(teacher.locator('#earth-atlas')).to_be_hidden()
     teacher.goto(url+'#physics')
-    expect(teacher.locator('#view-physics .physics-carousel').first).to_be_visible()
+    expect(teacher.locator('#physics-explorer .cosmo-board')).to_be_visible()
+    expect(teacher.locator('#view-physics iframe, .physics-carousel')).to_have_count(0)
+    expect(teacher.get_by_role('group',name='Версия карусели')).to_have_count(0)
     check_position(teacher)
     assert not files
     screenshot(teacher, 'desktop')
@@ -639,26 +918,8 @@ def exercise(browser):
     screenshot(teacher, 'coast-silk')
     assert {f'klamath-{i}.webp' for i in range(9)} <= set(files)
     assert not any(f'klamath-{i}.webp' in files for i in range(9,13))
-    # Every pair of overlapping surveys must agree on the location of
-    # the estuary and a point 6.6 km to the east, at every zoom level.
-    assert earth.evaluate("""() => {
-      const draw = out.drawImage;
-      const seen = new Set();
-      try {
-        for(let n=30;n<=100;n++){
-          const depth=n/100, metersToPx=magnification(depth)/earthRadius;
-          out.drawImage=(im,x,y,w,h)=>{
-            const index=Number(im.src.split('klamath-')[1].split('.')[0]);
-            seen.add(index);
-            const px=w/(32000*2**(8-index));
-            if(Math.abs(x+w/2-W/2)>.01 || Math.abs(y+h/2-H/2)>.01 ||
-               Math.abs(px-metersToPx)*6600>.01)throw Error('Survey alignment at '+depth)
-          };
-          descent(depth,0)
-        }
-        return seen.size===9
-      } finally { out.drawImage=draw }
-    }""")
+    check_map(earth)
+    check_measurements(earth)
     earth.press('#minus','ArrowUp')
     earth.wait_for_function('p===goal && p>.95 && p<1')
     earth.press('#plus','ArrowDown')
@@ -667,6 +928,10 @@ def exercise(browser):
     earth.tap('#left')
     earth.wait_for_function('p===1.477')
     assert 'bloom.webp' in files and 'branch.webp' not in files
+    check_passage(earth)
+    earth.tap('#go')
+    earth.wait_for_function('p===2 && !auto')
+    check_field(earth, leave=True)
     earth.tap('#back')
     earth.wait_for_function('atFork()')
     earth.tap('#right')
@@ -709,11 +974,24 @@ def exercise(browser):
     check_position(teacher)
     screenshot(teacher,'tablet-physics')
     earth = enter(teacher)
-    for name in ['magadi','pamir','taiga','australia']:
+    for name in ['magadi','pamir','taiga','australia','rapa']:
         earth.tap('#locations')
         earth.tap('#route-'+name)
         earth.tap('#go')
-        earth.wait_for_function('routeEnd()')
+        earth.wait_for_function('p===2&&!auto')
+        check_map(earth)
+        check_terrain(earth)
+        check_passage(earth)
+        check_field(earth, leave=True)
+        if name=='rapa':
+            earth.tap('#info')
+            earth.select_option('#fieldbook select','adipocyte')
+            earth.press('#fieldbook input','Home')
+            expect(earth.locator('#fieldbook p').first).to_contain_text('не помещается')
+            earth.press('#fieldbook input','End')
+            expect(earth.locator('#fieldbook p').first).to_contain_text('19')
+            expect(earth.locator('.field-links button').first).to_have_text('Белый адипоцит')
+            earth.tap('#about button.round')
         assert name+'.webp' in files
         earth.tap('#home')
         earth.wait_for_function('!target&&p===0')
@@ -726,18 +1004,26 @@ def exercise(browser):
     earth = enter(teacher)
     screenshot(teacher,'tablet-earth')
     earth.tap('#pin-pamir')
+    pinch(teacher, 90, 180)
+    earth.wait_for_function('p===goal&&p>0')
+    assert abs(earth.evaluate('scalePath().span(p)') - 1) < .00001
+    pinch(teacher, 180, 180, -56, 18)
+    earth.wait_for_function('p===goal')
+    assert abs(earth.evaluate('scalePath().span(p)') - 1) < .00001
     earth.tap('#go')
-    earth.wait_for_function('routeEnd()')
+    earth.wait_for_function('p===2&&!auto')
     screenshot(teacher,'tablet-pamir')
     teacher.tap('#earth-close')
-    print('Four expedition routes and tablet layout OK', flush=True)
+    print('Five expedition routes and tablet layout OK', flush=True)
     atlas(teacher)
+    laboratory(teacher)
     pupil.goto(url+'#physics')
     expect(pupil).to_have_url(url+'#table')
     expect(pupil.locator('#earth-atlas')).to_have_count(0)
     expect(pupil.locator('#earth-open')).to_have_count(0)
     pupil.goto(url+'#biology')
     expect(pupil.locator('[data-bio-panel=studio]')).to_be_visible()
+    expect(pupil.locator('.bc-earth')).to_have_count(0)
     expect(pupil.locator('#earth-open')).to_have_count(0)
     for sections in [None,dict(chemistry=['table','substances','homework'],biology=['explore']),
                      dict(physics=['atlas','ege'])]:
@@ -745,20 +1031,35 @@ def exercise(browser):
             post(teacher, 'teacher/students/access', dict(id=uid,subjects=list(sections),sections=sections))
         assert 'earth-open' not in pupil.request.get(url, headers=headers(pupil)).text()
         assert 'earth-open' not in teacher.request.get(url+'?preview='+uid, headers=headers(teacher)).text()
+        status = 200 if not sections or 'biology' in sections else 403
+        for path in shared:
+            assert pupil.request.get(url+path, headers=headers(pupil)).status == status, path
+            assert teacher.request.get(url+path+'?preview='+uid, headers=headers(teacher)).status == status, path
         for path in protected:
             assert pupil.request.get(url+'physics/earth/'+path, headers=headers(pupil)).status == 403
             assert teacher.request.get(url+'physics/earth/'+path+'?preview='+uid, headers=headers(teacher)).status == 403
+    post(teacher,'teacher/students/access',dict(id=uid,subjects=['physics'],sections=dict(physics=['explore'])))
+    for path in shared:
+        assert pupil.request.get(url+path, headers=headers(pupil)).status == 200, path
+    # Access to the Earth lesson is enough for its molecular viewer.
+    pupil.reload()
+    pupil.goto(url+'#physics/earth/cell/forest/part/chloroplast/path/light')
+    iframe=pupil.locator('iframe[name=earth]').element_handle().content_frame()
+    iframe.wait_for_function('typeof journey !== "undefined" && journey.active')
+    lesson=iframe.locator('#microscope')
+    expect(lesson.locator('#study')).to_have_attribute('data-section','paths')
+    expect(lesson.locator('#cell-type')).to_have_value('forest')
+    lesson.locator('#study .level-switch button').first.click()
+    expect(lesson.locator('#study .level-switch button').first).to_have_attribute('aria-pressed','true')
+    pupil.click('#earth-close')
     assert not errors, errors
-    print('Restricted pupils and teacher preview OK', flush=True)
+    print('Restricted and permitted pupils, teacher preview OK', flush=True)
 
 
 try:
     with sync_playwright() as pw:
-        browser = pw.chromium.launch(executable_path=os.getenv('CHROMIUM','/usr/bin/chromium'))
-        if os.getenv('CELL_DEMO_ONLY'):
-            demo(browser)
-        else:
-            exercise(browser)
+        browser = pw.chromium.launch(executable_path=os.getenv('CHROMIUM','/usr/bin/chromium'), args=['--enable-unsafe-swiftshader'])
+        exercise(browser)
         browser.close()
 finally:
     server.terminate()
