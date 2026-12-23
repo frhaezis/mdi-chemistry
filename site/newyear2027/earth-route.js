@@ -3,6 +3,8 @@
  if(!new URLSearchParams(location.search).has('newyear')||parent===window)return;
  let busy=false;
  let arrived=false;
+ let resume=false;
+ window.earthHolidayQuiz=()=>{if(arrived)report('ny-scroll');};
  function report(type){parent.postMessage({type},location.origin);}
  function until(condition,limit=150000){
   return new Promise((resolve,reject)=>{
@@ -18,7 +20,9 @@
  addEventListener('message',async event=>{
   if(event.origin!==location.origin||event.source!==parent)return;
   if(event.data?.type==='ny-pause'){
-   document.documentElement.style.visibility=event.data.active?'hidden':'';
+   const play=document.getElementById('microscope')?.shadowRoot?.querySelector('#play');
+   if(event.data.active&&play?.textContent==='Ⅱ'){resume=true;play.click();}
+   else if(!event.data.active&&resume&&play){resume=false;play.click();}
    return;
   }
   if(event.data?.type!=='ny-ride'||busy)return;

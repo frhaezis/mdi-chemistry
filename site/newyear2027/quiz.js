@@ -87,6 +87,8 @@ function render(){
  stage.replaceChildren();controls.replaceChildren();
  const playing=state.phase!=='earth';
  document.body.classList.toggle('playing',playing);
+ document.body.classList.toggle('at-chloroplast',reached&&!playing);
+ earth.inert=playing||!reached;
  earth.contentWindow?.postMessage({type:'ny-pause',active:playing},location.origin);
  back.hidden=!playing||host;
  hostLink.hidden=host;
@@ -94,14 +96,11 @@ function render(){
   if(host){element(stage,'h1','Квиз · Пульт');button(stage,'Открыть свиток',()=>commit({phase:state.warm===5?'board':'warm',reveal:false}));contentControls(stage);return;}
   if(!earth.src)earth.src='../physics/earth/scene.html?newyear=1';
   earth.hidden=false;
-  if(travelling){stage.className='';return;}
+  if(travelling||reached){stage.className='';return;}
   stage.className='intro';
   element(stage,'h1','С Новым 2027 годом!');
   element(stage,'p','Кламат → секвойя → хлоропласт → комплекс b₆f','status');
-  button(stage,reached?'Открыть свиток квиза':'Отправиться к хлоропласту',()=>{
-   if(reached)commit({phase:state.warm===5?'board':'warm',reveal:false});
-   else {travelling=true;requestRide();render();}
-  });
+  button(stage,'Отправиться к хлоропласту',()=>{travelling=true;requestRide();render();});
   return;
  }
  stage.className='';
@@ -146,6 +145,7 @@ addEventListener('storage',e=>{if(e.key===key&&e.newValue){
 }});
 addEventListener('message',e=>{
  if(e.origin!==location.origin||e.source!==earth.contentWindow)return;
+ if(e.data?.type==='ny-scroll'&&reached&&state.phase==='earth')commit({phase:state.warm===5?'board':'warm'});
  if(e.data?.type==='ny-arrived'){reached=true;travelling=false;render();}
  if(e.data?.type==='ny-failed'){travelling=false;render();element(stage,'p','Маршрут не загрузился. Повторите запуск.','status');}
 });
