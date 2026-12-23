@@ -1,0 +1,152 @@
+'use strict';
+const stage=document.getElementById('stage');
+const controls=document.getElementById('controls');
+const earth=document.getElementById('earth');
+const back=document.getElementById('back');
+const host=new URLSearchParams(location.search).has('host');
+const hostLink=document.getElementById('hostLink');
+const radio=document.getElementById('radio');
+const radioToggle=document.getElementById('radioToggle');
+const radioPlayer=document.getElementById('radioPlayer');
+radio.hidden=host;
+radioToggle.onclick=()=>{
+ const open=radio.classList.toggle('expanded');
+ radioToggle.setAttribute('aria-expanded',String(open));
+ radioPlayer.setAttribute('aria-hidden',String(!open));
+ radioPlayer.tabIndex=open?0:-1;
+};
+const key='ny2027-plant-quiz-v1';
+const initial=()=>({phase:'earth',warm:0,current:null,reveal:false,used:[],awarded:0});
+let state=initial();
+try{state=JSON.parse(localStorage.getItem(key))||state}catch{}
+let reached=false;
+let travelling=false;
+function requestRide(){earth.contentWindow?.postMessage({type:'ny-ride'},location.origin);}
+earth.addEventListener('load',()=>{if(travelling)requestRide();});
+let recording;
+let stopAudio;
+const audio=new Audio();
+const clips=new Map();
+const categories=['Кино наоборот','Угадай мелодию','Новый год в мире','Новогодний реквизит','Чёрный ящик'];
+const symbols=['🫙','⑂','🔷','🎵','🕶️'];
+const notes=[
+ 'Вода в термосе медленнее меняет температуру благодаря теплоизоляции.',
+ 'Зубцы камертона колеблются с заданной частотой.',
+ 'Зеркала многократно отражают одни и те же фрагменты.',
+ 'Маятник задаёт темп регулярными щелчками.',
+ 'Линзы подавляют часть поляризованного отражённого света.'
+];
+const worldNotes=['В Великом Устюге находится резиденция российского Деда Мороза.','В традиции первого гостя уголь символизирует тепло в доме.','Красный цвет традиционно ассоциируется с удачей.','Под каждый удар часов съедают по одной виноградине.','Прыжок символизирует вступление в новый год.'];
+function element(parent,tag,value,cls){
+ const node=document.createElement(tag);
+ if(value!==undefined)node.textContent=value;
+ if(cls)node.className=cls;
+ parent.append(node);
+ return node;
+}
+function button(parent,label,action,disabled=false){
+ const node=element(parent,'button',label);
+ node.type='button';node.disabled=disabled;node.onclick=action;return node;
+}
+function commit(update){
+ const previous=state.current;
+ state={...state,...update};
+ localStorage.setItem(key,JSON.stringify(state));
+ if(previous!==state.current||state.reveal||state.phase==='earth')audio.pause();
+ render();
+}
+function play(name){
+ clearTimeout(stopAudio);
+ const src=clips.get(name)||new URL('clips/'+name,location.href).href;
+ audio.src=src;
+ audio.play().then(()=>{stopAudio=setTimeout(()=>audio.pause(),10000)}).catch(()=>{
+  if(recording)recording.textContent='Фрагмент недоступен. Загрузите файл '+name+' и нажмите «Воспроизвести».';
+ });
+}
+function openQuestion(i){
+ if(state.phase!=='board'||state.current!==null||state.used.includes(i))return;
+ commit({current:i,reveal:false});
+ const name=window.quizQuestions[i][2];
+ if(name)play(name);
+}
+function advance(amount=0){
+ if(!state.reveal)return;
+ if(state.phase==='warm'){
+  const warm=state.warm+1;
+  commit({warm,phase:warm===5?'board':'warm',reveal:false});
+ }else if(state.current!==null){
+  commit({used:[...state.used,state.current],current:null,reveal:false,awarded:state.awarded+amount});
+ }
+}
+function contentControls(parent){
+ element(parent,'p','Файлы музыкальных фрагментов 01.mp3–05.mp3');
+ const input=element(parent,'input');input.type='file';input.multiple=true;input.accept='audio/*';
+ input.onchange=()=>{for(const file of input.files){if(clips.has(file.name))URL.revokeObjectURL(clips.get(file.name));clips.set(file.name,URL.createObjectURL(file));}input.title='Загружено: '+clips.size;};
+}
+function render(){
+ stage.replaceChildren();controls.replaceChildren();
+ const playing=state.phase!=='earth';
+ document.body.classList.toggle('playing',playing);
+ earth.contentWindow?.postMessage({type:'ny-pause',active:playing},location.origin);
+ back.hidden=!playing||host;
+ hostLink.hidden=host;
+ if(!playing){
+  if(host){element(stage,'h1','Квиз · Пульт');button(stage,'Открыть свиток',()=>commit({phase:state.warm===5?'board':'warm',reveal:false}));contentControls(stage);return;}
+  if(!earth.src)earth.src='../physics/earth/scene.html?newyear=1';
+  earth.hidden=false;
+  if(travelling){stage.className='';return;}
+  stage.className='intro';
+  element(stage,'h1','С Новым 2027 годом!');
+  element(stage,'p','Кламат → секвойя → хлоропласт → комплекс b₆f','status');
+  button(stage,reached?'Открыть свиток квиза':'Отправиться к хлоропласту',()=>{
+   if(reached)commit({phase:state.warm===5?'board':'warm',reveal:false});
+   else {travelling=true;requestRide();render();}
+  });
+  return;
+ }
+ stage.className='';
+ if(!host&&!earth.src){earth.src='../physics/earth/scene.html?newyear=1';earth.hidden=false;}
+ if(state.phase==='board'&&state.current===null){
+  element(stage,'h1','Новогодний квиз');
+  const grid=element(stage,'div',undefined,'board');
+  for(const name of categories)element(grid,'strong',name);
+  for(let row=0;row<5;row++)for(let col=0;col<5;col++){
+   const i=5+col*5+row;
+   button(grid,state.used.includes(i)?'—':(row+1)*100,()=>openQuestion(i),state.used.includes(i));
+  }
+  element(stage,'p','Выдано '+state.awarded+' ФК','status');
+ }else{
+  const warm=state.phase==='warm',i=warm?state.warm:state.current;
+  const [question,answer,clip]=window.quizQuestions[i];
+  const cat=warm?-1:Math.floor((i-5)/5);
+  const amount=warm?0:((i-5)%5+1)*100;
+  const heading=element(stage,'h1');
+  if(warm){element(heading,'span','❄','snow');heading.append(' Разминка '+(i+1)+' / 5');}
+  else heading.textContent=categories[cat]+' · '+amount+' ФК';
+  if(cat===4)element(stage,'div',state.reveal?symbols[i-25]:'📦','chest'+(state.reveal?' open':''));
+  element(stage,'h2',question);
+  if(state.reveal||host)element(stage,'h2',answer,host&&!state.reveal?'host':'answer');
+  if((state.reveal||host)&&(cat===2||cat===4))element(stage,'p',cat===2?worldNotes[i-15]:notes[i-25]);
+  if(clip){recording=element(stage,'p','♫','status');button(controls,'Воспроизвести',()=>play(clip));}
+  if(!state.reveal)button(controls,'Раскрыть ответ',()=>commit({reveal:true}));
+  else if(warm)button(controls,i===4?'Открыть поле':'Следующее задание',()=>advance());
+  else {
+   button(controls,'Верно · выдать '+amount+' ФК',()=>advance(amount));
+   button(controls,'Без награды · к полю',()=>advance());
+  }
+ }
+ if(host){contentControls(stage);button(controls,'К тилакоиду',()=>commit({phase:'earth'}));}
+}
+back.onclick=()=>commit({phase:'earth'});
+addEventListener('storage',e=>{if(e.key===key&&e.newValue){
+ const next=JSON.parse(e.newValue);
+ const name=next.current!==state.current&&next.current!==null&&!next.reveal?window.quizQuestions[next.current][2]:null;
+ if(next.current!==state.current||next.reveal||next.phase==='earth')audio.pause();
+ state=next;render();if(name&&!host)play(name);
+}});
+addEventListener('message',e=>{
+ if(e.origin!==location.origin||e.source!==earth.contentWindow)return;
+ if(e.data?.type==='ny-arrived'){reached=true;travelling=false;render();}
+ if(e.data?.type==='ny-failed'){travelling=false;render();element(stage,'p','Маршрут не загрузился. Повторите запуск.','status');}
+});
+render();
