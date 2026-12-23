@@ -289,3 +289,6 @@ select.am-status{background:var(--panel);border:1px solid var(--line);border-rad
   .chemistry-study-actions:has(.am-link) .discovery-trigger{grid-column:3;grid-row:1}
   .chemistry-study-actions:has(.am-link) .lab-launch:last-child{grid-column:2/-1}
 }
+
+.holiday-earth{display:inline-flex;align-items:center;text-decoration:none}
+@media(max-width:720px){.holiday-earth{position:fixed;right:.7rem;bottom:.7rem;z-index:5;width:2.5rem;height:2.5rem;justify-content:center;padding:0}.holiday-earth span{display:none}}
