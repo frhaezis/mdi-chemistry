@@ -300,7 +300,7 @@ export function application(assets,catalog){
           return Response.redirect(link,302);
         }
         if(path==='/about'&&allowed.includes('chemistry'))return Response.redirect(new URL('/about/',url),308);
-        const assetPath=home?'/index.html':path==='/about/'?'/about/index.html':path;
+        const assetPath=home?'/index.html':path==='/about/'?'/about/index.html':path==='/newyear2027/'?'/newyear2027/index.html':path;
         const subject=requiredSubject(path==='/about'?'/about/':assetPath);
         if(subject&&!allowed.includes(subject))return fail('Доступ к предмету не открыт.',403);
         if(intro(user)&&!home&&!/^\/(?:icon\.svg|biology-specimens\.webp|art\/brand\/biology\.webp|(?:style|laboratory|explorers|discovery|biology-intro)\.css|(?:journal|reports-ui|discovery|substance-ui|explorer-ui|biology-(?:intro|taxonomy|oge-living|observations|living-cases|field-guide))\.js)$/.test(path))return fail('Этот материал пока закрыт.',403);
