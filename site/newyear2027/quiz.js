@@ -20,6 +20,7 @@ const initial=()=>({phase:'earth',warm:0,current:null,reveal:false,used:[],award
 let state=initial();
 try{state=JSON.parse(localStorage.getItem(key))||state}catch{}
 let reached=false;
+let scrollOpened=false;
 let travelling=false;
 function requestRide(){earth.contentWindow?.postMessage({type:'ny-ride'},location.origin);}
 earth.addEventListener('load',()=>{if(travelling)requestRide();});
@@ -85,7 +86,7 @@ function contentControls(parent){
 }
 function render(){
  stage.replaceChildren();controls.replaceChildren();
- const playing=state.phase!=='earth';
+ const playing=state.phase!=='earth'&&(host||scrollOpened);
  document.body.classList.toggle('playing',playing);
  document.body.classList.toggle('at-chloroplast',reached&&!playing);
  earth.inert=playing||!reached;
@@ -136,16 +137,19 @@ function render(){
  }
  if(host){contentControls(stage);button(controls,'К тилакоиду',()=>commit({phase:'earth'}));}
 }
-back.onclick=()=>commit({phase:'earth'});
+back.onclick=()=>{scrollOpened=false;commit({phase:'earth'});};
 addEventListener('storage',e=>{if(e.key===key&&e.newValue){
  const next=JSON.parse(e.newValue);
  const name=next.current!==state.current&&next.current!==null&&!next.reveal?window.quizQuestions[next.current][2]:null;
  if(next.current!==state.current||next.reveal||next.phase==='earth')audio.pause();
- state=next;render();if(name&&!host)play(name);
+ state=next;if(next.phase==='earth')scrollOpened=false;render();if(name&&!host&&scrollOpened)play(name);
 }});
 addEventListener('message',e=>{
  if(e.origin!==location.origin||e.source!==earth.contentWindow)return;
- if(e.data?.type==='ny-scroll'&&reached&&state.phase==='earth')commit({phase:state.warm===5?'board':'warm'});
+ if(e.data?.type==='ny-scroll'&&reached){
+  scrollOpened=true;
+  commit({phase:state.warm===5?'board':'warm'});
+ }
  if(e.data?.type==='ny-arrived'){reached=true;travelling=false;render();}
  if(e.data?.type==='ny-failed'){travelling=false;render();element(stage,'p','Маршрут не загрузился. Повторите запуск.','status');}
 });

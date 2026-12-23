@@ -17,6 +17,8 @@
    check();
   });
  }
+ function scope(){return document.getElementById('microscope')?.shadowRoot;}
+ function hold(ms){return new Promise(resolve=>setTimeout(resolve,matchMedia('(prefers-reduced-motion: reduce)').matches?120:ms));}
  addEventListener('message',async event=>{
   if(event.origin!==location.origin||event.source!==parent)return;
   if(event.data?.type==='ny-pause'){
@@ -34,8 +36,22 @@
    await until(()=>side===1&&p>=1);
    fly(routeMax());
    await until(()=>routeEnd());
-   await journey.visit({cell:'forest',part:'thylakoid',path:'light',step:2});
-   arrived=document.getElementById('waiting').dataset.state!=='failure';
+   await until(()=>journey.active,15000);
+   await journey.visit({cell:'forest',part:'chloroplast'});
+   await until(()=>scope()?.querySelector('#part-type')?.textContent.includes('Хлоропласт'),15000);
+   await hold(950);
+   for(let step=0;step<3;step++){
+    scope()?.querySelector('#plus')?.click();
+    await hold(140);
+   }
+   await journey.visit({cell:'forest',part:'chloroplast',path:'light',step:0});
+   await until(()=>scope()?.querySelector('.enzyme-pin'),15000);
+   await hold(1300);
+   const b6f=[...scope().querySelectorAll('button.enzyme-pin')].find(button=>button.textContent.trim()==='b₆f');
+   if(!b6f)throw new Error('В модели ФЭТЦ отсутствует комплекс b₆f');
+   b6f.click();
+   await until(()=>scope()?.querySelector('.holiday-scroll'),15000);
+   arrived=true;
    report(arrived?'ny-arrived':'ny-failed');
   }catch(error){console.error(error);report('ny-failed');}
   finally{busy=false;}
