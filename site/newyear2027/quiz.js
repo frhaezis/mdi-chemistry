@@ -437,15 +437,16 @@ function renderTalks(){
    const page=state.talkSlide??1;
    const total=state.talkPages?.[state.talkDeck]??0;
    button(controls,'Предыдущий слайд',()=>commit({talkSlide:page-1},true),page<=1||!total);
-   element(controls,'span',total?'Слайд '+page+' / '+total:'Загрузите PDF на экране зала');
+   element(controls,'span',total?'Слайд '+page+' / '+total:'Показ с Google Диска. Управление слайдами с пульта доступно для PDF.');
    button(controls,'Следующий слайд',()=>commit({talkSlide:page+1},true),!total||page>=total);
   }
   button(controls,'Выйти на орбиту',()=>commit({ride:Date.now(),destination:'orbit',phase:'earth',finale:0},true));
  }else if(state.destination==='talks'&&talks[state.talkDeck]){
   const deck=state.talkDeck;
-  const [title]=talks[deck];
+  const [title,id]=talks[deck];
+  stage.replaceChildren();
+  stage.className='talk-show';
   if(slideLibrary?.count(deck)){
-   stage.className='talk-show';
    const surface=element(stage,'div',undefined,'talk-slide');
    surface.setAttribute('role','img');
    surface.setAttribute('aria-label',title+' · слайд '+(state.talkSlide??1));
@@ -453,12 +454,21 @@ function renderTalks(){
     if(surface.isConnected)surface.textContent='Не удалось показать слайд.';
    });
   }else{
-   stage.classList.remove('contest-intro');
-   element(stage,'h2',title);
-   const label=element(stage,'label','Выбрать PDF презентации');
+   const frame=element(stage,'iframe',undefined,'talk-drive-frame');
+   frame.title=title;
+   frame.src='https://drive.google.com/file/d/'+id+'/preview';
+   frame.allowFullscreen=true;
+   frame.referrerPolicy='no-referrer';
+   const fallback=element(stage,'details',undefined,'talk-source-options');
+   element(fallback,'summary','Файл презентации');
+   const direct=element(fallback,'a','Открыть на Google Диске');
+   direct.href='https://drive.google.com/file/d/'+id+'/view';
+   direct.target='_blank';
+   direct.rel='noopener noreferrer';
+   const label=element(fallback,'label','Загрузить PDF для управления с пульта');
    const upload=element(label,'input');
    upload.type='file';upload.accept='application/pdf,.pdf';
-   const notice=element(stage,'p','');
+   const notice=element(fallback,'p','');
    notice.setAttribute('role','status');
    upload.onchange=async()=>{
     const file=upload.files[0];

@@ -249,3 +249,12 @@ body.projector .contest-scroll.translation-scroll {text-align:left;padding-block
 .translation-host .translation-phrase {font-size:clamp(1.2rem,3vw,2.35rem)}
 .translation-host .translation-terms,.quiz-preview .translation-terms {justify-content:center}
 .quiz-preview .translation-terms li {font-size:.875rem}
+
+.talk-drive-frame {width:100%;height:100%;border:0;background:#111925}
+.talk-source-options {
+ position:absolute;z-index:1;right:.4rem;bottom:.4rem;
+ max-width:min(24rem,85vw);padding:.45rem .65rem;color:#ffe0a0;
+ background:#111925ee;border-radius:.45rem;text-align:left;font-size:.8rem
+}
+.talk-source-options summary {cursor:pointer}
+.talk-source-options label,.talk-source-options a,.talk-source-options input {display:block;margin:.5rem 0}
