@@ -123,11 +123,14 @@ body.projector .contest-intro {width:min(90vw,1320px);padding-block:clamp(3.5rem
 .host-reset {grid-column:1;justify-self:start}
 
 .box-art {
- display:block;width:min(78vw,35vh,27rem);aspect-ratio:1;object-fit:contain;
+ display:grid;place-items:stretch;width:min(78vw,35vh,27rem);aspect-ratio:1;overflow:hidden;
  margin:.75rem auto;border:1px solid #634328;border-radius:.45rem;
  box-shadow:0 .4rem 1.4rem #492b2240;background:#121720;
 }
-.box-art.revealed {animation:box-reveal .55s ease-out both}
+.box-art img {grid-area:1/1;width:100%;height:100%;object-fit:contain}
+.box-art.revealed .box-object {animation:box-reveal .5s .42s ease-out both}
+.box-opening {z-index:1;animation:open-box-away .24s .55s ease-out forwards}
+@keyframes open-box-away {to{opacity:0}}
 @keyframes box-reveal {from{opacity:0;transform:translateY(.7rem) scale(.96)}}
-@media(prefers-reduced-motion:reduce){.box-art.revealed{animation:none}}
+@media(prefers-reduced-motion:reduce){.box-art.revealed .box-object{animation:none}.box-opening{display:none}}
 @media(prefers-reduced-motion:no-preference){.contest-scroll .snow{animation:rotate 18s linear infinite}}

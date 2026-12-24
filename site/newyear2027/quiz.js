@@ -281,7 +281,13 @@ function render(){
   else heading.textContent=categories[cat]+' · '+amount+' ФК';
   element(stage,'h2',question);
   if(cat===4&&!host){
-   const image=element(stage,'img',undefined,'box-art'+(state.reveal?' revealed':''));
+   const display=element(stage,'figure',undefined,'box-art'+(state.reveal?' revealed':''));
+   if(state.reveal){
+    const opened=element(display,'img',undefined,'box-opening');
+    opened.src='quiz-art/open-box.webp';
+    opened.alt='';
+   }
+   const image=element(display,'img',undefined,'box-object');
    image.src='quiz-art/'+(state.reveal?boxImages[i-25]:'closed-box')+'.webp';
    image.alt=state.reveal?answer:'Закрытый чёрный ящик';
   }
