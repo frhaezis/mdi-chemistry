@@ -20,3 +20,8 @@ body:not(.playing) .intro h1{font-size:clamp(1.65rem,4vw,3rem);margin:.1em 0}
 @keyframes open-letter{from{transform:translateY(12vh) scale(.7) rotateX(-20deg);opacity:0}to{transform:none;opacity:1}}
 @keyframes send-letter{to{transform:translateX(-22vw) translateY(-5vh) scale(.75);opacity:0}}
 @media(prefers-reduced-motion:reduce){.finale-envelope,.finale-envelope.depart,.finale-greeting{animation:none}}
+.projector nav{display:none}
+body.projector:not(.playing) .intro{background:none;border:0;box-shadow:none;padding:0;bottom:15vh;pointer-events:none}
+body.projector:not(.playing) .intro h1{font-size:clamp(1.7rem,5vw,4.6rem);color:#ffe7ad;letter-spacing:.025em;text-shadow:0 2px 6px #000,0 0 34px #ffbd5b55;animation:orbit-greeting 19s ease-in-out infinite both}
+@keyframes orbit-greeting{0%,100%{opacity:0;transform:translateY(.45em)}19%,60%{opacity:1;transform:none}77%{opacity:0;transform:translateY(-.3em)}}
+@media(prefers-reduced-motion:reduce){body.projector:not(.playing) .intro h1{animation:none}}

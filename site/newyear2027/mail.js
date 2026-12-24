@@ -18,7 +18,8 @@ form.addEventListener('submit',async event=>{
   const result=await response.json();
   if(!response.ok)throw new Error(result.error||'Письмо не отправилось.');
   form.hidden=true;
-  statusLine.textContent='Письмо принято. Откроем его в финале!';
+  document.getElementById('mailHint').hidden=true;
+  statusLine.textContent='Письмо отправлено!';
  }catch(error){statusLine.textContent=error.message==='Failed to fetch'?'Нет связи. Попробуйте отправить письмо ещё раз.':error.message;}
  finally{submit.disabled=false;}
 });

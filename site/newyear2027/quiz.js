@@ -2,9 +2,8 @@
 const stage=document.getElementById('stage');
 const controls=document.getElementById('controls');
 const earth=document.getElementById('earth');
-const back=document.getElementById('back');
 const host=new URLSearchParams(location.search).has('host');
-const hostLink=document.getElementById('hostLink');
+document.body.classList.toggle('projector',!host);
 const radio=document.getElementById('radio');
 const radioToggle=document.getElementById('radioToggle');
 const radioPlayer=document.getElementById('radioPlayer');
@@ -139,7 +138,6 @@ function renderFinale(){
  stage.replaceChildren();
  stage.className='finale';
  controls.replaceChildren();
- back.hidden=true;
  document.body.classList.remove('playing','at-chloroplast');
  document.body.classList.add('in-finale');
  earth.src='../physics/earth/scene.html?newyear=1&finale='+finaleView;
@@ -168,17 +166,14 @@ function render(){
  document.body.classList.toggle('at-chloroplast',reached&&!playing);
  earth.inert=playing||!reached;
  earth.contentWindow?.postMessage({type:'ny-pause',active:playing},location.origin);
- back.hidden=!playing||host;
- hostLink.hidden=host;
  if(!playing){
-  if(host){element(stage,'h1','Квиз · Пульт');button(stage,'Открыть свиток',()=>commit({phase:state.warm===5?'board':'warm',reveal:false}));contentControls(stage);return;}
+  if(host){element(stage,'h1','Квиз · Пульт');button(stage,'Запустить перелёт к хлоропласту',()=>{try{localStorage.setItem(key+'-ride',String(Date.now()));}catch{};finaleStatus.textContent='Команда отправлена на экран зала.';});contentControls(stage);return;}
   if(!earth.src)earth.src='../physics/earth/scene.html?newyear=1';
   earth.hidden=false;
   if(travelling||reached){stage.className='';return;}
   stage.className='intro';
   element(stage,'h1','С Новым 2027 годом!');
-  element(stage,'p','Кламат → секвойя → хлоропласт → комплекс b₆f','status');
-  button(stage,'Отправиться к хлоропласту',()=>{travelling=true;requestRide();render();});
+
   return;
  }
  stage.className='';
@@ -214,8 +209,12 @@ function render(){
  }
  if(host){contentControls(stage);button(controls,'К тилакоиду',()=>commit({phase:'earth'}));}
 }
-back.onclick=()=>{scrollOpened=false;commit({phase:'earth'});};
-addEventListener('storage',e=>{if(e.key===key&&e.newValue){
+addEventListener('storage',e=>{
+ if(e.key===key+'-ride'&&!host&&!state.finale&&!reached&&!travelling){
+  travelling=true;requestRide();render();return;
+ }
+ if(e.key===key+'-flight-error'&&host)finaleStatus.textContent='Маршрут не загрузился. Повторите запуск.';
+ if(e.key===key&&e.newValue){
  const next=JSON.parse(e.newValue);
  const name=next.current!==state.current&&next.current!==null&&!next.reveal?window.quizQuestions[next.current][2]:null;
  if(next.current!==state.current||next.reveal||next.phase==='earth')audio.pause();
@@ -229,6 +228,6 @@ addEventListener('message',e=>{
   commit({phase:state.warm===5?'board':'warm'});
  }
  if(e.data?.type==='ny-arrived'){reached=true;travelling=false;render();}
- if(e.data?.type==='ny-failed'){travelling=false;render();element(stage,'p','Маршрут не загрузился. Повторите запуск.','status');}
+ if(e.data?.type==='ny-failed'){travelling=false;render();localStorage.setItem(key+'-flight-error',String(Date.now()));}
 });
 render();
