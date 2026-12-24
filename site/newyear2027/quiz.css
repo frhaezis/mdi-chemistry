@@ -207,3 +207,9 @@ body:not(.projector) #finaleStatus:not(:empty) {display:block;margin-top:.7rem}
 .preview-question p {font-weight:600;color:#ffe0a0;margin:.35rem 0}
 .offline-dialog div {display:flex;flex-wrap:wrap;gap:.5rem}
 .offline-dialog progress {width:100%;margin-bottom:.75rem}
+
+.talk-list {display:grid;gap:.45rem;max-width:760px;margin:auto;text-align:left}
+.talk-list>div {display:grid;grid-template-columns:1fr auto;align-items:center;gap:.55rem}
+.talk-show iframe {display:block;width:100%;height:min(68dvh,780px);border:0;background:#131a24}
+body.projector .contest-scroll.talk-show {padding-block:1.15rem;animation:none}
+.talk-show h2 {font-size:clamp(1.05rem,2vw,2.1rem)}

@@ -213,16 +213,17 @@ export function createMicroscope(host,links){
   scroll.pending=clamp(scroll.pending+delta,Number(range.min)-depth,Number(range.max)-depth)
  }
  function holidayLens(stop){
-  if(!ready||loading||!visible||state.cell!=='forest')return;
+  if(!ready||loading||!visible||!['forest','ocean'].includes(state.cell))return;
+  const organelle=state.cell==='forest'?'chloroplast':'thylakoid';
   if(mode()==='living'){
-   const pin=scene.labels.list.find(d=>d.part==='chloroplast');
+   const pin=scene.labels.list.find(d=>d.part===organelle);
    return {
     zoom:Math.exp(depth*.77),limit:Math.exp((stop==='channel'?entry-1.73:entry+.38)*.77),
     magnify:log=>magnify(log/.77,depth<gate?pin?.x:undefined,depth<gate?pin?.y:undefined),
-    enter:()=>openPart('chloroplast',pin,true)
+    enter:()=>openPart(organelle,pin,true)
    }
   }
-  if(mode()==='studio'&&state.part==='chloroplast')return {
+  if(mode()==='studio'&&state.part===organelle)return {
    zoom:studio.zoomFactor,limit:Math.max(studio.zoomFactor,studio.zoomFactor*studio.field/115),
    magnify:log=>studio.zoom(log),
    enter:()=>{if(studio.energy()){advance(undefined,undefined,true);return true}return false}

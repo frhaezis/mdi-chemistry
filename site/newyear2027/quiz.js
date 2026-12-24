@@ -33,6 +33,14 @@ let recording;
 let stopAudio;
 const audio=new Audio();
 const clips=new Map();
+const talks=[
+ ['Мандарины как основа мировой экономики','1Zm6tupLhjwHEA-cRd8CzBgGVefgkOU-m'],
+ ['Оливье — блюдо или философия жизни?','1BzmGAI01uNdx9YfwT8TnZVpzAoQBPRrU'],
+ ['Бизнес-план по продаже снега зимой','1QPEYoEZ0__bc4lmED-bCv_xoy5LxRFol'],
+ ['Секретная жизнь лаборатории на каникулах','1wB1ml6ojnKwXiMNdPq3oofO2lP_5Tisj'],
+ ['Снеговики и проблема глобального потепления','1Qjob2riVjAvWrGUCg0J2NXdbaLE_pBWM']
+];
+let talkIntro=false;
 const categories=['Кино наоборот','Угадай мелодию','Новый год в мире','Новогодний реквизит','Чёрный ящик'];
 const boxImages=['dewar','tuning-fork','kaleidoscope','metronome','polarized-glasses'];
 const notes=[
@@ -68,11 +76,11 @@ function acceptControl(next){
   const destination=state.destination??'flight';
   const resetScene=travelling||previous.finale||!earth.src;
   reached=false;
-  scrollIntro=false;
+  scrollIntro=talkIntro=false;
   scrollOpened=destination==='quiz';
-  travelling=destination==='flight'||destination==='molecule';
+  travelling=['flight','molecule','cyanobacteria'].includes(destination);
   const scene='../physics/earth/scene.html?newyear=1&ride='+state.ride;
-  if(destination!=='quiz'||resetScene)earth.src=scene;
+  if(!['quiz','talks'].includes(destination)||resetScene)earth.src=scene;
  }
  if(!state.finale&&finaleView){
   clearTimeout(letterTimer);
@@ -208,6 +216,7 @@ if(host){
    if(version<0)await syncControl();
    const update={ride:Date.now(),destination,finale:0,
     phase:destination==='quiz'?(state.warm===5?'board':'warm'):'earth'};
+   if(destination==='talks')update.talkDeck=-1;
    if(await commit(update,true))finaleStatus.textContent='Команда отправлена на экран зала.';
   });
  }
@@ -228,8 +237,10 @@ if(host){
  button(route,'Посмотреть квиз',()=>preview.showModal());
  move('flight','К растительной клетке',route);
  move('quiz','Начать или продолжить квиз',route);
+ const talksRoute=contestRow('2. Импровизированные доклады');
+ move('cyanobacteria','К цианобактерии',talksRoute);
+ move('talks','Начать доклады',talksRoute);
  const planned=[
-  ['Импровизированные доклады','К локации','Начать доклады'],
   ['Театральная импровизация','К локации','Начать сценки'],
   ['Научный перевод','К локации','Начать перевод'],
   ['Угадай прибор по звуку','К локации','Начать конкурс'],
@@ -240,7 +251,7 @@ if(host){
   ['Лототрон','К локации','Открыть лототрон']
  ];
  planned.forEach(([title,destination,start],index)=>{
-  const actions=contestRow((index+2)+'. '+title);
+  const actions=contestRow((index+3)+'. '+title);
   button(actions,destination,undefined,true);
   button(actions,start,undefined,true);
  });
@@ -337,12 +348,48 @@ function renderFinale(){
  });
  load();
 }
+function renderTalks(){
+ document.body.classList.toggle('contest-open',!host);
+ document.body.classList.remove('playing','at-chloroplast');
+ earth.inert=true;
+ earth.contentWindow?.postMessage({type:'ny-pause',active:true},location.origin);
+ stage.className=host?'':'contest-scroll contest-intro';
+ element(stage,'h1','Импровизированные доклады');
+ if(host){
+  const list=element(stage,'div',undefined,'talk-list');
+  talks.forEach(([title,id],index)=>{
+   const row=element(list,'div');
+   button(row,title,()=>commit({talkDeck:index},true));
+   const link=element(row,'a','Открыть файл');
+   link.href='https://drive.google.com/file/d/'+id+'/view';
+   link.target='_blank';
+   link.rel='noopener noreferrer';
+  });
+  button(controls,'Выйти на орбиту',()=>commit({ride:Date.now(),destination:'orbit',phase:'earth',finale:0},true));
+ }else if(state.destination==='talks'&&talks[state.talkDeck]){
+  const [title,id]=talks[state.talkDeck];
+  stage.classList.add('talk-show');
+  element(stage,'h2',title);
+  const frame=element(stage,'iframe');
+  frame.title=title;
+  frame.src='https://drive.google.com/file/d/'+id+'/preview';
+  frame.allowFullscreen=true;
+  frame.referrerPolicy='no-referrer';
+ }
+}
 function render(){
- mailQr.hidden=host||!!state.finale||scrollOpened||reached||travelling;
+ mailQr.hidden=host||!!state.finale||scrollOpened||reached||travelling||state.destination==='talks';
  if(!host)document.getElementById('offlineStar').hidden=mailQr.hidden;
  if(state.finale&&!host){renderFinale();return;}
 
  stage.replaceChildren();controls.replaceChildren();
+ if(state.destination==='talks'||talkIntro){
+  if(!host&&!earth.src)earth.src='../physics/earth/scene.html?newyear=1';
+  if(!host)earth.hidden=false;
+  stage.after(controls);
+  renderTalks();
+  return;
+ }
  const playing=!scrollIntro&&state.phase!=='earth'&&(host||scrollOpened);
  const scrollVisible=!host&&(scrollIntro||playing);
  document.body.classList.toggle('contest-open',scrollVisible);
@@ -416,6 +463,7 @@ function render(){
 addEventListener('message',e=>{
  if(e.origin!==location.origin||e.source!==earth.contentWindow)return;
  if(e.data?.type==='ny-orbit'&&state.finale){finaleOrbit=true;showLetter();return;}
+ if(e.data?.type==='ny-talk-scroll'&&reached){talkIntro=true;render();return;}
  if(e.data?.type==='ny-scroll'&&reached){
   scrollIntro=true;
   render();

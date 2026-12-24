@@ -5,6 +5,7 @@
  let arrived=false;
  let resume=false;
  window.earthHolidayQuiz=()=>{if(arrived)report('ny-scroll');};
+ window.earthHolidayTalks=()=>{if(arrived)report('ny-talk-scroll');};
  function report(type){parent.postMessage({type},location.origin);}
  function until(condition,limit=150000){
   return new Promise((resolve,reject)=>{
@@ -195,8 +196,11 @@
     report('ny-arrived');
     return;
    }
-   await journey.visit({site:'forest'});
-   await until(()=>side===1&&p>=1);
+   const cyanobacteria=event.data.destination==='cyanobacteria';
+   const cell=cyanobacteria?'ocean':'forest';
+   const part=cyanobacteria?'thylakoid':'chloroplast';
+   await journey.visit({site:cell});
+   await until(()=>side===(cyanobacteria?-1:1)&&p>=1);
    fly(routeMax());
    await until(()=>routeEnd());
    await until(()=>journey.active,15000);
@@ -207,11 +211,11 @@
    await approach(2300);
    await hold(850);
    lens()?.enter();
-   await until(()=>journey.microscope?.context().part==='chloroplast'&&lens(),15000);
+   await until(()=>journey.microscope?.context().part===part&&lens(),15000);
    await hold(700);
    await approach(5100);
    await hold(1250);
-   if(!lens()?.enter())await journey.visit({cell:'forest',part:'chloroplast',path:'light',step:0});
+   if(!lens()?.enter())await journey.visit({cell,part,path:'light',step:0});
    await until(()=>scope()?.querySelector('.enzyme-pin'),15000);
    await hold(950);
    const b6f=[...scope().querySelectorAll('button.enzyme-pin')].find(button=>button.textContent.trim()==='b₆f');
