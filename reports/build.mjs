@@ -26,7 +26,7 @@ async function walk(path,prefix=''){
         const file=join(path,x.name);
         offlineHash.update(key).update(await readFile(file));
         const optional=/^\/physics\/earth\/(?:images|cosmos)\//.test(key)&&
-          !/^\/physics\/earth\/images\/(?:day\.jpg|night\.jpg|terrain\.jpg|klamath-|needle-|leaflet-(?:forest|ocean|australia|taiga)|taiga(?:-|\.)|map-taiga-|relief-taiga\.|australia(?:-|\.)|hyphae\.|map-australia-|relief-australia\.|bloom\.|ocean-|plankton\.|crowns\.|arms\.|fans\.|spurs\.|hills\.|woods\.|branch\.|atlas-4-)/.test(key);
+          !/^\/physics\/earth\/images\/(?:day\.jpg|night\.jpg|terrain\.jpg|klamath-|needle-|leaflet-(?:forest|ocean|australia|taiga|magadi)|magadi(?:-|\.)|map-magadi-|relief-magadi\.|taiga(?:-|\.)|map-taiga-|relief-taiga\.|australia(?:-|\.)|hyphae\.|map-australia-|relief-australia\.|bloom\.|ocean-|plankton\.|crowns\.|arms\.|fans\.|spurs\.|hills\.|woods\.|branch\.|atlas-4-)/.test(key);
         offlineFiles.push({path:key==='/newyear2027/index.html'?'/newyear2027/':key,bytes:(await stat(file)).size,optional});
       }
       // Serve the large Earth and space textures as Pages assets, outside the Worker bundle.

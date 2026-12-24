@@ -213,8 +213,15 @@ export function createMicroscope(host,links){
   scroll.pending=clamp(scroll.pending+delta,Number(range.min)-depth,Number(range.max)-depth)
  }
  function holidayLens(stop){
-  if(!ready||loading||!visible||!['forest','ocean','australia','taiga'].includes(state.cell))return;
+  if(!ready||loading||!visible||!['forest','ocean','australia','taiga','magadi'].includes(state.cell))return;
   const organelle=state.cell==='forest'?'chloroplast':state.cell==='taiga'?'smallribosome':'carboxysome';
+  if(mode()==='living'&&state.cell==='magadi')return {
+   zoom:Math.exp(depth*.77),
+   limit:Math.exp((state.part==='membrane'?Math.max(depth,entry-.34):entry-1.73)*.77),
+   magnify:log=>magnify(log/.77),
+   enter:()=>state.part==='membrane'?
+    links.visit({cell:'magadi',part:'membrane',molecule:'archaeol'}):openPart('membrane',undefined,true)
+  };
   if(mode()==='living'){
    const pin=state.cell==='australia'?undefined:scene.labels.list.find(d=>d.part===organelle);
    return {

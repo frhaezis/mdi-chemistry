@@ -28,6 +28,13 @@
   dialog.close();
   window.dispatchEvent(new Event('holiday-rehearsal'));
  });
+ const local=document.createElement('a');
+ local.textContent='Пульт на этом ноутбуке';
+ local.href='?host=1&local=1';
+ local.target='_blank';
+ local.rel='noopener';
+ local.hidden=true;
+ actions.append(local);
  rehearse.hidden=true;
  button('Закрыть',()=>dialog.close());
  dialog.append(header,status,progress,actions);
@@ -37,8 +44,9 @@
   const name=pointer&&await pointer.text();
   const saved=!!name&&await caches.has(name);
   rehearse.hidden=!saved;
+  local.hidden=!saved;
   star.textContent=saved?'★':'☆';
-  status.textContent=saved?'Модели сохранены в этом браузере. Для пульта и почты нужен интернет.':
+  status.textContent=saved?'Модели сохранены. Для показа без интернета откройте локальный пульт и экран из него в этом браузере.':
    'Сохраните модели на этом ноутбуке перед показом.';
  }
  star.onclick=()=>{

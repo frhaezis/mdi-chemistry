@@ -4,6 +4,8 @@ const controls=document.getElementById('controls');
 const earth=document.getElementById('earth');
 const params=new URLSearchParams(location.search);
 const host=params.has('host');
+const localControl=params.get('local')==='1';
+const localKey='ny2027-local-control';
 const hostAccess=host?params.get('access'):null;
 const remoteHeaders=hostAccess?{'X-Holiday-Host':hostAccess}:{};
 const controlEndpoint='../api/newyear2027/control';
@@ -23,6 +25,7 @@ let version=-1;
 let writing=false;
 let syncTask;
 let reached=false;
+let survivalIntro=false;
 let scrollOpened=false;
 let scrollIntro=false;
 let travelling=false;
@@ -98,11 +101,11 @@ function acceptControl(next){
   const destination=state.destination??'flight';
   const resetScene=travelling||previous.finale||!earth.src;
   reached=false;
-  scrollIntro=talkIntro=skitIntro=translationIntro=false;
+  scrollIntro=talkIntro=skitIntro=translationIntro=survivalIntro=false;
   scrollOpened=destination==='quiz';
-  travelling=['flight','molecule','cyanobacteria','fungus','ribosome'].includes(destination);
+  travelling=['flight','molecule','cyanobacteria','fungus','ribosome','archaeol'].includes(destination);
   const scene='../physics/earth/scene.html?newyear=1&ride='+state.ride;
-  if(!['quiz','talks','skits','translate','fortune'].includes(destination)||resetScene)earth.src=scene;
+  if(!['quiz','talks','skits','translate','fortune','survival'].includes(destination)||resetScene)earth.src=scene;
  }
  if(!state.finale&&finaleView){
   clearTimeout(letterTimer);
@@ -118,6 +121,11 @@ function acceptControl(next){
  if(clip&&(!host&&scrollOpened||host&&clips.has(clip)))play(clip);
 }
 function syncControl(){
+ if(localControl){
+  const next=JSON.parse(localStorage.getItem(localKey)??'null');
+  acceptControl(next??{version:0,state:initial()});
+  return Promise.resolve();
+ }
  if(syncTask)return syncTask;
  if(writing)return;
  syncTask=(async()=>{
@@ -131,6 +139,13 @@ function syncControl(){
  return syncTask;
 }
 async function commit(update,retryConflict=false){
+ if(localControl){
+  await syncControl();
+  const next={version:version+1,state:{...state,...update}};
+  localStorage.setItem(localKey,JSON.stringify(next));
+  acceptControl(next);
+  return true;
+ }
  if(writing)return false;
  if(version<0){await syncControl();if(version<0)return false;}
  if(writing)return false;
@@ -336,6 +351,24 @@ if(host){
    move('fortune',start,actions);
    return;
   }
+  if(title==='Игра на выбывание'){
+   const preview=contestPreview(actions,'Посмотреть','Игра на выбывание');
+   addEventListener('storage',event=>{if(event.key==='ny2027-survival-questions')preview.refreshQuestions();});
+   preview.refreshQuestions=()=>{
+    preview.querySelector('.survival-preview')?.remove();
+    const list=element(preview,'ol',undefined,'survival-preview');
+    window.holidaySurvival.savedQuestions().forEach(q=>{
+     const item=element(list,'li');
+     element(item,'strong',q[0]);
+     element(item,'p',(q[3]?'Право':'Лево')+' · '+q[1+q[3]]+' — '+q[4]);
+    });
+   };
+   actions.querySelector('button').addEventListener('click',preview.refreshQuestions);
+   button(actions,'Сбросить',()=>{if(confirm('Сбросить игру на выбывание?'))survivalAction('reset');});
+   move('archaeol','К архее',actions);
+   move('survival','Открыть игру',actions);
+   return;
+  }
   button(actions,'Посмотреть',undefined,true);
   button(actions,'Сбросить',undefined,true);
   button(actions,destination,undefined,true);
@@ -349,7 +382,7 @@ if(host){
  const extra=element(options,'div',undefined,'host-contest-actions');
  move('orbit','На орбиту',extra);
  const screenLink=element(extra,'a','Открыть Новогоднюю Землю','host-screen-link');
- screenLink.href='./';
+ screenLink.href=localControl?'?local=1':'./';
  screenLink.target='_blank';
  screenLink.rel='noopener';
  const dock=element(document.body,'section',undefined,'host-radio-dock');
@@ -639,13 +672,188 @@ document.addEventListener('keydown',event=>{
  const action={' ':'spin',enter:'take',n:'next'}[key];
  if(host&&action){event.preventDefault();fortuneAction(action);}
 });
+const survival=window.holidaySurvival;
+let survivalSettingsDraft;
+function showSurvival(){
+ return state.destination==='survival'||state.destination==='archaeol'&&
+  (host||survivalIntro||state.survivalOpened===state.ride&&reached);
+}
+function survivalAction(action,value){
+ const game=state.survival??survival.fresh();
+ const questions=action==='start'?survival.savedQuestions():state.survivalQuestions??survival.defaults;
+ const next=survival.change(game,action,value,questions.length);
+ if(next&&['setup','new','reset'].includes(action))survivalSettingsDraft=undefined;
+ if(next)return commit(action==='start'?{survival:next,survivalQuestions:questions}:{survival:next});
+}
+function questionEditor(parent){
+ const dialog=element(parent,'dialog',undefined,'quiz-preview survival-editor');
+ const bank=survival.savedQuestions().map(q=>[...q]);
+ const header=element(dialog,'header');
+ element(header,'h2','Вопросы игры');
+ button(header,'Закрыть',()=>dialog.close());
+ const select=element(dialog,'select');
+ select.setAttribute('aria-label','Вопрос для редактирования');
+ const form=element(dialog,'form');
+ const field=(title,tag,max)=>{
+  const label=element(form,'label',title);
+  const input=element(label,tag);
+  input.required=true;input.maxLength=max;
+  return input;
+ };
+ const prompt=field('Вопрос','textarea',360);
+ const left=field('Левый вариант','input',90);
+ const right=field('Правый вариант','input',90);
+ const answer=field('Верная сторона','select',0);
+ for(const [i,name] of ['Лево','Право'].entries())answer.add(new Option(name,i));
+ const note=field('Пояснение','textarea',360);
+ const save=element(form,'button','Сохранить вопрос');
+ save.type='submit';
+ const notice=element(dialog,'p',undefined,'status');
+ const fill=()=>{
+  const q=bank[Number(select.value)]??['','','',0,''];
+  [prompt.value,left.value,right.value,answer.value,note.value]=q;
+  notice.textContent='';
+ };
+ function options(index=0){
+  select.replaceChildren(...bank.map((q,i)=>new Option((i+1)+'. '+q[0],i)));
+  if(bank.length<24)select.add(new Option('Добавить вопрос',bank.length));
+  select.value=String(index);fill();
+ }
+ select.onchange=fill;
+ form.onsubmit=event=>{
+  event.preventDefault();
+  const q=[prompt.value.trim(),left.value.trim(),right.value.trim(),Number(answer.value),note.value.trim()];
+  if(!survival.validQuestion(q))return;
+  const index=Number(select.value);
+  bank[index]=q;
+  localStorage.setItem('ny2027-survival-questions',JSON.stringify(bank));
+  options(index);
+  notice.textContent='Сохранено в этом браузере для следующей игры.';
+ };
+ button(dialog,'Вернуть исходные 12 вопросов',()=>{
+  if(!confirm('Заменить банк вопросов исходным?'))return;
+  localStorage.removeItem('ny2027-survival-questions');
+  bank.splice(0,bank.length,...survival.defaults.map(q=>[...q]));
+  options();
+ });
+ options();
+ dialog.showModal();
+}
+function renderSurvival(){
+ const game=state.survival??survival.fresh();
+ const questions=state.survivalQuestions??survival.defaults;
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ stage.className=host?'survival-host fortune-host':'survival-stage';
+ document.body.classList.toggle('contest-open',!host);
+ document.body.classList.remove('playing','at-chloroplast');
+ earth.inert=true;
+ if(!host){
+  earth.contentWindow?.postMessage({type:'ny-pause',active:true},location.origin);
+  survival.show(stage,game,questions,element,reduced);
+  return;
+ }
+ element(stage,'h1','Игра на выбывание');
+ const ready=state.destination==='survival'||state.survivalOpened===state.ride;
+ if(!ready)element(stage,'p','Перелёт к археолу. Чтобы открыть игру, нажмите светящуюся связь на экране зала.','status');
+ const actions=element(stage,'div',undefined,'fortune-actions');
+ const invoke=(name,action,disabled=false,value)=>button(actions,name,()=>survivalAction(action,value),disabled);
+ if(game.step==='lobby'){
+  const form=element(stage,'form',undefined,'survival-settings');
+  const input=(title,value,min,max,step)=>{
+   const label=element(form,'label',title);
+   const node=element(label,'input');
+   Object.assign(node,{type:'number',value,min,max,step,required:true});
+   return node;
+  };
+  const draft=survivalSettingsDraft??game;
+  const players=input('Участники',draft.players,2,200,1);
+  const stake=input('Ставка, ФК',draft.stake,0,10000,100);
+  const bonus=input('Бонус, ФК',draft.bonus,0,100000,100);
+  const seconds=input('Таймер, с (0 — без таймера)',draft.seconds,0,180,1);
+  const settings=()=>({players:players.valueAsNumber,stake:stake.valueAsNumber,bonus:bonus.valueAsNumber,seconds:seconds.valueAsNumber});
+  const total=element(form,'output','Банк: '+survival.money(survival.fund(draft)));
+  form.oninput=()=>{
+   if(form.checkValidity()){
+    survivalSettingsDraft=settings();
+    total.textContent='Банк: '+survival.money(survival.fund(survivalSettingsDraft));
+   }else total.textContent='';
+  };
+  const save=element(form,'button','Сохранить настройки');
+  save.type='submit';
+  form.onsubmit=event=>{event.preventDefault();survivalAction('setup',settings());};
+  button(actions,'Начать игру',async()=>{
+   if(!form.reportValidity())return;
+   if(await survivalAction('setup',settings()))survivalAction('start');
+  },!ready);
+ }else if(game.step==='end'){
+  survival.show(stage,game,questions,element,true);
+  invoke('Новая игра','new');
+ }else{
+  survival.show(stage,game,questions,element,true);
+  if(game.step==='question'){
+   if(game.seconds)invoke(game.until&&survival.time(game)>0?'Пауза таймера':'Запустить таймер','timer',!ready);
+   invoke('Зафиксировать','lock',!ready);
+  }else if(game.step==='locked')invoke('Раскрыть ответ','reveal',!ready);
+  else if(game.step==='reveal')invoke('Учесть выживших','count',!ready);
+  else{
+   const group=element(stage,'div',undefined,'survival-count');
+   const label=element(group,'label','Осталось игроков');
+   const field=element(label,'input');
+   Object.assign(field,{type:'number',min:0,max:game.alive,step:1,value:game.draft});
+
+   for(const delta of [-1,-2,-5,1]){
+    button(group,delta<0?'−'+(-delta):'+1',()=>{
+     field.value=Math.max(0,Math.min(game.alive,(field.valueAsNumber||0)+delta));
+    });
+   }
+   button(actions,'Дальше',()=>{if(field.value!==''&&field.reportValidity())survivalAction('next',field.valueAsNumber);},!ready);
+   invoke('Ошиблись все (0)','zero',!ready);
+  }
+ }
+ invoke('Отменить последний шаг','undo',!game.undo);
+ button(actions,'На орбиту',()=>commit({ride:Date.now(),destination:'orbit',phase:'earth',finale:0},true));
+ const settings=element(stage,'details',undefined,'fortune-settings');
+ element(settings,'summary','⚙ Вопросы');
+ button(settings,'Редактор вопросов',()=>questionEditor(stage),game.step!=='lobby'&&game.step!=='end');
+ if(game.step==='question')button(settings,'Пропустить вопрос',()=>{
+  if(confirm('Пропустить вопрос без исключения игроков?'))survivalAction('skip');
+ });
+}
+document.addEventListener('keydown',event=>{
+ if(!showSurvival()||state.finale||event.repeat||event.ctrlKey||event.metaKey||event.altKey||
+    event.target.closest('input, textarea, select, button, summary, dialog, [contenteditable]')||document.querySelector('dialog[open]'))return;
+ const game=state.survival??survival.fresh();
+ const key=event.key.toLowerCase();
+ if(key==='f'){
+  event.preventDefault();
+  (document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.())?.catch(()=>{});
+ }
+ if(!host||state.destination==='archaeol'&&state.survivalOpened!==state.ride)return;
+ const step={question:'lock',locked:'reveal',reveal:'count',survivors:'next'}[game.step];
+ if(key===' '||key==='enter'||key==='backspace'){
+  const action=key==='backspace'?'undo':key===' '&&game.seconds&&game.step==='question'?'timer':step;
+  if(action){
+   event.preventDefault();
+   const field=stage.querySelector('.survival-count input');
+   if(action==='next'&&field){if(field.value!==''&&field.reportValidity())survivalAction('next',field.valueAsNumber);}
+   else survivalAction(action);
+  }
+ }
+ if(game.step==='survivors'&&['arrowup','arrowdown'].includes(key)){
+  event.preventDefault();
+  const field=stage.querySelector('.survival-count input');
+  if(field)field.value=Math.max(0,Math.min(game.alive,(field.valueAsNumber||0)+(key==='arrowup'?1:-1)));
+ }
+});
+
 function render(){
  clearTimeout(fortuneTimer);
- mailQr.hidden=host||!!state.finale||scrollOpened||reached||travelling||['talks','skits','translate','fortune'].includes(state.destination);
+ mailQr.hidden=host||!!state.finale||scrollOpened||reached||travelling||['talks','skits','translate','fortune','survival','archaeol'].includes(state.destination);
  if(!host)document.getElementById('offlineStar').hidden=mailQr.hidden;
  if(state.finale&&!host){renderFinale();return;}
 
  stage.replaceChildren();controls.replaceChildren();
+ if(showSurvival()){renderSurvival();return;}
  if(state.destination==='fortune'){renderFortune();return;}
  if(state.destination==='translate'||translationIntro||state.destination==='skits'||skitIntro||state.destination==='talks'||talkIntro){
   if(!host&&!earth.src)earth.src='../physics/earth/scene.html?newyear=1';
@@ -729,6 +937,12 @@ function render(){
 addEventListener('message',e=>{
  if(e.origin!==location.origin||e.source!==earth.contentWindow)return;
  if(e.data?.type==='ny-orbit'&&state.finale){finaleOrbit=true;showLetter();return;}
+ if(e.data?.type==='ny-survival-scroll'&&reached&&state.destination==='archaeol'){
+  survivalIntro=true;
+  render();
+  commit({survivalOpened:state.ride},true);
+  return;
+ }
  if(e.data?.type==='ny-translation-scroll'&&reached){translationIntro=true;render();return;}
  if(e.data?.type==='ny-skit-scroll'&&reached){skitIntro=true;render();return;}
  if(e.data?.type==='ny-talk-scroll'&&reached){talkIntro=true;render();return;}
@@ -746,7 +960,7 @@ if(!host){
  window.addEventListener('holiday-rehearsal',()=>{
   rehearsing=true;
   reached=false;
-  scrollOpened=scrollIntro=talkIntro=skitIntro=translationIntro=false;
+  scrollOpened=scrollIntro=talkIntro=skitIntro=translationIntro=survivalIntro=false;
   travelling=true;
   state={...state,phase:'earth',finale:0,destination:'flight'};
   earth.src='../physics/earth/scene.html?newyear=1&ride='+Date.now();
@@ -756,6 +970,7 @@ if(!host){
 render();
 
 syncControl();
+if(localControl)addEventListener('storage',event=>{if(event.key===localKey)syncControl();});
 setInterval(async()=>{
  await syncControl();
  if(host||version<0||writing)return;

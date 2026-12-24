@@ -44,14 +44,17 @@ export function createView(ui){
  const cyanobacteria=ui.state.cell==='ocean';
  const fungus=ui.state.cell==='australia'&&m.id==='fungal-luciferin';
  const translation=ui.state.cell==='taiga'&&m.id==='uracil';
- const holidayAction=translation?window.earthHolidayTranslation:fungus?window.earthHolidaySkits:
+ const survival=ui.state.cell==='magadi'&&m.id==='archaeol';
+ const holidayAction=survival?window.earthHolidaySurvival:translation?window.earthHolidayTranslation:fungus?window.earthHolidaySkits:
   cyanobacteria?window.earthHolidayTalks:ui.state.cell==='forest'?window.earthHolidayQuiz:undefined;
- const holidayLabel=translation?'Открыть свиток научного перевода':fungus?'Открыть свиток сценок':cyanobacteria?'Открыть свиток докладов':'Открыть свиток квиза';
+ const holidayLabel=survival?'Открыть свиток игры на выбывание':translation?'Открыть свиток научного перевода':fungus?'Открыть свиток сценок':cyanobacteria?'Открыть свиток докладов':'Открыть свиток квиза';
  const expectedMolecule=cyanobacteria?'co2':'pqh2';
  const expectedStep=cyanobacteria?'rubisco':'b6f';
  const holidayPath=cyanobacteria?'calvin':'light';
  let holidayBond=-1;
- if(holidayAction&&(fungus||translation)){
+ if(holidayAction&&survival){
+  holidayBond=bonds.findIndex(([a,b,n])=>n===1&&a===2&&b===3);
+ }else if(holidayAction&&(fungus||translation)){
   holidayBond=bonds.findIndex(([a,b,n])=>n===2&&[atoms[a][0],atoms[b][0]].sort().join('')==='CO');
  }else if(holidayAction&&m.id===expectedMolecule&&ui.state.path===holidayPath
     &&pathways.get(holidayPath).steps[ui.state.step]?.key===expectedStep){
@@ -402,6 +405,10 @@ export function createView(ui){
   get minimum(){return current!=null?Math.max(.93,detailZoom*.71):undefined},
   get limit(){return current!=null?Math.min(35,detailZoom*1.37):overviewLimit()},
   build,label,pick,advance,
+  holidayLens:survival&&holidayBond>=0?()=>({
+   zoom:s.zoom,limit:Math.max(s.zoom,1.45),frame:zoom=>s.adjust(zoom),
+   focusBond:()=>setBond(holidayBond)
+  }):undefined,
   instrument:{bond:setBond,atom:i=>{marked=i;paint();s.focus(p[i],clamp(radius*.53,1.35,6.8));ui.refresh()}},
   out(){
    if(aligned){setBond();return true}

@@ -6,6 +6,7 @@
  let resume=false;
  window.earthHolidayQuiz=()=>{if(arrived)report('ny-scroll');};
  window.earthHolidayTalks=()=>{if(arrived)report('ny-talk-scroll');};
+ window.earthHolidaySurvival=()=>{if(arrived)report('ny-survival-scroll');};
  window.earthHolidayTranslation=()=>{if(arrived)report('ny-translation-scroll');};
  window.earthHolidaySkits=()=>{if(arrived)report('ny-skit-scroll');};
  function report(type){parent.postMessage({type},location.origin);}
@@ -201,16 +202,31 @@
    const cyanobacteria=event.data.destination==='cyanobacteria';
    const fungus=event.data.destination==='fungus';
    const ribosome=event.data.destination==='ribosome';
-   const cell=ribosome?'taiga':fungus?'australia':cyanobacteria?'ocean':'forest';
-   const part=ribosome?'smallribosome':cyanobacteria?'carboxysome':'chloroplast';
+   const archaeol=event.data.destination==='archaeol';
+   const cell=archaeol?'magadi':ribosome?'taiga':fungus?'australia':cyanobacteria?'ocean':'forest';
+   const part=archaeol?'membrane':ribosome?'smallribosome':cyanobacteria?'carboxysome':'chloroplast';
    await journey.visit({site:cell});
-   if(!fungus&&!ribosome)await until(()=>side===(cyanobacteria?-1:1)&&p>=1);
+   if(!fungus&&!ribosome&&!archaeol)await until(()=>side===(cyanobacteria?-1:1)&&p>=1);
    fly(routeMax());
    await until(()=>routeEnd());
    await until(()=>journey.active,15000);
    await until(()=>lens()?.enter,15000);
    await hold(500);
    await approach(4250,'channel');
+   if(archaeol){
+    lens()?.enter();
+    await until(()=>journey.microscope?.context().part==='membrane'&&lens(),15000);
+    await approach(2400,'ether');
+    await hold(650);
+    lens('ether')?.enter();
+    await until(()=>journey.microscope?.context().molecule==='archaeol'&&lens()?.focusBond,15000);
+    await approach(1600);
+    lens()?.focusBond();
+    await hold(850);
+    arrived=true;
+    report('ny-arrived');
+    return;
+   }
    await hold(1050);
    await approach(2300);
    await hold(850);

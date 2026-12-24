@@ -72,6 +72,22 @@ function validFortune(wheel){
   return snapshot(wheel)&&(wheel.undo===undefined||snapshot(wheel.undo)&&wheel.undo.undo===undefined);
 }
 
+function validSurvival(game){
+  const int=(n,min,max)=>Number.isInteger(n)&&n>=min&&n<=max;
+  const snapshot=g=>!!g&&typeof g==='object'&&int(g.players,2,200)&&
+    int(g.stake,0,10000)&&g.stake%100===0&&int(g.bonus,0,100000)&&g.bonus%100===0&&
+    int(g.alive,0,g.players)&&int(g.draft,0,g.players)&&int(g.round,0,23)&&
+    int(g.seconds,0,180)&&int(g.left,0,g.seconds)&&Number.isSafeInteger(g.until)&&g.until>=0&&
+    ['lobby','question','locked','reveal','survivors','end'].includes(g.step);
+  return snapshot(game)&&(game.undo===undefined||snapshot(game.undo)&&game.undo.undo===undefined);
+}
+
+function validSurvivalQuestions(questions){
+  return Array.isArray(questions)&&questions.length>=1&&questions.length<=24&&questions.every(q=>
+    Array.isArray(q)&&q.length===5&&[0,1].includes(q[3])&&[0,1,2,4].every(i=>
+      typeof q[i]==='string'&&q[i].trim()&&q[i].length<=(i===1||i===2?90:360)));
+}
+
 async function holidayControl(request,env,url){
   const host=await holidayHost(request.headers.get('X-Holiday-Host'));
   const viewer=host?null:await asViewer(request,env);
@@ -89,16 +105,19 @@ async function holidayControl(request,env,url){
   if(input?.version!==old.version)return json(old,409);
   const update=input.update;
   if(!update||typeof update!=='object'||Array.isArray(update))return fail('Неверная команда.',400);
-  if((screen&&Object.keys(update).some(key=>key!=='talkPages'))||
-    (!host&&!viewer?.teacher&&Object.keys(update).some(key=>!['flightError','radioDecks','talkPages'].includes(key))))
+  if(update.survivalOpened!==undefined&&
+    (old.state.destination!=='archaeol'||update.survivalOpened!==old.state.ride))
+    return fail('Свиток относится к другому маршруту.',409);
+  if((screen&&Object.keys(update).some(key=>!['talkPages','survivalOpened'].includes(key)))||
+    (!host&&!viewer?.teacher&&Object.keys(update).some(key=>!['flightError','radioDecks','talkPages','survivalOpened'].includes(key))))
     return fail('Команда доступна ведущему.',403);
   const state={...old.state,...update};
   if(!['earth','warm','board'].includes(state.phase)||!Number.isInteger(state.warm)||state.warm<0||state.warm>5||
     (state.phase==='warm'&&state.warm>=5)||!(state.current===null||Number.isInteger(state.current)&&state.current>=5&&state.current<=29)||
     typeof state.reveal!=='boolean'||!Array.isArray(state.used)||state.used.length>25||!state.used.every(i=>Number.isInteger(i)&&i>=5&&i<=29)||
     !Number.isInteger(state.awarded)||state.awarded<0||state.awarded>7500||
-    !Object.keys(update).every(k=>['phase','warm','current','reveal','used','awarded','ride','finale','flightError','destination','radioCommand','radioVolume','radioDecks','talkDeck','talkSlide','talkPages','skitIndex','skitRevealed','translationIndex','fortune'].includes(k))||
-    (state.destination!==undefined&&!['orbit','flight','molecule','quiz','cyanobacteria','talks','fungus','skits','ribosome','translate','fortune'].includes(state.destination))||
+    !Object.keys(update).every(k=>['phase','warm','current','reveal','used','awarded','ride','finale','flightError','destination','radioCommand','radioVolume','radioDecks','talkDeck','talkSlide','talkPages','skitIndex','skitRevealed','translationIndex','fortune','survival','survivalOpened','survivalQuestions'].includes(k))||
+    (state.destination!==undefined&&!['orbit','flight','molecule','quiz','cyanobacteria','talks','fungus','skits','ribosome','translate','fortune','archaeol','survival'].includes(state.destination))||
     (state.radioCommand!==undefined&&(!Number.isSafeInteger(state.radioCommand?.id)||!['play','pause','next','select'].includes(state.radioCommand.action)||
       (state.radioCommand.action==='select'&&(![0,1].includes(state.radioCommand.deck)||!Number.isInteger(state.radioCommand.track)||state.radioCommand.track<0||state.radioCommand.track>=100))))||
     (state.radioDecks!==undefined&&(!Array.isArray(state.radioDecks)||state.radioDecks.length!==2||state.radioDecks.some(deck=>
@@ -106,6 +125,8 @@ async function holidayControl(request,env,url){
       !Array.isArray(deck.tracks)||deck.tracks.length>100||deck.active>=deck.tracks.length||
       deck.tracks.some(track=>typeof track!=='string'||track.length>140))))||
     (state.skitRevealed!==undefined&&typeof state.skitRevealed!=='boolean')||
+    (state.survival!==undefined&&!validSurvival(state.survival))||
+    (state.survivalQuestions!==undefined&&!validSurvivalQuestions(state.survivalQuestions))||
     (state.fortune!==undefined&&!validFortune(state.fortune))||
     (state.translationIndex!==undefined&&(!Number.isInteger(state.translationIndex)||state.translationIndex< -1||state.translationIndex>=6))||
     (state.skitIndex!==undefined&&(!Number.isInteger(state.skitIndex)||state.skitIndex< -1||state.skitIndex>=8))||
