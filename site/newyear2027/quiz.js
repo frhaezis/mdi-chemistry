@@ -190,9 +190,14 @@ if(host){
  const nav=document.querySelector('nav');
  nav.before(stage,controls);
  const menu=element(nav,'section',undefined,'host-console');
- const contest=element(menu,'section',undefined,'host-contest-row');
- element(contest,'h2','1. Своя игра');
- const route=element(contest,'div',undefined,'host-contest-actions');
+ const program=element(menu,'section',undefined,'host-program');
+ element(program,'h2','Программа вечера');
+ function contestRow(title){
+  const row=element(program,'section',undefined,'host-contest-row');
+  element(row,'h3',title);
+  return element(row,'div',undefined,'host-contest-actions');
+ }
+ const route=contestRow('1. Своя игра');
  function move(destination,label,group){
   button(group,label,async()=>{
    const update={ride:Date.now(),destination,finale:0,
@@ -202,12 +207,30 @@ if(host){
  }
  move('flight','К растительной клетке',route);
  move('quiz','Начать квиз',route);
+ const planned=[
+  ['Импровизированные доклады','К локации','Начать доклады'],
+  ['Театральная импровизация','К локации','Начать сценки'],
+  ['Научный перевод','К локации','Начать перевод'],
+  ['Угадай прибор по звуку','К локации','Начать конкурс'],
+  ['Колесо фортуны','К локации','Открыть колесо'],
+  ['Игра на выбывание','К архее','Начать игру'],
+  ['Тайные миссии','К локации','Подвести итоги'],
+  ['Аукцион','К локации','Открыть аукцион'],
+  ['Лототрон','К локации','Открыть лототрон']
+ ];
+ planned.forEach(([title,destination,start],index)=>{
+  const actions=contestRow((index+2)+'. '+title);
+  button(actions,destination,undefined,true);
+  button(actions,start,undefined,true);
+ });
+ const letters=contestRow('Финал · Письма в 2027 год');
+ move('orbit','На орбиту',letters);
+ letters.append(finaleStart);
  const options=element(menu,'details',undefined,'host-options');
  element(options,'summary','Другие команды');
  const extra=element(options,'div',undefined,'host-contest-actions');
  move('orbit','На орбиту',extra);
  move('molecule','К пластохинолу',extra);
- extra.append(finaleStart);
  button(extra,'Сбросить квиз',async()=>{
   if(!confirm('Сбросить разминку, сыгранные вопросы и выданные ФК? Письма сохранятся.'))return;
   if(await commit({...initial(),ride:Date.now(),destination:'orbit',finale:0,flightError:0}))

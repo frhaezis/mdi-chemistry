@@ -182,3 +182,10 @@ body:not(.projector) #finaleStatus:not(:empty) {display:block;margin-top:.7rem}
 .host-radio-settings input,.host-radio-settings select {width:100%;font:inherit}
 .host-radio-settings select {min-height:44px;background:#192b3a;color:#fff4d8}
 .host-radio-settings p {margin:0;font-size:.8rem;color:#c3d2db}
+
+.host-program {display:grid;gap:.45rem}
+.host-program>h2 {margin:0 0 .25rem;font-size:1.15rem}
+.host-contest-row {display:grid;grid-template-columns: minmax(0,1fr) minmax(0,2fr);align-items:center;gap:.75rem;padding:.65rem}
+.host-contest-row h3 {margin:0;font:600 1rem system-ui}
+.host-contest-row button:disabled {background:#16222d;color:#b1bfca;border-color:#637684;opacity:.72}
+@media(max-width:620px){.host-contest-row{grid-template-columns:1fr;gap:.5rem}}
