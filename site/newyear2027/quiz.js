@@ -229,10 +229,18 @@ if(host){
    if(version<0)await syncControl();
    const update={ride:Date.now(),destination,finale:0,
     phase:destination==='quiz'?(state.warm===5?'board':'warm'):'earth'};
-   if(destination==='talks'){update.talkDeck=-1;update.talkSlide=1;}
-   if(destination==='skits'){update.skitIndex=-1;update.skitRevealed=false;}
    if(await commit(update,true))finaleStatus.textContent='Команда отправлена на экран зала.';
   });
+ }
+ function resetContest(group,label,message,fields,destinations){
+  const reset=button(group,label,async()=>{
+   if(!confirm(message))return;
+   if(version<0)await syncControl();
+   const active=!state.finale&&destinations.includes(state.destination);
+   const update=active?{...fields,ride:Date.now(),destination:'orbit',phase:'earth',flightError:0}:fields;
+   if(await commit(update))finaleStatus.textContent=active?'Прогресс сброшен. Экран зала на орбите.':'Прогресс сброшен.';
+  });
+  reset.classList.add('contest-reset');
  }
  const preview=element(document.body,'dialog',undefined,'quiz-preview');
  preview.setAttribute('aria-label','Просмотр квиза');
@@ -251,12 +259,18 @@ if(host){
  button(route,'Посмотреть квиз',()=>preview.showModal());
  move('flight','К растительной клетке',route);
  move('quiz','Начать или продолжить квиз',route);
+ resetContest(route,'Сбросить квиз','Сбросить разминку, сыгранные вопросы и выданные ФК?',
+  {warm:0,current:null,reveal:false,used:[],awarded:0},['quiz','flight','molecule']);
  const talksRoute=contestRow('2. Импровизированные доклады');
  move('cyanobacteria','К цианобактерии',talksRoute);
  move('talks','Начать доклады',talksRoute);
+ resetContest(talksRoute,'Сбросить доклады','Сбросить выбранный доклад и номер слайда?',
+  {talkDeck:-1,talkSlide:1},['talks','cyanobacteria']);
  const skitsRoute=contestRow('3. Театральная импровизация');
  move('fungus','К светящемуся грибу',skitsRoute);
  move('skits','Начать сценки',skitsRoute);
+ resetContest(skitsRoute,'Сбросить сценки','Сбросить выбор сценки и скрыть ситуацию?',
+  {skitIndex:-1,skitRevealed:false},['skits','fungus']);
  const planned=[
   ['Научный перевод','К локации','Начать перевод'],
   ['Угадай прибор по звуку','К локации','Начать конкурс'],
@@ -270,6 +284,7 @@ if(host){
   const actions=contestRow((index+4)+'. '+title);
   button(actions,destination,undefined,true);
   button(actions,start,undefined,true);
+  button(actions,'Сбросить',undefined,true).classList.add('contest-reset');
  });
  const letters=contestRow('Финал · Письма в 2027 год');
  move('orbit','На орбиту',letters);
@@ -278,12 +293,10 @@ if(host){
  element(options,'summary','Другие команды');
  const extra=element(options,'div',undefined,'host-contest-actions');
  move('orbit','На орбиту',extra);
- move('molecule','К пластохинолу',extra);
- button(extra,'Сбросить квиз',async()=>{
-  if(!confirm('Сбросить разминку, сыгранные вопросы и выданные ФК? Письма сохранятся.'))return;
-  if(await commit({...initial(),ride:Date.now(),destination:'orbit',finale:0,flightError:0}))
-   finaleStatus.textContent='Квиз сброшен. Экран зала возвращён на орбиту.';
- });
+ const screenLink=element(extra,'a','Открыть Новогоднюю Землю','host-screen-link');
+ screenLink.href='./';
+ screenLink.target='_blank';
+ screenLink.rel='noopener';
  const dock=element(document.body,'section',undefined,'host-radio-dock');
  const details=element(dock,'details',undefined,'host-radio-details');
  hostTrack=element(details,'summary','Радио');

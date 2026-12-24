@@ -42,16 +42,25 @@ const holidayScreenDigest='a295308af7876e3deb5fd3b292b6732aa0d717a61eed48784e9bb
 async function validHolidayScreen(token){
   return typeof token==='string'&&/^[a-f0-9]{48}$/.test(token)&&await keyFor(token)===holidayScreenDigest;
 }
-function holidayScreen(request){
+const holidayScreenLife=86400;
+const holidayScreenProof=(env,expires)=>signer(env).then(key=>mac(key,'newyear-screen:'+expires));
+function holidayScreenSetCookie(value){
+  return holidayScreenCookie+'='+value+'; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age='+holidayScreenLife;
+}
+async function holidayScreen(request,env){
   const pair=request.headers.get('Cookie')?.split(';').map(value=>value.trim())
     .find(value=>value.startsWith(holidayScreenCookie+'='));
-  return validHolidayScreen(pair?.slice(holidayScreenCookie.length+1));
+  const value=pair?.slice(holidayScreenCookie.length+1);
+  if(await validHolidayScreen(value))return true;
+  const grant=/^(\d{10})\.([A-Za-z0-9_-]{43})$/.exec(value??'');
+  return !!(grant&&env.AUTH_SECRET&&Number(grant[1])>seconds()&&
+    equal(grant[2],await holidayScreenProof(env,grant[1])));
 }
 
 async function holidayControl(request,env,url){
   const host=await holidayHost(request.headers.get('X-Holiday-Host'));
   const viewer=host?null:await asViewer(request,env);
-  const screen=!host&&!viewer&&await holidayScreen(request);
+  const screen=!host&&!viewer&&await holidayScreen(request,env);
   if(!host&&!viewer&&!screen)return fail('Откройте ссылку Новогодней Земли или пульта.',403);
   const current=await env.BUCKET.get(holidayControlKey);
   const old=current?await current.json():{version:0,state:{phase:'earth',warm:0,current:null,reveal:false,used:[],awarded:0}};
@@ -102,7 +111,7 @@ async function holidayMail(request,env,url){
   if(finale){
     const viewer=await asViewer(request,env);
     const host=await holidayHost(request.headers.get('X-Holiday-Host'));
-    if(!host&&(method==='GET'?!viewer&&!await holidayScreen(request):!viewer?.teacher))return fail('Финал доступен ведущему.',403);
+    if(!host&&(method==='GET'?!viewer&&!await holidayScreen(request,env):!viewer?.teacher))return fail('Финал доступен ведущему.',403);
   }else if(method!=='POST')return fail('Метод недоступен.',405);
   if(finale&&method==='GET'){
     const box=await record(env.BUCKET,holidayMailKey);
@@ -398,12 +407,18 @@ export function application(assets,catalog){
           const token=url.searchParams.get('view');
           if(await validHolidayScreen(token)){
             return new Response(null,{status:303,headers:{Location:'/newyear2027/',
-              'Set-Cookie':holidayScreenCookie+'='+token+'; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=86400',
+              'Set-Cookie':holidayScreenSetCookie(token),
               'Cache-Control':'no-store','Referrer-Policy':'no-referrer'}});
           }
         }
-        if(holidayIndex&&url.searchParams.has('host')&&await holidayHost(url.searchParams.get('access')))
-          return assetResponse(assets['/newyear2027/index.html'],method);
+        if(holidayIndex&&url.searchParams.has('host')&&await holidayHost(url.searchParams.get('access'))){
+          const response=assetResponse(assets['/newyear2027/index.html'],method);
+          if(method==='GET'&&env.AUTH_SECRET&&!await holidayScreen(request,env)){
+            const expires=String(seconds()+holidayScreenLife);
+            response.headers.append('Set-Cookie',holidayScreenSetCookie(expires+'.'+await holidayScreenProof(env,expires)));
+          }
+          return response;
+        }
         if(['/newyear2027/quiz.css','/newyear2027/quiz.js','/newyear2027/questions.js'].includes(path))
           return assetResponse(assets[path],method);
       }
@@ -417,7 +432,7 @@ export function application(assets,catalog){
         const user=await asViewer(request,env);
         const home=path==='/'||path==='/index.html';
         if(!user&&home&&url.searchParams.has('preview'))return Response.redirect(new URL('/#teacher',url),302);
-        const holidayScreenOnly=!user&&screenAssets.has(path)&&!url.searchParams.has('host')&&await holidayScreen(request);
+        const holidayScreenOnly=!user&&screenAssets.has(path)&&!url.searchParams.has('host')&&await holidayScreen(request,env);
         if(!user&&!holidayScreenOnly)return home?assetResponse(assets['/gate.html'],method):fail('Сначала войдите.',401);
         if(!holidayScreenOnly){
           const allowed=subjectsOf(user);
