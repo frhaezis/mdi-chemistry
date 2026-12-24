@@ -37,14 +37,27 @@ async function holidayHost(token){
   return typeof token==='string'&&/^[a-f0-9]{48}$/.test(token)&&await keyFor(token)===holidayHostDigest;
 }
 
+const holidayScreenCookie='__Host-newyear-screen';
+const holidayScreenDigest='a295308af7876e3deb5fd3b292b6732aa0d717a61eed48784e9bb772311573d1';
+async function validHolidayScreen(token){
+  return typeof token==='string'&&/^[a-f0-9]{48}$/.test(token)&&await keyFor(token)===holidayScreenDigest;
+}
+function holidayScreen(request){
+  const pair=request.headers.get('Cookie')?.split(';').map(value=>value.trim())
+    .find(value=>value.startsWith(holidayScreenCookie+'='));
+  return validHolidayScreen(pair?.slice(holidayScreenCookie.length+1));
+}
+
 async function holidayControl(request,env,url){
   const host=await holidayHost(request.headers.get('X-Holiday-Host'));
   const viewer=host?null:await asViewer(request,env);
-  if(!host&&!viewer)return fail('Откройте ссылку пульта или войдите на экране зала.',403);
+  const screen=!host&&!viewer&&await holidayScreen(request);
+  if(!host&&!viewer&&!screen)return fail('Откройте ссылку Новогодней Земли или пульта.',403);
   const current=await env.BUCKET.get(holidayControlKey);
   const old=current?await current.json():{version:0,state:{phase:'earth',warm:0,current:null,reveal:false,used:[],awarded:0}};
   if(request.method==='GET')return json(old);
   if(request.method!=='POST')return fail('Метод недоступен.',405);
+  if(screen)return fail('Команда доступна ведущему.',403);
   if(request.headers.get('origin')!==url.origin)return fail('Запрос с другого сайта отклонён.',403);
   const raw=await request.text();
   if(raw.length>40000)return fail('Команда слишком длинная.',413);
@@ -83,7 +96,7 @@ async function holidayMail(request,env,url){
   if(finale){
     const viewer=await asViewer(request,env);
     const host=await holidayHost(request.headers.get('X-Holiday-Host'));
-    if(!host&&(method==='GET'?!viewer:!viewer?.teacher))return fail('Финал доступен ведущему.',403);
+    if(!host&&(method==='GET'?!viewer&&!await holidayScreen(request):!viewer?.teacher))return fail('Финал доступен ведущему.',403);
   }else if(method!=='POST')return fail('Метод недоступен.',405);
   if(finale&&method==='GET'){
     const box=await record(env.BUCKET,holidayMailKey);
@@ -364,6 +377,10 @@ export function application(assets,catalog){
       titles:new Map(groups.flatMap(group=>group.topics)),
       ids:new Set(groups.flatMap(group=>group.topics.map(([id])=>id)))});
   }
+  const screenAssets=new Set(JSON.parse(assets['/newyear2027/offline-manifest.json'].body).files.map(file=>file.path));
+  screenAssets.add('/newyear2027/index.html');
+  screenAssets.add('/newyear2027/offline-manifest.json');
+  screenAssets.add('/holiday-offline.js');
   return {async fetch(request,env){
     const url=new URL(request.url),path=url.pathname,method=request.method;
     try{
@@ -371,6 +388,14 @@ export function application(assets,catalog){
       if(path==='/api/newyear2027/control')return await holidayControl(request,env,url);
       if(method==='GET'||method==='HEAD'){
         const holidayIndex=['/newyear2027/','/newyear2027/index.html'].includes(path);
+        if(method==='GET'&&holidayIndex&&!url.searchParams.has('host')){
+          const token=url.searchParams.get('view');
+          if(await validHolidayScreen(token)){
+            return new Response(null,{status:303,headers:{Location:'/newyear2027/',
+              'Set-Cookie':holidayScreenCookie+'='+token+'; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=86400',
+              'Cache-Control':'no-store','Referrer-Policy':'no-referrer'}});
+          }
+        }
         if(holidayIndex&&url.searchParams.has('host')&&await holidayHost(url.searchParams.get('access')))
           return assetResponse(assets['/newyear2027/index.html'],method);
         if(['/newyear2027/quiz.css','/newyear2027/quiz.js','/newyear2027/questions.js'].includes(path))
@@ -386,51 +411,55 @@ export function application(assets,catalog){
         const user=await asViewer(request,env);
         const home=path==='/'||path==='/index.html';
         if(!user&&home&&url.searchParams.has('preview'))return Response.redirect(new URL('/#teacher',url),302);
-        if(!user)return home?assetResponse(assets['/gate.html'],method):fail('Сначала войдите.',401);
-        const allowed=subjectsOf(user);
-        if(path.startsWith('/shared/cells/')&&!permits(user,'biology','explore')&&!permits(user,'physics','explore'))return fail('Этот раздел пока закрыт.',403);
-        if(sharedMolecules.has(path)&&!allowed.some(s=>s==='chemistry'||s==='physics'))return fail('Этот раздел пока закрыт.',403);
-        if(user.sections&&!home&&!sectionAsset(user,path))return fail('Этот раздел пока закрыт.',403);
-        if(tableLesson(user)&&!home&&!tableAssets.has(path))return fail('Этот материал пока закрыт.',403);
-        if(/^\/physics\/carousel\/(?:v[23]\/)?(?:index\.html)?$/.test(path)){
-          if(!permits(user,'physics','explore'))return fail('Этот раздел пока закрыт.',403);
-          const link=new URL('/',url);
-          if(url.searchParams.has('preview'))link.searchParams.set('preview',url.searchParams.get('preview'));
-          link.hash=path.includes('/v3/')?'physics/earth/cosmos/space/0':'physics/earth/cosmos/universe/0';
-          return Response.redirect(link,302);
-        }
-        if(path==='/about'&&allowed.includes('chemistry'))return Response.redirect(new URL('/about/',url),308);
-        const assetPath=home?'/index.html':path==='/about/'?'/about/index.html':path==='/newyear2027/'?'/newyear2027/index.html':path;
-        const subject=requiredSubject(path==='/about'?'/about/':assetPath);
-        if(subject&&!allowed.includes(subject))return fail('Доступ к предмету не открыт.',403);
-        if(intro(user)&&!home&&!/^\/(?:icon\.svg|biology-specimens\.webp|art\/brand\/biology\.webp|(?:style|laboratory|explorers|discovery|biology-intro)\.css|(?:journal|reports-ui|discovery|substance-ui|explorer-ui|biology-(?:intro|taxonomy|oge-living|observations|living-cases|field-guide))\.js)$/.test(path))return fail('Этот материал пока закрыт.',403);
-        if(home){
-          if(intro(user))return assetResponse(assets['/biology-intro.html'],method);
-          const asset=assets[assetPath];
-          const labels={chemistry:"Химия",biology:"Биология",physics:"Физика"};
-          let template=tableLesson(user)
-            ?asset.body.replace(/<!--extended-->([\s\S]*?)<!--\/extended-->/g,'').replace('<body>','<body data-table-lesson>')
-            :asset.body;
-          if(user.sections){
-            template=template.replace(/<!--section:(\w+):(\w+)-->([\s\S]*?)<!--\/section-->/g,
-              (_,subject,section,html)=>permits(user,subject,section)?html:'')
-              .replace('<a class="footer-about" href="about/">О программе</a>','');
-            if(!permits(user,'chemistry','lab'))template=template.replace('<body>','<body data-table-lesson>');
+        const holidayScreenOnly=!user&&screenAssets.has(path)&&!url.searchParams.has('host')&&await holidayScreen(request);
+        if(!user&&!holidayScreenOnly)return home?assetResponse(assets['/gate.html'],method):fail('Сначала войдите.',401);
+        if(!holidayScreenOnly){
+          const allowed=subjectsOf(user);
+          if(path.startsWith('/shared/cells/')&&!permits(user,'biology','explore')&&!permits(user,'physics','explore'))return fail('Этот раздел пока закрыт.',403);
+          if(sharedMolecules.has(path)&&!allowed.some(s=>s==='chemistry'||s==='physics'))return fail('Этот раздел пока закрыт.',403);
+          if(user.sections&&!home&&!sectionAsset(user,path))return fail('Этот раздел пока закрыт.',403);
+          if(tableLesson(user)&&!home&&!tableAssets.has(path))return fail('Этот материал пока закрыт.',403);
+          if(/^\/physics\/carousel\/(?:v[23]\/)?(?:index\.html)?$/.test(path)){
+            if(!permits(user,'physics','explore'))return fail('Этот раздел пока закрыт.',403);
+            const link=new URL('/',url);
+            if(url.searchParams.has('preview'))link.searchParams.set('preview',url.searchParams.get('preview'));
+            link.hash=path.includes('/v3/')?'physics/earth/cosmos/space/0':'physics/earth/cosmos/universe/0';
+            return Response.redirect(link,302);
           }
-          const body=template.replace(/<!--subject:(chemistry|biology|physics)(:nav)?-->([\s\S]*?)<!--\/subject-->/g,
-            (_,id,nav,markup)=>{
-              if(allowed.includes(id))return markup;
-              return nav?`<button type="button" class="subject-locked" disabled title="Доступ к предмету пока закрыт">${labels[id]}</button>`:'';
-            });
-          return assetResponse({...asset,body},method);
+          if(path==='/about'&&allowed.includes('chemistry'))return Response.redirect(new URL('/about/',url),308);
+          const assetPath=home?'/index.html':path==='/about/'?'/about/index.html':path==='/newyear2027/'?'/newyear2027/index.html':path;
+          const subject=requiredSubject(path==='/about'?'/about/':assetPath);
+          if(subject&&!allowed.includes(subject))return fail('Доступ к предмету не открыт.',403);
+          if(intro(user)&&!home&&!/^\/(?:icon\.svg|biology-specimens\.webp|art\/brand\/biology\.webp|(?:style|laboratory|explorers|discovery|biology-intro)\.css|(?:journal|reports-ui|discovery|substance-ui|explorer-ui|biology-(?:intro|taxonomy|oge-living|observations|living-cases|field-guide))\.js)$/.test(path))return fail('Этот материал пока закрыт.',403);
+          if(home){
+            if(intro(user))return assetResponse(assets['/biology-intro.html'],method);
+            const asset=assets[assetPath];
+            const labels={chemistry:"Химия",biology:"Биология",physics:"Физика"};
+            let template=tableLesson(user)
+              ?asset.body.replace(/<!--extended-->([\s\S]*?)<!--\/extended-->/g,'').replace('<body>','<body data-table-lesson>')
+              :asset.body;
+            if(user.sections){
+              template=template.replace(/<!--section:(\w+):(\w+)-->([\s\S]*?)<!--\/section-->/g,
+                (_,subject,section,html)=>permits(user,subject,section)?html:'')
+                .replace('<a class="footer-about" href="about/">О программе</a>','');
+              if(!permits(user,'chemistry','lab'))template=template.replace('<body>','<body data-table-lesson>');
+            }
+            const body=template.replace(/<!--subject:(chemistry|biology|physics)(:nav)?-->([\s\S]*?)<!--\/subject-->/g,
+              (_,id,nav,markup)=>{
+                if(allowed.includes(id))return markup;
+                return nav?`<button type="button" class="subject-locked" disabled title="Доступ к предмету пока закрыт">${labels[id]}</button>`:'';
+              });
+            return assetResponse({...asset,body},method);
+          }
+          if(!user.teacher&&['/data/homework.json','/data/homework-summary.json'].includes(path)){
+            const items=(await Promise.all([secondJob,...assignments.keys()].map(k=>resolveJob(env.BUCKET,user,k)))).filter(Boolean);
+            const a=items[0];
+            if(path.endsWith('-summary.json'))return json(a?{number:a.number,title:a.title,shortTitle:a.shortTitle,duration:a.duration}:null);
+            return json({current:a?.id??null,assignments:items});
+          }
         }
-        if(!user.teacher&&['/data/homework.json','/data/homework-summary.json'].includes(path)){
-          const items=(await Promise.all([secondJob,...assignments.keys()].map(k=>resolveJob(env.BUCKET,user,k)))).filter(Boolean);
-          const a=items[0];
-          if(path.endsWith('-summary.json'))return json(a?{number:a.number,title:a.title,shortTitle:a.shortTitle,duration:a.duration}:null);
-          return json({current:a?.id??null,assignments:items});
-        }
-        const asset=assets[assetPath];
+        const screenPath=path==='/newyear2027/'?'/newyear2027/index.html':path==='/about/'?'/about/index.html':path;
+        const asset=assets[screenPath];
         if(asset)return assetResponse(asset,method);
         if(env.ASSETS && (/^\/shared\/cells\/(?:cell-v2|cell-lod|mito-cell|mito-v2|golgi|er|nucleus|segmented)\.bin$/.test(path)||/^\/physics\/earth\/(?:images|cosmos)\/[a-z0-9-]+\.(?:webp|jpg)$/.test(path))){
           const response=await env.ASSETS.fetch(request);
