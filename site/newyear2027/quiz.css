@@ -25,3 +25,18 @@ body.projector:not(.playing) .intro{background:none;border:0;box-shadow:none;pad
 body.projector:not(.playing) .intro h1{font-size:clamp(1.7rem,5vw,4.6rem);color:#ffe7ad;letter-spacing:.025em;text-shadow:0 2px 6px #000,0 0 34px #ffbd5b55;animation:orbit-greeting 19s ease-in-out infinite both}
 @keyframes orbit-greeting{0%,100%{opacity:0;transform:translateY(.45em)}19%,60%{opacity:1;transform:none}77%{opacity:0;transform:translateY(-.3em)}}
 @media(prefers-reduced-motion:reduce){body.projector:not(.playing) .intro h1{animation:none}}
+#mailQr{top:1rem;bottom:auto}
+#radio{top:1rem;bottom:auto}
+#radioPlayer{pointer-events:auto;background:#0d1928f2;padding:.85rem;margin-top:.5rem;border:1px solid #796645;border-radius:.9rem}
+.radio-decks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}
+.radio-deck{min-width:0;display:grid;gap:.45rem;justify-items:center;padding:.5rem;border:1px solid #334557;border-radius:.65rem}
+.radio-deck.active{border-color:#e4bb70}
+.radio-disc{width:3.3rem;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,#172537 9%,#b99051 10% 27%,transparent 28%),repeating-radial-gradient(circle,#141c29 0 3px,#273345 4px 5px);box-shadow:0 0 0 1px #e4bb7055}
+#radio .radio-deck label{font-size:.74rem;cursor:pointer;color:#ecd3a9;text-decoration:underline;text-align:center}
+.radio-deck input{position:absolute;width:1px;height:1px;opacity:0}
+.radio-deck label:focus-within{outline:2px solid #f4d293}
+.radio-actions{display:flex;flex-wrap:wrap;gap:.45rem;margin-top:.6rem}
+#radio .radio-actions button{margin:0}
+#radioTrack{font-size:.78rem;color:#d9c8a9;margin:.55rem 0 0;overflow-wrap:anywhere}
+body.projector:not(.playing) .intro h1,.finale-greeting{white-space:nowrap;font-size:clamp(.85rem,5.1vw,4.6rem)}
+body.projector:not(.playing) .intro{width:98vw;max-width:none;bottom:15vh}

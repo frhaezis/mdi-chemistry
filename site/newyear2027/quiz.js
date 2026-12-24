@@ -15,8 +15,7 @@ radio.hidden=host;
 radioToggle.onclick=()=>{
  const open=radio.classList.toggle('expanded');
  radioToggle.setAttribute('aria-expanded',String(open));
- radioPlayer.setAttribute('aria-hidden',String(!open));
- radioPlayer.tabIndex=open?0:-1;
+ radioPlayer.hidden=!open;
 };
 const initial=()=>({phase:'earth',warm:0,current:null,reveal:false,used:[],awarded:0});
 let state=initial();
