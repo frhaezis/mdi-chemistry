@@ -227,3 +227,25 @@ body.projector:has(.talk-show) #radio {visibility:hidden}
 .host-options .host-screen-link {display:grid;min-height:44px;place-items:center;text-align:center;padding:.3rem .6rem}
 .preview-decks {margin:.75rem 0;padding-left:1.35rem}
 .preview-decks a {display:block;padding:.55rem .1rem}
+
+body.projector .contest-scroll.translation-scroll {text-align:left;padding-block:clamp(2rem,7vh,5rem)}
+.translation-heading {display:flex;justify-content:space-between;align-items:baseline;gap:1rem}
+.contest-scroll .translation-heading h1 {margin:0;padding:0;border:0;font-size:clamp(1.35rem,3.8vw,3.2rem)}
+.translation-heading span {font-weight:700;white-space:nowrap;color:#714c30}
+.translation-phrase {
+ margin:clamp(1rem,4vh,2.4rem) 0;padding-inline-start:.5em;border-inline-start:3px solid #9a6d3c;
+ font:700 clamp(1.35rem,4.1vw,4.4rem)/1.14 Georgia,serif;text-wrap:pretty
+}
+.contest-scroll .translation-terms-title,.translation-host .translation-terms-title,.quiz-preview .translation-terms-title {
+ font:650 clamp(.9rem,1.7vw,1.25rem) system-ui;margin:1.3rem 0 .65rem
+}
+.translation-terms {display:flex;flex-wrap:wrap;gap:.55rem;list-style:none;padding:0;margin:0}
+.translation-terms li {
+ border:1px solid #a87a50;border-radius:.45rem;background:#fff2d6;color:#4a2d1f;
+ padding:.45em .65em;font-size:clamp(.85rem,2.25vw,1.85rem);font-weight:650
+}
+.translation-picker {display:flex;justify-content:center;flex-wrap:wrap;gap:.4rem;margin:1.1rem 0}
+.translation-picker button[aria-pressed=true] {background:#ffe0a0;color:#171c28}
+.translation-host .translation-phrase {font-size:clamp(1.2rem,3vw,2.35rem)}
+.translation-host .translation-terms,.quiz-preview .translation-terms {justify-content:center}
+.quiz-preview .translation-terms li {font-size:.875rem}

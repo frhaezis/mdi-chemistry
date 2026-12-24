@@ -199,10 +199,11 @@
    }
    const cyanobacteria=event.data.destination==='cyanobacteria';
    const fungus=event.data.destination==='fungus';
-   const cell=fungus?'australia':cyanobacteria?'ocean':'forest';
-   const part=cyanobacteria?'carboxysome':'chloroplast';
+   const ribosome=event.data.destination==='ribosome';
+   const cell=ribosome?'taiga':fungus?'australia':cyanobacteria?'ocean':'forest';
+   const part=ribosome?'smallribosome':cyanobacteria?'carboxysome':'chloroplast';
    await journey.visit({site:cell});
-   if(!fungus)await until(()=>side===(cyanobacteria?-1:1)&&p>=1);
+   if(!fungus&&!ribosome)await until(()=>side===(cyanobacteria?-1:1)&&p>=1);
    fly(routeMax());
    await until(()=>routeEnd());
    await until(()=>journey.active,15000);
@@ -224,6 +225,25 @@
    lens()?.enter();
    await until(()=>journey.microscope?.context().part===part&&lens(),15000);
    await hold(700);
+   if(ribosome){
+    await approach(1550);
+    const pin=document.createElement('button');
+    pin.type='button';
+    pin.className='holiday-translation-scroll';
+    pin.textContent='Свиток';
+    pin.setAttribute('aria-label','Открыть свиток научного перевода');
+    pin.onclick=()=>report('ny-translation-scroll');
+    scope().querySelector('.scope').append(pin);
+    function follow(){
+     const context=journey.microscope?.context();
+     if(context?.cell!=='taiga'||context?.part!=='smallribosome'||context?.gene||context?.molecule){pin.remove();return;}
+     requestAnimationFrame(follow);
+    }
+    requestAnimationFrame(follow);
+    arrived=true;
+    report('ny-arrived');
+    return;
+   }
    if(cyanobacteria){
     await approach(1500,'shell');
     lens()?.section?.();

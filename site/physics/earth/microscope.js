@@ -213,8 +213,8 @@ export function createMicroscope(host,links){
   scroll.pending=clamp(scroll.pending+delta,Number(range.min)-depth,Number(range.max)-depth)
  }
  function holidayLens(stop){
-  if(!ready||loading||!visible||!['forest','ocean','australia'].includes(state.cell))return;
-  const organelle=state.cell==='forest'?'chloroplast':'carboxysome';
+  if(!ready||loading||!visible||!['forest','ocean','australia','taiga'].includes(state.cell))return;
+  const organelle=state.cell==='forest'?'chloroplast':state.cell==='taiga'?'smallribosome':'carboxysome';
   if(mode()==='living'){
    const pin=state.cell==='australia'?undefined:scene.labels.list.find(d=>d.part===organelle);
    return {
@@ -229,6 +229,10 @@ export function createMicroscope(host,links){
     }
    }
   }
+  if(mode()==='studio'&&state.cell==='taiga'&&state.part==='smallribosome')return {
+   zoom:studio.zoomFactor,limit:Math.max(studio.zoomFactor,1.5),
+   magnify:log=>studio.zoom(log)
+  };
   if(mode()==='studio'&&state.part==='carboxysome')return {
    zoom:studio.zoomFactor,limit:Math.max(studio.zoomFactor,stop==='shell'?1.65:3.5),
    magnify:log=>studio.zoom(log),

@@ -50,6 +50,15 @@ const skits=[
  ['Вопрос за столом','31 декабря родственники за праздничным столом впервые попросили «ну объясни по-простому, чем ты там вообще занимаешься».','3–4'],
  ['Время застыло, окно в 12-ой таки начало падать.','','2–4']
 ];
+const translations=[
+ ['Я выпил три кружки кофе, но всё равно засыпаю на ходу',['насыщение рецепторов','резистентность','вертикальная устойчивость']],
+ ['Кот уронил ёлку и смотрит на меня с невинным видом',['смещение центра масс','хвойный объект','причинно-следственная связь']],
+ ['Я чистил мандарин, и сок брызнул прямо в глаз',['тургорное давление','аэрозольный выброс','оптический анализатор']],
+ ['Я побежал за подарками 31 декабря за час до закрытия магазина',['точка невозврата','броуновское движение','плотная популяция']],
+ ['Я так удобно лёг на диван, что не могу дотянуться до пульта',['потенциальная яма','энергия активации','радиус взаимодействия']],
+ ['Я ищу телефон по всей квартире, хотя держу его в руках',['ошибка наблюдателя','источник сигнала','ложноотрицательный результат']]
+];
+let translationIntro=false;
 let skitIntro=false;
 let talkIntro=false;
 let slidesModule,slideLibrary;
@@ -89,11 +98,11 @@ function acceptControl(next){
   const destination=state.destination??'flight';
   const resetScene=travelling||previous.finale||!earth.src;
   reached=false;
-  scrollIntro=talkIntro=skitIntro=false;
+  scrollIntro=talkIntro=skitIntro=translationIntro=false;
   scrollOpened=destination==='quiz';
-  travelling=['flight','molecule','cyanobacteria','fungus'].includes(destination);
+  travelling=['flight','molecule','cyanobacteria','fungus','ribosome'].includes(destination);
   const scene='../physics/earth/scene.html?newyear=1&ride='+state.ride;
-  if(!['quiz','talks','skits'].includes(destination)||resetScene)earth.src=scene;
+  if(!['quiz','talks','skits','translate'].includes(destination)||resetScene)earth.src=scene;
  }
  if(!state.finale&&finaleView){
   clearTimeout(letterTimer);
@@ -290,8 +299,18 @@ if(host){
   {skitIndex:-1,skitRevealed:false},['skits','fungus']);
  move('fungus','К светящемуся грибу',skitsRoute);
  move('skits','Начать сценки',skitsRoute);
+ const translationRoute=contestRow('4. Научный перевод');
+ const translationPreview=contestPreview(translationRoute,'Посмотреть задания','Научный перевод');
+ translations.forEach(([phrase,terms],index)=>{
+  const task=element(translationPreview,'details');
+  element(task,'summary',(index+1)+'. '+phrase);
+  translationTerms(task,terms);
+ });
+ resetContest(translationRoute,'Сбросить перевод','Сбросить прогресс научного перевода?',
+  {translationIndex:-1},['translate','ribosome']);
+ move('ribosome','К рибосоме в тайге',translationRoute);
+ move('translate','Начать перевод',translationRoute);
  const planned=[
-  ['Научный перевод','К локации','Начать перевод'],
   ['Угадай прибор по звуку','К локации','Начать конкурс'],
   ['Колесо фортуны','К локации','Открыть колесо'],
   ['Игра на выбывание','К архее','Начать игру'],
@@ -300,7 +319,7 @@ if(host){
   ['Лототрон','К локации','Открыть лототрон']
  ];
  planned.forEach(([title,destination,start],index)=>{
-  const actions=contestRow((index+4)+'. '+title);
+  const actions=contestRow((index+5)+'. '+title);
   button(actions,'Посмотреть',undefined,true);
   button(actions,'Сбросить',undefined,true);
   button(actions,destination,undefined,true);
@@ -495,17 +514,53 @@ function renderSkits(){
   ()=>selectSkit(index+1),index===skits.length-1);
  button(controls,'Выйти на орбиту',()=>commit({ride:Date.now(),destination:'orbit',phase:'earth',finale:0},true));
 }
+function translationTerms(parent,terms){
+ element(parent,'h2','Обязательные слова','translation-terms-title');
+ const list=element(parent,'ul',undefined,'translation-terms');
+ for(const term of terms)element(list,'li',term);
+}
+function renderTranslation(){
+ document.body.classList.toggle('contest-open',!host);
+ document.body.classList.remove('playing','at-chloroplast');
+ earth.inert=true;
+ earth.contentWindow?.postMessage({type:'ny-pause',active:true},location.origin);
+ const index=state.destination==='translate'?state.translationIndex??-1:-1;
+ const task=translations[index];
+ stage.className=host?'translation-host':'contest-scroll translation-scroll';
+ const heading=element(stage,'header',undefined,'translation-heading');
+ element(heading,'h1','Научный перевод');
+ if(task)element(heading,'span',(index+1)+' / '+translations.length);
+ if(task){
+  const [phrase,terms]=task;
+  element(stage,'blockquote','«'+phrase+'»','translation-phrase');
+  translationTerms(stage,terms);
+ }else{
+  element(stage,'p','Переформулируйте бытовую фразу на научном языке. Используйте все три обязательных термина.','translation-rules');
+ }
+ if(!host)return;
+ const list=element(stage,'div',undefined,'translation-picker');
+ const select=index=>commit({translationIndex:index},true);
+ translations.forEach((_,i)=>{
+  const choice=button(list,String(i+1),()=>select(i));
+  choice.setAttribute('aria-label','Задание '+(i+1));
+  choice.setAttribute('aria-pressed',String(i===index));
+ });
+ if(task)button(controls,'Предыдущее задание',()=>select(index-1),index===0);
+ button(controls,index<0?'Показать первое задание':'Следующее задание',()=>select(index+1),index===translations.length-1);
+ button(controls,'Выйти на орбиту',()=>commit({ride:Date.now(),destination:'orbit',phase:'earth',finale:0},true));
+}
 function render(){
- mailQr.hidden=host||!!state.finale||scrollOpened||reached||travelling||['talks','skits'].includes(state.destination);
+ mailQr.hidden=host||!!state.finale||scrollOpened||reached||travelling||['talks','skits','translate'].includes(state.destination);
  if(!host)document.getElementById('offlineStar').hidden=mailQr.hidden;
  if(state.finale&&!host){renderFinale();return;}
 
  stage.replaceChildren();controls.replaceChildren();
- if(state.destination==='skits'||skitIntro||state.destination==='talks'||talkIntro){
+ if(state.destination==='translate'||translationIntro||state.destination==='skits'||skitIntro||state.destination==='talks'||talkIntro){
   if(!host&&!earth.src)earth.src='../physics/earth/scene.html?newyear=1';
   if(!host)earth.hidden=false;
   stage.after(controls);
-  if(state.destination==='skits'||skitIntro)renderSkits();
+  if(state.destination==='translate'||translationIntro)renderTranslation();
+  else if(state.destination==='skits'||skitIntro)renderSkits();
   else renderTalks();
   return;
  }
@@ -582,6 +637,7 @@ function render(){
 addEventListener('message',e=>{
  if(e.origin!==location.origin||e.source!==earth.contentWindow)return;
  if(e.data?.type==='ny-orbit'&&state.finale){finaleOrbit=true;showLetter();return;}
+ if(e.data?.type==='ny-translation-scroll'&&reached){translationIntro=true;render();return;}
  if(e.data?.type==='ny-skit-scroll'&&reached){skitIntro=true;render();return;}
  if(e.data?.type==='ny-talk-scroll'&&reached){talkIntro=true;render();return;}
  if(e.data?.type==='ny-scroll'&&reached){
@@ -598,7 +654,7 @@ if(!host){
  window.addEventListener('holiday-rehearsal',()=>{
   rehearsing=true;
   reached=false;
-  scrollOpened=scrollIntro=talkIntro=skitIntro=false;
+  scrollOpened=scrollIntro=talkIntro=skitIntro=translationIntro=false;
   travelling=true;
   state={...state,phase:'earth',finale:0,destination:'flight'};
   earth.src='../physics/earth/scene.html?newyear=1&ride='+Date.now();
