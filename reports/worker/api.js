@@ -57,7 +57,6 @@ async function holidayControl(request,env,url){
   const old=current?await current.json():{version:0,state:{phase:'earth',warm:0,current:null,reveal:false,used:[],awarded:0}};
   if(request.method==='GET')return json(old);
   if(request.method!=='POST')return fail('Метод недоступен.',405);
-  if(screen)return fail('Команда доступна ведущему.',403);
   if(request.headers.get('origin')!==url.origin)return fail('Запрос с другого сайта отклонён.',403);
   const raw=await request.text();
   if(raw.length>40000)return fail('Команда слишком длинная.',413);
@@ -66,14 +65,15 @@ async function holidayControl(request,env,url){
   if(input?.version!==old.version)return json(old,409);
   const update=input.update;
   if(!update||typeof update!=='object'||Array.isArray(update))return fail('Неверная команда.',400);
-  if(!host&&!viewer?.teacher&&Object.keys(update).some(key=>key!=='flightError'&&key!=='radioDecks'))
+  if((screen&&Object.keys(update).some(key=>key!=='talkPages'))||
+    (!host&&!viewer?.teacher&&Object.keys(update).some(key=>!['flightError','radioDecks','talkPages'].includes(key))))
     return fail('Команда доступна ведущему.',403);
   const state={...old.state,...update};
   if(!['earth','warm','board'].includes(state.phase)||!Number.isInteger(state.warm)||state.warm<0||state.warm>5||
     (state.phase==='warm'&&state.warm>=5)||!(state.current===null||Number.isInteger(state.current)&&state.current>=5&&state.current<=29)||
     typeof state.reveal!=='boolean'||!Array.isArray(state.used)||state.used.length>25||!state.used.every(i=>Number.isInteger(i)&&i>=5&&i<=29)||
     !Number.isInteger(state.awarded)||state.awarded<0||state.awarded>7500||
-    !Object.keys(update).every(k=>['phase','warm','current','reveal','used','awarded','ride','finale','flightError','destination','radioCommand','radioVolume','radioDecks','talkDeck'].includes(k))||
+    !Object.keys(update).every(k=>['phase','warm','current','reveal','used','awarded','ride','finale','flightError','destination','radioCommand','radioVolume','radioDecks','talkDeck','talkSlide','talkPages'].includes(k))||
     (state.destination!==undefined&&!['orbit','flight','molecule','quiz','cyanobacteria','talks'].includes(state.destination))||
     (state.radioCommand!==undefined&&(!Number.isSafeInteger(state.radioCommand?.id)||!['play','pause','next','select'].includes(state.radioCommand.action)||
       (state.radioCommand.action==='select'&&(![0,1].includes(state.radioCommand.deck)||!Number.isInteger(state.radioCommand.track)||state.radioCommand.track<0||state.radioCommand.track>=100))))||
@@ -81,6 +81,9 @@ async function holidayControl(request,env,url){
       !deck||typeof deck.loaded!=='boolean'||typeof deck.playing!=='boolean'||!Number.isInteger(deck.active)||deck.active< -1||
       !Array.isArray(deck.tracks)||deck.tracks.length>100||deck.active>=deck.tracks.length||
       deck.tracks.some(track=>typeof track!=='string'||track.length>140))))||
+    (state.talkSlide!==undefined&&(!Number.isInteger(state.talkSlide)||state.talkSlide<1||state.talkSlide>200))||
+    (state.talkPages!==undefined&&(!Array.isArray(state.talkPages)||state.talkPages.length!==5||
+      state.talkPages.some(n=>!Number.isInteger(n)||n<0||n>200)))||
     (state.talkDeck!==undefined&&(!Number.isInteger(state.talkDeck)||state.talkDeck< -1||state.talkDeck>=5))||
     (state.radioVolume!==undefined&&(!Number.isInteger(state.radioVolume)||state.radioVolume<0||state.radioVolume>100))||
     ['ride','finale','flightError'].some(k=>state[k]!==undefined&&!Number.isSafeInteger(state[k])))
@@ -462,7 +465,7 @@ export function application(assets,catalog){
         const screenPath=path==='/newyear2027/'?'/newyear2027/index.html':path==='/about/'?'/about/index.html':path;
         const asset=assets[screenPath];
         if(asset)return assetResponse(asset,method);
-        if(env.ASSETS && (/^\/shared\/cells\/(?:cell-v2|cell-lod|mito-cell|mito-v2|golgi|er|nucleus|segmented)\.bin$/.test(path)||/^\/physics\/earth\/(?:images|cosmos)\/[a-z0-9-]+\.(?:webp|jpg)$/.test(path))){
+        if(env.ASSETS && (/^\/newyear2027\/pdf-renderer\/pdf(?:\.worker)?\.min\.mjs$/.test(path)||/^\/shared\/cells\/(?:cell-v2|cell-lod|mito-cell|mito-v2|golgi|er|nucleus|segmented)\.bin$/.test(path)||/^\/physics\/earth\/(?:images|cosmos)\/[a-z0-9-]+\.(?:webp|jpg)$/.test(path))){
           const response=await env.ASSETS.fetch(request);
           const headers=new Headers(response.headers);
           headers.set('Cache-Control','private, no-store');

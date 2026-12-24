@@ -198,7 +198,7 @@
    }
    const cyanobacteria=event.data.destination==='cyanobacteria';
    const cell=cyanobacteria?'ocean':'forest';
-   const part=cyanobacteria?'thylakoid':'chloroplast';
+   const part=cyanobacteria?'carboxysome':'chloroplast';
    await journey.visit({site:cell});
    await until(()=>side===(cyanobacteria?-1:1)&&p>=1);
    fly(routeMax());
@@ -213,20 +213,31 @@
    lens()?.enter();
    await until(()=>journey.microscope?.context().part===part&&lens(),15000);
    await hold(700);
-   await approach(5100);
-   await hold(1250);
-   if(!lens()?.enter())await journey.visit({cell,part,path:'light',step:0});
-   await until(()=>scope()?.querySelector('.enzyme-pin'),15000);
-   await hold(950);
-   const label=cyanobacteria?'ФС II':'b₆f';
-   const complex=[...scope().querySelectorAll('button.enzyme-pin')].find(button=>button.textContent.trim()===label);
-   if(!complex)throw new Error('В модели ФЭТЦ отсутствует '+label);
-   complex.click();
-   await until(()=>lens()?.frame,15000);
-   await approach(1900);
-   await hold(550);
-   lens()?.enter();
-   await until(()=>journey.microscope?.context().molecule===(cyanobacteria?'oxygen':'pqh2'),15000);
+   if(cyanobacteria){
+    await approach(1500,'shell');
+    lens()?.section?.();
+    await hold(650);
+    await approach(2200);
+    await hold(950);
+    lens()?.enter();
+    await until(()=>lens()?.enter&&journey.microscope?.context().path==='calvin',15000);
+    await hold(1200);
+    lens()?.enter();
+   }else{
+    await approach(5100);
+    await hold(1250);
+    if(!lens()?.enter())await journey.visit({cell,part,path:'light',step:0});
+    await until(()=>scope()?.querySelector('.enzyme-pin'),15000);
+    await hold(950);
+    const b6f=[...scope().querySelectorAll('button.enzyme-pin')].find(button=>button.textContent.trim()==='b₆f');
+    if(!b6f)throw new Error('В модели ФЭТЦ отсутствует b₆f');
+    b6f.click();
+    await until(()=>lens()?.frame,15000);
+    await approach(1900);
+    await hold(550);
+    lens()?.enter();
+   }
+   await until(()=>journey.microscope?.context().molecule===(cyanobacteria?'co2':'pqh2'),15000);
    await hold(480);
    arrived=true;
    report(arrived?'ny-arrived':'ny-failed');

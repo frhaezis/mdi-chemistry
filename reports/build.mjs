@@ -8,7 +8,7 @@ import {homeworkSummary} from './homework-summary.mjs';
 const root=dirname(fileURLToPath(import.meta.url));
 const site=join(root,'../site');
 const dist=join(root,'dist');
-const types={'.txt':'text/plain; charset=utf-8','.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.json':'application/json; charset=utf-8','.svg':'image/svg+xml','.md':'text/plain; charset=utf-8'};
+const types={'.txt':'text/plain; charset=utf-8','.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.json':'application/json; charset=utf-8','.svg':'image/svg+xml','.md':'text/plain; charset=utf-8'};
 const binaryTypes={'.bin':'application/octet-stream','.jpg':'image/jpeg','.webp':'image/webp'};
 const pagesR2=process.argv.includes('--pages-r2');
 const pagesDir=pagesR2?'pages-r2':process.argv.includes('--pages')?'pages':null;
@@ -30,6 +30,12 @@ async function walk(path,prefix=''){
         offlineFiles.push({path:key==='/newyear2027/index.html'?'/newyear2027/':key,bytes:(await stat(file)).size,optional});
       }
       // Serve the large Earth and space textures as Pages assets, outside the Worker bundle.
+      if(pagesDir&&prefix==='/newyear2027/pdf-renderer'&&ext==='.mjs'){
+        const target=join(dist,pagesDir,prefix);
+        await mkdir(target,{recursive:true});
+        await copyFile(join(path,x.name),join(target,x.name));
+        continue;
+      }
       if(pagesDir && (/^\/shared\/cells\/(?:cell-v2|cell-lod|mito-cell|mito-v2|golgi|er|nucleus|segmented)\.bin$/.test(key) || prefix==='/physics/earth/images' || prefix==='/physics/earth/cosmos') && binaryTypes[ext]){
         const target=join(dist,pagesDir,prefix);
         await mkdir(target,{recursive:true});

@@ -210,6 +210,11 @@ body:not(.projector) #finaleStatus:not(:empty) {display:block;margin-top:.7rem}
 
 .talk-list {display:grid;gap:.45rem;max-width:760px;margin:auto;text-align:left}
 .talk-list>div {display:grid;grid-template-columns:1fr auto;align-items:center;gap:.55rem}
-.talk-show iframe {display:block;width:100%;height:min(68dvh,780px);border:0;background:#131a24}
-body.projector .contest-scroll.talk-show {padding-block:1.15rem;animation:none}
-.talk-show h2 {font-size:clamp(1.05rem,2vw,2.1rem)}
+
+body.projector .talk-show {
+ position:fixed;z-index:4;inset:2.5dvh 2.5vw;width:95vw;height:95dvh;
+ max-width:none;margin:0;padding:0;display:grid;place-items:stretch;
+}
+.talk-slide {display:grid;place-items:center;min-width:0;min-height:0;overflow:hidden}
+.talk-slide canvas {display:block;max-width:100%;max-height:100%;object-fit:contain;box-shadow:0 .25rem 1.5rem #0009}
+body.projector:has(.talk-show) #radio {visibility:hidden}

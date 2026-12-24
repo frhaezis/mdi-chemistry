@@ -214,7 +214,7 @@ export function createMicroscope(host,links){
  }
  function holidayLens(stop){
   if(!ready||loading||!visible||!['forest','ocean'].includes(state.cell))return;
-  const organelle=state.cell==='forest'?'chloroplast':'thylakoid';
+  const organelle=state.cell==='forest'?'chloroplast':'carboxysome';
   if(mode()==='living'){
    const pin=scene.labels.list.find(d=>d.part===organelle);
    return {
@@ -223,6 +223,12 @@ export function createMicroscope(host,links){
     enter:()=>openPart(organelle,pin,true)
    }
   }
+  if(mode()==='studio'&&state.part==='carboxysome')return {
+   zoom:studio.zoomFactor,limit:Math.max(studio.zoomFactor,stop==='shell'?1.65:3.5),
+   magnify:log=>studio.zoom(log),
+   section:()=>studio.inspect('slice'),
+   enter:()=>advance(undefined,undefined,true)
+  };
   if(mode()==='studio'&&state.part===organelle)return {
    zoom:studio.zoomFactor,limit:Math.max(studio.zoomFactor,studio.zoomFactor*studio.field/115),
    magnify:log=>studio.zoom(log),

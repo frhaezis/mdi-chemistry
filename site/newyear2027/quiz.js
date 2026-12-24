@@ -41,6 +41,8 @@ const talks=[
  ['Снеговики и проблема глобального потепления','1Qjob2riVjAvWrGUCg0J2NXdbaLE_pBWM']
 ];
 let talkIntro=false;
+let slidesModule,slideLibrary;
+const loadSlides=()=>slidesModule??=import('./talk-slides.js').then(module=>slideLibrary=module);
 const categories=['Кино наоборот','Угадай мелодию','Новый год в мире','Новогодний реквизит','Чёрный ящик'];
 const boxImages=['dewar','tuning-fork','kaleidoscope','metronome','polarized-glasses'];
 const notes=[
@@ -216,7 +218,7 @@ if(host){
    if(version<0)await syncControl();
    const update={ride:Date.now(),destination,finale:0,
     phase:destination==='quiz'?(state.warm===5?'board':'warm'):'earth'};
-   if(destination==='talks')update.talkDeck=-1;
+   if(destination==='talks'){update.talkDeck=-1;update.talkSlide=1;}
    if(await commit(update,true))finaleStatus.textContent='Команда отправлена на экран зала.';
   });
  }
@@ -359,22 +361,53 @@ function renderTalks(){
   const list=element(stage,'div',undefined,'talk-list');
   talks.forEach(([title,id],index)=>{
    const row=element(list,'div');
-   button(row,title,()=>commit({talkDeck:index},true));
+   button(row,title,()=>commit({talkDeck:index,talkSlide:1},true));
    const link=element(row,'a','Открыть файл');
    link.href='https://drive.google.com/file/d/'+id+'/view';
    link.target='_blank';
    link.rel='noopener noreferrer';
   });
+  if(talks[state.talkDeck]){
+   const page=state.talkSlide??1;
+   const total=state.talkPages?.[state.talkDeck]??0;
+   button(controls,'Предыдущий слайд',()=>commit({talkSlide:page-1},true),page<=1||!total);
+   element(controls,'span',total?'Слайд '+page+' / '+total:'Загрузите PDF на экране зала');
+   button(controls,'Следующий слайд',()=>commit({talkSlide:page+1},true),!total||page>=total);
+  }
   button(controls,'Выйти на орбиту',()=>commit({ride:Date.now(),destination:'orbit',phase:'earth',finale:0},true));
  }else if(state.destination==='talks'&&talks[state.talkDeck]){
-  const [title,id]=talks[state.talkDeck];
-  stage.classList.add('talk-show');
-  element(stage,'h2',title);
-  const frame=element(stage,'iframe');
-  frame.title=title;
-  frame.src='https://drive.google.com/file/d/'+id+'/preview';
-  frame.allowFullscreen=true;
-  frame.referrerPolicy='no-referrer';
+  const deck=state.talkDeck;
+  const [title]=talks[deck];
+  if(slideLibrary?.count(deck)){
+   stage.className='talk-show';
+   const surface=element(stage,'div',undefined,'talk-slide');
+   surface.setAttribute('role','img');
+   surface.setAttribute('aria-label',title+' · слайд '+(state.talkSlide??1));
+   slideLibrary.render(deck,state.talkSlide??1,surface).catch(()=>{
+    if(surface.isConnected)surface.textContent='Не удалось показать слайд.';
+   });
+  }else{
+   stage.classList.remove('contest-intro');
+   element(stage,'h2',title);
+   const label=element(stage,'label','Выбрать PDF презентации');
+   const upload=element(label,'input');
+   upload.type='file';upload.accept='application/pdf,.pdf';
+   const notice=element(stage,'p','');
+   notice.setAttribute('role','status');
+   upload.onchange=async()=>{
+    const file=upload.files[0];
+    if(!file)return;
+    upload.disabled=true;
+    notice.textContent='Загружаем слайды…';
+    try{
+     await (await loadSlides()).load(deck,file);
+     if(state.destination==='talks'&&state.talkDeck===deck)render();
+    }catch(error){
+     notice.textContent=error.message||'Не удалось открыть PDF.';
+     upload.disabled=false;
+    }
+   };
+  }
  }
 }
 function render(){
@@ -491,6 +524,11 @@ syncControl();
 setInterval(async()=>{
  await syncControl();
  if(host||version<0||writing)return;
+ const pages=slideLibrary&&talks.map((_,deck)=>slideLibrary.count(deck));
+ if(pages?.some(Boolean)&&JSON.stringify(pages)!==JSON.stringify(state.talkPages)){
+  await commit({talkPages:pages},true);
+  return;
+ }
  const decks=window.holidayRadio?.snapshot();
  if(decks&&(state.radioDecks||decks.some(deck=>deck.loaded))&&JSON.stringify(decks)!==JSON.stringify(state.radioDecks))await commit({radioDecks:decks});
 },host?1500:700);

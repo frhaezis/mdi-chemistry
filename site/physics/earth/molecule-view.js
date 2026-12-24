@@ -44,10 +44,10 @@ export function createView(ui){
  const cyanobacteria=ui.state.cell==='ocean';
  const holidayAction=cyanobacteria?window.earthHolidayTalks:ui.state.cell==='forest'?window.earthHolidayQuiz:undefined;
  const holidayLabel=cyanobacteria?'Открыть свиток докладов':'Открыть свиток квиза';
- const expectedMolecule=cyanobacteria?'oxygen':'pqh2';
- const expectedStep=cyanobacteria?'ps2':'b6f';
- const holidayBond=holidayAction&&m.id===expectedMolecule&&ui.state.path==='light'
-  &&pathways.get('light').steps[ui.state.step]?.key===expectedStep
+ const expectedMolecule=cyanobacteria?'co2':'pqh2';
+ const expectedStep=cyanobacteria?'rubisco':'b6f';
+ const holidayBond=holidayAction&&m.id===expectedMolecule&&ui.state.path===(cyanobacteria?'calvin':'light')
+  &&pathways.get(ui.state.path).steps[ui.state.step]?.key===expectedStep
    ?cyanobacteria?0:bonds.findIndex(([a,b])=>(a===0&&b===46)||(a===46&&b===0))
    : -1;
  let glowingBond;

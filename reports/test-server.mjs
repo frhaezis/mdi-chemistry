@@ -31,11 +31,11 @@ if(process.env.TEST_HOMEWORK_DRAFT_JSON){
 }
 const pagesAssets={async fetch(request){
   const path=new URL(request.url).pathname;
-  if(!(/^\/shared\/cells\/(?:cell-v2|cell-lod|mito-cell|mito-v2|golgi|er|nucleus|segmented)\.bin$/.test(path)||/^\/physics\/earth\/(?:images|cosmos)\/[a-z0-9-]+\.(?:webp|jpg)$/.test(path)))return new Response(null,{status:404});
+  if(!(/^\/newyear2027\/pdf-renderer\/pdf(?:\.worker)?\.min\.mjs$/.test(path)||/^\/shared\/cells\/(?:cell-v2|cell-lod|mito-cell|mito-v2|golgi|er|nucleus|segmented)\.bin$/.test(path)||/^\/physics\/earth\/(?:images|cosmos)\/[a-z0-9-]+\.(?:webp|jpg)$/.test(path)))return new Response(null,{status:404});
   const dir=pagesR2?'pages-r2':'pages';
   try {
     const file=await readFile(new URL('./dist/'+dir+path,import.meta.url));
-    return new Response(request.method==='HEAD'?null:file,{headers:{'Content-Type':path.endsWith('.bin')?'application/octet-stream':path.endsWith('.jpg')?'image/jpeg':'image/webp'}});
+    return new Response(request.method==='HEAD'?null:file,{headers:{'Content-Type':path.endsWith('.mjs')?'text/javascript; charset=utf-8':path.endsWith('.bin')?'application/octet-stream':path.endsWith('.jpg')?'image/jpeg':'image/webp'}});
   }catch{return new Response(null,{status:404})}
 }};
 const server=http.createServer(async(req,res)=>{
