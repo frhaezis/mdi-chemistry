@@ -257,3 +257,65 @@ body.projector .contest-scroll.translation-scroll {text-align:left;padding-block
 }
 .talk-setup h1 {font-size:clamp(1.25rem,3vw,2rem);margin:0 0 1rem}
 .talk-setup a,.talk-setup label,.talk-setup input {display:block;margin:.75rem 0}
+
+body.projector #stage.fortune-stage {
+ position:fixed;inset:0;z-index:10;display:grid;place-items:center;overflow:hidden;
+ width:auto;height:auto;margin:0;padding:clamp(1rem,3vw,4rem);max-width:none;
+ background:radial-gradient(ellipse at 33% 48%,#193b48,#091426 57%,#050913);
+ color:#fff1cd;
+}
+.fortune-layout {
+ width:min(100%,1500px);display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);
+ gap:clamp(1rem,4vw,5rem);align-items:center;text-align:left;
+}
+.fortune-wheel {position:relative;width:min(100%,86dvh);justify-self:center;line-height:0}
+.fortune-wheel canvas {display:block;width:100%;height:auto;filter:drop-shadow(0 0 1.65rem #deb87530)}
+.fortune-pointer {
+ position:absolute;z-index:1;top:1%;left:50%;width:7.5%;height:13%;
+ transform:translateX(-50%);transform-origin:50% 12%;
+ clip-path:polygon(5% 0,95% 0,83% 46%,50% 100%,17% 46%);
+ background:linear-gradient(98deg,#a77534,#fff2ba 45%,#daa35a);
+}
+.fortune-readout h1 {font:700 clamp(2rem,4.6vw,5rem)/1.05 Georgia,serif;margin:0 0 .6em}
+.fortune-readout p {font-size:clamp(1.05rem,2.1vw,2rem);margin:.36em 0;color:#e3ddcf}
+.fortune-readout .fortune-player {color:#ffd58b;margin-bottom:1.6em}
+.fortune-readout strong {display:block;font:800 clamp(3rem,7.2vw,8rem)/1.05 system-ui;letter-spacing:-.055em}
+.fortune-tries {display:flex;gap:.45rem;margin:1.25rem 0 1.6rem}
+.fortune-tries span {width:clamp(1rem,2.4vw,2.35rem);height:.52rem;border-radius:1rem;background:#3a4654}
+.fortune-tries .available {background:#f7ce86;box-shadow:0 0 .7rem #efb75c60}
+.fortune-readout .fortune-result {min-height:2.7em;color:#ffdc95;font-weight:720}
+.fortune-confetti {position:absolute;inset:0;pointer-events:none}
+.fortune-confetti i {
+ position:absolute;top:50%;left:50%;width:.5rem;height:.85rem;background:#ffca66;
+ animation:fortune-confetti 1.15s ease-out both;
+}
+.fortune-confetti i:nth-child(3n) {background:#9cd8c7}
+.fortune-burn {animation:fortune-burn .8s ease-out}
+@keyframes fortune-confetti {
+ from {opacity:1;transform:translate(0,0) rotate(0)}
+ to {opacity:0;transform:translate(var(--x),var(--y)) rotate(var(--twist))}
+}
+@keyframes fortune-burn {
+ 15% {color:#ff7356;text-shadow:0 0 2rem #f5492d}
+ 42% {opacity:.3}
+}
+.fortune-host {text-align:left;border:1px solid #6f5739;padding:clamp(1rem,3vw,2rem);margin-bottom:1rem;border-radius:1rem}
+.fortune-host h1 {font-size:clamp(1.65rem,5vw,3rem);margin:0 0 .5rem}
+.fortune-actions,.fortune-limits {display:flex;gap:.55rem;flex-wrap:wrap}
+.fortune-actions button {flex:1 1 9rem}
+.fortune-settings {margin-top:1rem}
+.fortune-settings summary {cursor:pointer;color:#ffda92;padding:.65rem 0}
+.fortune-limits {align-items:end;margin:.45rem 0 .7rem}
+.fortune-limits input {display:block;max-width:11rem;padding:.5rem;margin-top:.25rem;color:inherit;background:#18263c;border:1px solid #9a8057;border-radius:.35rem}
+.fortune-settings > button {margin:0 .45rem .45rem 0}
+.fortune-history {padding-left:1.4rem}
+@media (max-aspect-ratio: 1/1) {
+ .fortune-layout {grid-template-columns:1fr;gap:.2rem;text-align:center}
+ .fortune-wheel {width:min(92%,50dvh)}
+ .fortune-readout .fortune-player {margin-bottom:.55rem}
+ .fortune-tries {justify-content:center;margin:.55rem 0}
+}
+body.projector:has(.fortune-stage) #radio {z-index:11}
+.fortune-preview .fortune-layout {grid-template-columns:1fr}
+.fortune-preview .fortune-wheel {width:min(100%,24rem)}
+.fortune-preview .fortune-readout {display:none}

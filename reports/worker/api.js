@@ -57,6 +57,21 @@ async function holidayScreen(request,env){
     equal(grant[2],await holidayScreenProof(env,grant[1])));
 }
 
+function validFortune(wheel){
+  const int=(n,max)=>Number.isSafeInteger(n)&&n>=0&&n<=max;
+  const snapshot=w=>!!w&&typeof w==='object'&&
+    [w.fund,w.cap].every(n=>n===null||int(n,1000000)&&n%100===0)&&
+    int(w.paid,Number.MAX_SAFE_INTEGER)&&int(w.player,Number.MAX_SAFE_INTEGER)&&w.player>0&&
+    int(w.bank,2000)&&int(w.remaining,3)&&typeof w.done==='boolean'&&
+    Array.isArray(w.history)&&w.history.length<=12&&w.history.every(entry=>entry&&
+      int(entry.player,w.player)&&entry.player>0&&int(entry.amount,2000))&&
+    int(w.angle,315)&&w.angle%45===0&&typeof w.message==='string'&&w.message.length<=120&&
+    ['', 'gold', 'burn'].includes(w.effect)&&
+    (w.spin===null||w.spin&&int(w.spin.start,315)&&int(w.spin.turn,2115)&&w.spin.turn>=1800&&
+      int(w.spin.end,Number.MAX_SAFE_INTEGER)&&int(w.spin.index,7));
+  return snapshot(wheel)&&(wheel.undo===undefined||snapshot(wheel.undo)&&wheel.undo.undo===undefined);
+}
+
 async function holidayControl(request,env,url){
   const host=await holidayHost(request.headers.get('X-Holiday-Host'));
   const viewer=host?null:await asViewer(request,env);
@@ -82,8 +97,8 @@ async function holidayControl(request,env,url){
     (state.phase==='warm'&&state.warm>=5)||!(state.current===null||Number.isInteger(state.current)&&state.current>=5&&state.current<=29)||
     typeof state.reveal!=='boolean'||!Array.isArray(state.used)||state.used.length>25||!state.used.every(i=>Number.isInteger(i)&&i>=5&&i<=29)||
     !Number.isInteger(state.awarded)||state.awarded<0||state.awarded>7500||
-    !Object.keys(update).every(k=>['phase','warm','current','reveal','used','awarded','ride','finale','flightError','destination','radioCommand','radioVolume','radioDecks','talkDeck','talkSlide','talkPages','skitIndex','skitRevealed','translationIndex'].includes(k))||
-    (state.destination!==undefined&&!['orbit','flight','molecule','quiz','cyanobacteria','talks','fungus','skits','ribosome','translate'].includes(state.destination))||
+    !Object.keys(update).every(k=>['phase','warm','current','reveal','used','awarded','ride','finale','flightError','destination','radioCommand','radioVolume','radioDecks','talkDeck','talkSlide','talkPages','skitIndex','skitRevealed','translationIndex','fortune'].includes(k))||
+    (state.destination!==undefined&&!['orbit','flight','molecule','quiz','cyanobacteria','talks','fungus','skits','ribosome','translate','fortune'].includes(state.destination))||
     (state.radioCommand!==undefined&&(!Number.isSafeInteger(state.radioCommand?.id)||!['play','pause','next','select'].includes(state.radioCommand.action)||
       (state.radioCommand.action==='select'&&(![0,1].includes(state.radioCommand.deck)||!Number.isInteger(state.radioCommand.track)||state.radioCommand.track<0||state.radioCommand.track>=100))))||
     (state.radioDecks!==undefined&&(!Array.isArray(state.radioDecks)||state.radioDecks.length!==2||state.radioDecks.some(deck=>
@@ -91,6 +106,7 @@ async function holidayControl(request,env,url){
       !Array.isArray(deck.tracks)||deck.tracks.length>100||deck.active>=deck.tracks.length||
       deck.tracks.some(track=>typeof track!=='string'||track.length>140))))||
     (state.skitRevealed!==undefined&&typeof state.skitRevealed!=='boolean')||
+    (state.fortune!==undefined&&!validFortune(state.fortune))||
     (state.translationIndex!==undefined&&(!Number.isInteger(state.translationIndex)||state.translationIndex< -1||state.translationIndex>=6))||
     (state.skitIndex!==undefined&&(!Number.isInteger(state.skitIndex)||state.skitIndex< -1||state.skitIndex>=8))||
     (state.talkSlide!==undefined&&(!Number.isInteger(state.talkSlide)||state.talkSlide<1||state.talkSlide>200))||

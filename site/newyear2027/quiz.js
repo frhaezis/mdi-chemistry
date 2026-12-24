@@ -102,7 +102,7 @@ function acceptControl(next){
   scrollOpened=destination==='quiz';
   travelling=['flight','molecule','cyanobacteria','fungus','ribosome'].includes(destination);
   const scene='../physics/earth/scene.html?newyear=1&ride='+state.ride;
-  if(!['quiz','talks','skits','translate'].includes(destination)||resetScene)earth.src=scene;
+  if(!['quiz','talks','skits','translate','fortune'].includes(destination)||resetScene)earth.src=scene;
  }
  if(!state.finale&&finaleView){
   clearTimeout(letterTimer);
@@ -321,6 +321,21 @@ if(host){
  ];
  planned.forEach(([title,destination,start],index)=>{
   const actions=contestRow((index+5)+'. '+title);
+  if(title==='Колесо фортуны'){
+   const preview=contestPreview(actions,'Посмотреть','Колесо фортуны');
+   element(preview,'p','До трёх попыток на игрока. При положительном банке можно забрать выигрыш или крутить ещё.');
+   element(preview,'p','Повтор бесплатный. При нулевом банке удвоение и сгорание тоже дают бесплатный повтор.');
+   preview.addEventListener('close',()=>preview.querySelector('.fortune-preview')?.remove());
+   const open=actions.querySelector('button');
+   open.addEventListener('click',()=>{
+    if(!preview.querySelector('.fortune-preview'))
+     window.holidayFortune.projector(element(preview,'div',undefined,'fortune-preview'),window.holidayFortune.fresh(),element);
+   });
+   button(actions,'Сбросить',()=>{if(confirm('Обнулить банк, историю и расход фонда колеса?'))fortuneAction('reset');});
+   button(actions,destination,undefined,true);
+   move('fortune',start,actions);
+   return;
+  }
   button(actions,'Посмотреть',undefined,true);
   button(actions,'Сбросить',undefined,true);
   button(actions,destination,undefined,true);
@@ -555,12 +570,83 @@ function renderTranslation(){
  button(controls,'Следующее задание',()=>select(index+1),index===translations.length-1);
  button(controls,'Выйти на орбиту',()=>commit({ride:Date.now(),destination:'orbit',phase:'earth',finale:0},true));
 }
+const fortune=window.holidayFortune;
+let fortuneTimer;
+let fortuneSettingsOpen=false;
+function fortuneAction(action,payload){
+ const next=fortune.change(state.fortune,action,payload);
+ if(next)return commit({fortune:next});
+}
+function renderFortune(){
+ const wheel=state.fortune??fortune.fresh();
+ const spinning=fortune.locked(wheel);
+ stage.className=host?'fortune-host':'fortune-stage';
+ document.body.classList.toggle('contest-open',!host);
+ document.body.classList.remove('playing','at-chloroplast');
+ earth.inert=true;
+ earth.contentWindow?.postMessage({type:'ny-pause',active:true},location.origin);
+ if(!host){fortune.projector(stage,wheel,element);return;}
+ const current=spinning?wheel.undo??wheel:wheel;
+ element(stage,'h1','Колесо фортуны');
+ element(stage,'p','Игрок '+wheel.player+' · '+fortune.money(current.bank)+' · Осталось '+current.remaining+' из 3');
+ element(stage,'p',spinning?'Колесо вращается':wheel.message,'status');
+ const balance=fortune.remainingFund(current);
+ element(stage,'p',wheel.fund===null?'Фонд без лимита':'Остаток фонда: '+fortune.money(balance));
+ if(balance===0&&!spinning&&!wheel.done)element(stage,'p','Фонд исчерпан. Измените лимит в настройках.');
+ const actions=element(stage,'div',undefined,'fortune-actions');
+ button(actions,current.bank?'Крутить ещё':'Крутить',()=>fortuneAction('spin'),!fortune.canSpin(wheel));
+ button(actions,'Забрать',()=>fortuneAction('take'),!fortune.canTake(wheel));
+ button(actions,'Следующий игрок',()=>fortuneAction('next'),spinning||!wheel.done);
+ button(actions,'На орбиту',()=>commit({ride:Date.now(),destination:'orbit',phase:'earth',finale:0},true));
+ const settings=element(stage,'details',undefined,'fortune-settings');
+ settings.open=fortuneSettingsOpen;
+ settings.ontoggle=()=>{fortuneSettingsOpen=settings.open;};
+ const summary=element(settings,'summary','⚙ Настройки и история');
+ summary.setAttribute('aria-label','Настройки и история');
+ const form=element(settings,'form',undefined,'fortune-limits');
+ const input=(label,value)=>{
+  const field=element(form,'label',label);
+  const control=element(field,'input');
+  control.type='number';control.min=0;control.max=1000000;control.step=100;
+  control.placeholder='Без лимита';control.value=value??'';control.disabled=spinning;
+  return control;
+ };
+ const fund=input('Общий фонд, ФК',wheel.fund);
+ const cap=input('Потолок на игрока, ФК',wheel.cap);
+ const save=element(form,'button','Сохранить лимиты');
+ save.type='submit';save.disabled=spinning;
+ form.onsubmit=event=>{
+  event.preventDefault();
+  fortuneAction('settings',{fund:fund.value===''?null:fund.valueAsNumber,cap:cap.value===''?null:cap.valueAsNumber});
+ };
+ button(settings,'Отменить последнее действие',()=>fortuneAction('undo'),spinning||!wheel.undo);
+ button(settings,'Сбросить фонд и историю',()=>{if(confirm('Начать конкурс заново?'))fortuneAction('reset');},spinning);
+ if(wheel.history.length){
+  const list=element(settings,'ul',undefined,'fortune-history');
+  for(const entry of [...wheel.history].reverse())
+   element(list,'li','Игрок '+entry.player+' · '+fortune.money(entry.amount));
+ }
+ if(spinning)fortuneTimer=setTimeout(()=>{if(state.destination==='fortune'&&!state.finale)render();},Math.max(1,wheel.spin.end-Date.now()));
+}
+document.addEventListener('keydown',event=>{
+ if(state.destination!=='fortune'||state.finale||event.repeat||event.ctrlKey||event.metaKey||
+    event.altKey||event.target.closest('input, textarea, select, button, summary, dialog, [contenteditable]'))return;
+ const key=event.key.toLowerCase();
+ if(key==='f'){
+  event.preventDefault();
+  (document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.())?.catch(()=>{});
+ }
+ const action={' ':'spin',enter:'take',n:'next'}[key];
+ if(host&&action){event.preventDefault();fortuneAction(action);}
+});
 function render(){
- mailQr.hidden=host||!!state.finale||scrollOpened||reached||travelling||['talks','skits','translate'].includes(state.destination);
+ clearTimeout(fortuneTimer);
+ mailQr.hidden=host||!!state.finale||scrollOpened||reached||travelling||['talks','skits','translate','fortune'].includes(state.destination);
  if(!host)document.getElementById('offlineStar').hidden=mailQr.hidden;
  if(state.finale&&!host){renderFinale();return;}
 
  stage.replaceChildren();controls.replaceChildren();
+ if(state.destination==='fortune'){renderFortune();return;}
  if(state.destination==='translate'||translationIntro||state.destination==='skits'||skitIntro||state.destination==='talks'||talkIntro){
   if(!host&&!earth.src)earth.src='../physics/earth/scene.html?newyear=1';
   if(!host)earth.hidden=false;
