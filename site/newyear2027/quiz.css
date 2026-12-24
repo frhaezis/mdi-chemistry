@@ -223,3 +223,4 @@ body.projector:has(.talk-show) #radio {visibility:hidden}
 .skit-list button {min-height:44px;text-align:left}
 .skit-list button[aria-pressed=true] {background:#ffe0a0;color:#282018}
 .contest-scroll .skit-cast {font-weight:700;color:#5d241c}
+.contest-intro .skit-cast {margin:.65em 0 0;font:700 clamp(1.65rem,5vw,4.5rem) Georgia,serif}

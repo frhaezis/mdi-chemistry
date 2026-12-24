@@ -230,7 +230,7 @@ if(host){
    const update={ride:Date.now(),destination,finale:0,
     phase:destination==='quiz'?(state.warm===5?'board':'warm'):'earth'};
    if(destination==='talks'){update.talkDeck=-1;update.talkSlide=1;}
-   if(destination==='skits')update.skitIndex=-1;
+   if(destination==='skits'){update.skitIndex=-1;update.skitRevealed=false;}
    if(await commit(update,true))finaleStatus.textContent='Команда отправлена на экран зала.';
   });
  }
@@ -434,24 +434,32 @@ function renderSkits(){
  const scenario=skits[index];
  if(scenario){
   const [title,description,people]=scenario;
-  element(stage,'p',index===skits.length-1?'Финальная сценка':'Сценка '+(index+1)+' из '+skits.length,'status');
-  element(stage,'h1',title);
-  if(description)element(stage,'h2',description);
-  element(stage,'p',people+' участника','skit-cast');
+  const number=index===skits.length-1?'Финальная сценка':'Сценка '+(index+1);
+  if(host||state.skitRevealed){
+   element(stage,'p',number,'status');
+   element(stage,'h1',title);
+   if(description)element(stage,'h2',description);
+  }else{
+   stage.classList.add('contest-intro');
+   element(stage,'h1',number);
+  }
+  element(stage,'p','Участников '+people,'skit-cast');
  }else{
   element(stage,'h1','Театральная импровизация');
   if(!host)stage.classList.add('contest-intro');
  }
  if(!host)return;
+ const selectSkit=skitIndex=>commit({skitIndex,skitRevealed:false},true);
  const list=element(stage,'div',undefined,'skit-list');
  skits.forEach(([title,,people],i)=>{
   const choice=button(list,(i===skits.length-1?'Финал':i+1)+'. '+title+' · '+people,
-   ()=>commit({skitIndex:i},true));
+   ()=>selectSkit(i));
   choice.setAttribute('aria-pressed',String(i===index));
  });
- if(scenario)button(controls,'Предыдущая сценка',()=>commit({skitIndex:index-1},true),index===0);
+ if(scenario&&!state.skitRevealed)button(controls,'Показать ситуацию',()=>commit({skitRevealed:true}));
+ if(scenario)button(controls,'Предыдущая сценка',()=>selectSkit(index-1),index===0);
  button(controls,index<0?'Показать первую сценку':'Следующая сценка',
-  ()=>commit({skitIndex:index+1},true),index===skits.length-1);
+  ()=>selectSkit(index+1),index===skits.length-1);
  button(controls,'Выйти на орбиту',()=>commit({ride:Date.now(),destination:'orbit',phase:'earth',finale:0},true));
 }
 function render(){

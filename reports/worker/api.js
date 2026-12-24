@@ -73,7 +73,7 @@ async function holidayControl(request,env,url){
     (state.phase==='warm'&&state.warm>=5)||!(state.current===null||Number.isInteger(state.current)&&state.current>=5&&state.current<=29)||
     typeof state.reveal!=='boolean'||!Array.isArray(state.used)||state.used.length>25||!state.used.every(i=>Number.isInteger(i)&&i>=5&&i<=29)||
     !Number.isInteger(state.awarded)||state.awarded<0||state.awarded>7500||
-    !Object.keys(update).every(k=>['phase','warm','current','reveal','used','awarded','ride','finale','flightError','destination','radioCommand','radioVolume','radioDecks','talkDeck','talkSlide','talkPages','skitIndex'].includes(k))||
+    !Object.keys(update).every(k=>['phase','warm','current','reveal','used','awarded','ride','finale','flightError','destination','radioCommand','radioVolume','radioDecks','talkDeck','talkSlide','talkPages','skitIndex','skitRevealed'].includes(k))||
     (state.destination!==undefined&&!['orbit','flight','molecule','quiz','cyanobacteria','talks','fungus','skits'].includes(state.destination))||
     (state.radioCommand!==undefined&&(!Number.isSafeInteger(state.radioCommand?.id)||!['play','pause','next','select'].includes(state.radioCommand.action)||
       (state.radioCommand.action==='select'&&(![0,1].includes(state.radioCommand.deck)||!Number.isInteger(state.radioCommand.track)||state.radioCommand.track<0||state.radioCommand.track>=100))))||
@@ -81,6 +81,7 @@ async function holidayControl(request,env,url){
       !deck||typeof deck.loaded!=='boolean'||typeof deck.playing!=='boolean'||!Number.isInteger(deck.active)||deck.active< -1||
       !Array.isArray(deck.tracks)||deck.tracks.length>100||deck.active>=deck.tracks.length||
       deck.tracks.some(track=>typeof track!=='string'||track.length>140))))||
+    (state.skitRevealed!==undefined&&typeof state.skitRevealed!=='boolean')||
     (state.skitIndex!==undefined&&(!Number.isInteger(state.skitIndex)||state.skitIndex< -1||state.skitIndex>=8))||
     (state.talkSlide!==undefined&&(!Number.isInteger(state.talkSlide)||state.talkSlide<1||state.talkSlide>200))||
     (state.talkPages!==undefined&&(!Array.isArray(state.talkPages)||state.talkPages.length!==5||
