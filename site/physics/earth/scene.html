@@ -12,6 +12,16 @@
 <script>if(new URLSearchParams(location.search).has('newyear'))document.documentElement.classList.add('holiday-projection')</script>
 <style>
 .holiday-projection .hud,.holiday-projection #ports{display:none!important}
+.holiday-capital{position:fixed;inset:0 auto auto 0;z-index:7;pointer-events:none;color:#fff4d8}
+.holiday-capital i{display:block;width:12px;height:12px;position:absolute;left:-6px;top:-6px;border-radius:50%;background:#fff7d1;box-shadow:0 0 0 5px #ffcf7566,0 0 20px 10px #ffbe6455;animation:capital-glow 1.8s ease-in-out infinite alternate}
+.holiday-capital>div{position:absolute;left:1.55rem;top:.65rem;min-width:9rem;width:max-content;max-width:min(38vw,22rem);padding:.55rem .85rem;border-left:2px solid #ffd277;border-radius:0 .55rem .55rem 0;background:linear-gradient(90deg,#081125ec,#081125bb);text-shadow:0 2px 6px #000;animation:capital-label .45s ease-out both}
+.holiday-capital span{display:block;color:#ffdd91;font-size:clamp(.65rem,1.35vw,1.03rem);line-height:1.2;font-weight:650;letter-spacing:.065em;text-transform:uppercase}
+.holiday-capital strong{display:block;font-size:clamp(1.05rem,3vw,2.4rem);line-height:1.14;margin-top:.18rem}
+.holiday-capital small{color:#d7e8ff;margin:.25rem 0 0;font-size:clamp(.65rem,1.3vw,.9rem)}
+.holiday-capital small:empty{display:none}
+@keyframes capital-glow{to{box-shadow:0 0 0 8px #ffcf7539,0 0 27px 12px #ffbe646b}}
+@keyframes capital-label{from{opacity:0;translate:-.4rem 0}to{opacity:1;translate:0}}
+@media(prefers-reduced-motion:reduce){.holiday-capital i,.holiday-capital>div{animation:none}}
 
 *{box-sizing:border-box}
 :root{color:#f4f8fa;background:#030911;font:15px/1.4 'Segoe UI',system-ui,sans-serif;--edge:clamp(22px,3.8vw,82px);--gap:clamp(20px,4.7vh,65px)}
@@ -231,5 +241,6 @@ function loadingFailed(){
 <script src="engine.js" onerror="loadingFailed()"></script>
 <script src="astronomy.js" onerror="loadingFailed()"></script>
 <script src="atlas-mode.js" onerror="loadingFailed()"></script>
+<script src="../../newyear2027/capitals.js"></script>
 <script src="../../newyear2027/earth-route.js"></script>
 </html>
