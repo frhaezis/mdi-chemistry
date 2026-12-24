@@ -225,4 +225,4 @@ body.projector:has(.talk-show) #radio {visibility:hidden}
 .contest-scroll .skit-cast {font-weight:700;color:#5d241c}
 .contest-intro .skit-cast {margin:.65em 0 0;font:700 clamp(1.65rem,5vw,4.5rem) Georgia,serif}
 .host-contest-actions .contest-reset {grid-column:1/-1;justify-self:start}
-.host-screen-link {display:grid;min-height:44px;place-items:center;text-align:center;padding:.3rem .6rem}
+.host-options .host-screen-link {display:grid;min-height:44px;place-items:center;text-align:center;padding:.3rem .6rem}
