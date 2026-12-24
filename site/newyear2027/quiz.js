@@ -105,7 +105,7 @@ function acceptControl(next){
   scrollOpened=destination==='quiz';
   travelling=['flight','molecule','cyanobacteria','fungus','ribosome','archaeol'].includes(destination);
   const scene='../physics/earth/scene.html?newyear=1&ride='+state.ride;
-  if(!['quiz','talks','skits','translate','fortune','survival'].includes(destination)||resetScene)earth.src=scene;
+  if(!['quiz','talks','skits','translate','fortune','survival','auction'].includes(destination)||resetScene)earth.src=scene;
  }
  if(!state.finale&&finaleView){
   clearTimeout(letterTimer);
@@ -372,7 +372,8 @@ if(host){
   button(actions,'Посмотреть',undefined,true);
   button(actions,'Сбросить',undefined,true);
   button(actions,destination,undefined,true);
-  button(actions,start,undefined,true);
+  if(title==='Аукцион')move('auction',start,actions);
+  else button(actions,start,undefined,true);
  });
  const letters=contestRow('Финал · Письма в 2027 год');
  move('orbit','На орбиту',letters);
@@ -848,11 +849,27 @@ document.addEventListener('keydown',event=>{
 
 function render(){
  clearTimeout(fortuneTimer);
- mailQr.hidden=host||!!state.finale||scrollOpened||reached||travelling||['talks','skits','translate','fortune','survival','archaeol'].includes(state.destination);
+ mailQr.hidden=host||!!state.finale||scrollOpened||reached||travelling||['talks','skits','translate','fortune','survival','archaeol','auction'].includes(state.destination);
  if(!host)document.getElementById('offlineStar').hidden=mailQr.hidden;
  if(state.finale&&!host){renderFinale();return;}
 
  stage.replaceChildren();controls.replaceChildren();
+ if(state.destination==='auction'){
+  document.body.classList.toggle('contest-open',!host);
+  document.body.classList.remove('playing','at-chloroplast');
+  stage.className=host?'':'contest-scroll contest-intro auction-scroll';
+  const heading=element(stage,'h1','Финальный конкурс — ');
+  element(heading,'strong','Аукцион!');
+  if(host)button(controls,'Вернуться на орбиту',()=>commit({
+   ride:Date.now(),destination:'orbit',phase:'earth',finale:0
+  },true));
+  else{
+   earth.hidden=false;
+   earth.inert=true;
+   earth.contentWindow?.postMessage({type:'ny-pause',active:true},location.origin);
+  }
+  return;
+ }
  if(showSurvival()){renderSurvival();return;}
  if(state.destination==='fortune'){renderFortune();return;}
  if(state.destination==='translate'||translationIntro||state.destination==='skits'||skitIntro||state.destination==='talks'||talkIntro){

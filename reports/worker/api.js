@@ -117,7 +117,7 @@ async function holidayControl(request,env,url){
     typeof state.reveal!=='boolean'||!Array.isArray(state.used)||state.used.length>25||!state.used.every(i=>Number.isInteger(i)&&i>=5&&i<=29)||
     !Number.isInteger(state.awarded)||state.awarded<0||state.awarded>7500||
     !Object.keys(update).every(k=>['phase','warm','current','reveal','used','awarded','ride','finale','flightError','destination','radioCommand','radioVolume','radioDecks','talkDeck','talkSlide','talkPages','skitIndex','skitRevealed','translationIndex','fortune','survival','survivalOpened','survivalQuestions'].includes(k))||
-    (state.destination!==undefined&&!['orbit','flight','molecule','quiz','cyanobacteria','talks','fungus','skits','ribosome','translate','fortune','archaeol','survival'].includes(state.destination))||
+    (state.destination!==undefined&&!['orbit','flight','molecule','quiz','cyanobacteria','talks','fungus','skits','ribosome','translate','fortune','archaeol','survival','auction'].includes(state.destination))||
     (state.radioCommand!==undefined&&(!Number.isSafeInteger(state.radioCommand?.id)||!['play','pause','next','select'].includes(state.radioCommand.action)||
       (state.radioCommand.action==='select'&&(![0,1].includes(state.radioCommand.deck)||!Number.isInteger(state.radioCommand.track)||state.radioCommand.track<0||state.radioCommand.track>=100))))||
     (state.radioDecks!==undefined&&(!Array.isArray(state.radioDecks)||state.radioDecks.length!==2||state.radioDecks.some(deck=>

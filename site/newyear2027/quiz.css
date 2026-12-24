@@ -387,3 +387,16 @@ body.projector:has(.survival-stage) #radio {z-index:11}
 @media (prefers-reduced-motion: reduce){
  .survival-options > div {animation:none!important;transition:none}
 }
+
+body.projector .auction-scroll {
+ padding-block:clamp(2.6rem,11vh,7rem);
+ outline:1px solid #95634488;outline-offset:-1.1rem;
+}
+.auction-scroll h1 {
+ margin:0;padding:0;border:0;color:#693923;
+ font-size:clamp(1.3rem,3.8vw,3.6rem);font-weight:600;
+}
+.auction-scroll h1 strong {
+ display:block;margin-top:.14em;color:#53211e;
+ font-size:clamp(3.35rem,11vw,10rem);line-height:1;
+}
