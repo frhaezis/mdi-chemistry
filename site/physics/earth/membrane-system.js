@@ -280,9 +280,13 @@ export function membraneSystem(ui,parent,path,step,jump){
   if(x==null)return;
   s.focus(V(x,mid(x,0),0).applyQuaternion(parent.quaternion),zoom);
  }
+ function oxygenAnchor(){
+  const origin=V(xOf('ps2')+.68,1.85,.98).applyQuaternion(parent.quaternion);
+  return s.instance({origin,ratio:.018,rotation:parent.quaternion,radius:1.55});
+ }
  function plastoquinolAnchor(){
   const origin=(plastoquinol??V(-2.01,-.14,.91)).clone().applyQuaternion(parent.quaternion);
   return s.instance({origin,ratio:.018,rotation:parent.quaternion,radius:8});
  }
- return {paint,label,annotate,pick,target,land,frameComplex,plastoquinolAnchor,legend:halide?'Зелёный — Cl⁻  ·  Жёлтый — свет':energy?retinal?'Розовый — H⁺  ·  Жёлтый — свет':'Бирюзовый — e⁻  ·  Розовый — H⁺':pump?'3 Na⁺ наружу  ·  2 K⁺ внутрь':'Сравните число проходов в обе стороны. Градиент меняется в опыте.'}
+ return {paint,label,annotate,pick,target,land,frameComplex,oxygenAnchor,plastoquinolAnchor,legend:halide?'Зелёный — Cl⁻  ·  Жёлтый — свет':energy?retinal?'Розовый — H⁺  ·  Жёлтый — свет':'Бирюзовый — e⁻  ·  Розовый — H⁺':pump?'3 Na⁺ наружу  ·  2 K⁺ внутрь':'Сравните число проходов в обе стороны. Градиент меняется в опыте.'}
 }
