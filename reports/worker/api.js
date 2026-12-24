@@ -60,8 +60,10 @@ async function holidayControl(request,env,url){
     (state.phase==='warm'&&state.warm>=5)||!(state.current===null||Number.isInteger(state.current)&&state.current>=5&&state.current<=29)||
     typeof state.reveal!=='boolean'||!Array.isArray(state.used)||state.used.length>25||!state.used.every(i=>Number.isInteger(i)&&i>=5&&i<=29)||
     !Number.isInteger(state.awarded)||state.awarded<0||state.awarded>7500||
-    !Object.keys(update).every(k=>['phase','warm','current','reveal','used','awarded','ride','finale','flightError','destination'].includes(k))||
+    !Object.keys(update).every(k=>['phase','warm','current','reveal','used','awarded','ride','finale','flightError','destination','radioCommand','radioVolume'].includes(k))||
     (state.destination!==undefined&&!['orbit','flight','molecule','quiz'].includes(state.destination))||
+    (state.radioCommand!==undefined&&(!Number.isSafeInteger(state.radioCommand?.id)||!['play','pause','next'].includes(state.radioCommand.action)))||
+    (state.radioVolume!==undefined&&(!Number.isInteger(state.radioVolume)||state.radioVolume<0||state.radioVolume>100))||
     ['ride','finale','flightError'].some(k=>state[k]!==undefined&&!Number.isSafeInteger(state[k])))
     return fail('Неверное состояние квиза.',400);
   const next={version:old.version+1,state};

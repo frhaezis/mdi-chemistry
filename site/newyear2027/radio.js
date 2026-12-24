@@ -6,6 +6,13 @@
  const play=document.getElementById('radioPlay');
  const next=document.getElementById('radioNext');
  const audio=new Audio();
+ const volumeLabel=document.createElement('label');
+ volumeLabel.textContent='Громкость';
+ const volume=document.createElement('input');
+ Object.assign(volume,{type:'range',min:0,max:100,value:100});
+ volume.oninput=()=>{audio.volume=volume.valueAsNumber/100;};
+ volumeLabel.append(volume);
+ document.querySelector('.radio-actions').append(volumeLabel);
  let side=0;
  let started=false;
  let ended=false;
@@ -100,5 +107,21 @@
  audio.addEventListener('pause',update);
  play.onclick=()=>{if(!started)start();else if(audio.paused)audio.play().catch(()=>{});else audio.pause();};
  next.onclick=advance;
+ let connected=false;
+ window.holidayRadio={
+  apply(state,previous){
+   if(state.radioVolume!==previous.radioVolume&&state.radioVolume!==undefined){
+    volume.value=state.radioVolume;
+    volume.oninput();
+   }
+   const command=state.radioCommand;
+   if(connected&&command&&command.id!==previous.radioCommand?.id){
+    if(command.action==='pause')audio.pause();
+    else if(command.action==='play'&&!play.disabled&&audio.paused)play.click();
+    else if(command.action==='next'&&!next.disabled)next.click();
+   }
+   connected=true;
+  }
+ };
  update();
 })();

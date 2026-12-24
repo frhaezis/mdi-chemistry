@@ -58,6 +58,8 @@ function acceptControl(next){
  version=next.version;
  const previous=state;
  state=next.state;
+ if(!host)window.holidayRadio?.apply(state,previous);
+ else if(hostVolume&&!hostVolume.matches(':active'))hostVolume.value=state.radioVolume??100;
  if(previous.current!==state.current||state.reveal||state.phase==='earth')audio.pause();
  if(state.phase==='earth')scrollOpened=false;
  if(!host&&state.ride!==previous.ride&&state.ride&&!state.finale){
@@ -155,26 +157,53 @@ async function mailbox(method='GET'){
  return result;
 }
 finaleStart.hidden=!host;
+let hostVolume;
 if(host){
- const panel=element(document.querySelector('nav'),'section',undefined,'host-actions');
- for(const [destination,label] of [
-  ['orbit','На орбиту'],['flight','Запустить перелёт к хлоропласту'],
-  ['molecule','К пластохинолу'],['quiz','Открыть квиз']
+ const nav=document.querySelector('nav');
+ nav.before(stage,controls);
+ const menu=element(nav,'div',undefined,'host-console');
+ const tabs=element(menu,'div',undefined,'host-tabs');
+ const route=element(menu,'section',undefined,'host-section');
+ const contest=element(menu,'section',undefined,'host-section');
+ const radioTools=element(menu,'section',undefined,'host-section');
+ const tabsByName=new Map();
+ function selectTab(name){
+  for(const [key,tab] of tabsByName)tab.setAttribute('aria-pressed',String(key===name));
+  route.hidden=contest.hidden=name!=='Своя игра';
+  radioTools.hidden=name!=='Радио';
+  finaleStart.hidden=name!=='Письма';
+ }
+ for(const name of ['Своя игра','Письма','Радио']){
+  tabsByName.set(name,button(tabs,name,()=>selectTab(name)));
+ }
+ element(route,'h2','К клетке');
+ element(contest,'h2','К конкурсу');
+ for(const [destination,label,group] of [
+  ['orbit','На орбиту',route],['flight','Запустить перелёт к хлоропласту',route],
+  ['molecule','К пластохинолу',route],['quiz','Открыть квиз',contest]
  ]){
-  button(panel,label,async()=>{
+  button(group,label,async()=>{
    const update={ride:Date.now(),destination,finale:0,
     phase:destination==='quiz'?(state.warm===5?'board':'warm'):'earth'};
    if(await commit(update))finaleStatus.textContent='Команда отправлена на экран зала.';
   });
  }
- const reset=button(document.querySelector('nav'),'Сбросить квиз',async()=>{
+ button(contest,'Сбросить квиз',async()=>{
   if(!confirm('Сбросить разминку, сыгранные вопросы и выданные ФК? Письма сохранятся.'))return;
   if(await commit({...initial(),ride:Date.now(),destination:'orbit',finale:0,flightError:0}))
    finaleStatus.textContent='Квиз сброшен. Экран зала возвращён на орбиту.';
  });
- reset.classList.add('host-reset');
-
+ for(const [action,label] of [['play','Играть'],['pause','Пауза'],['next','Следующий трек']]){
+  button(radioTools,label,()=>commit({radioCommand:{id:Date.now(),action}}));
+ }
+ const volumeLabel=element(radioTools,'label','Громкость радио');
+ hostVolume=element(volumeLabel,'input');
+ Object.assign(hostVolume,{type:'range',min:0,max:100,value:100});
+ hostVolume.onchange=()=>commit({radioVolume:hostVolume.valueAsNumber});
+ element(radioTools,'p','Выберите файлы и один раз запустите радио на ноутбуке.');
+ selectTab('Своя игра');
 }
+
 finaleStart.onclick=async()=>{
  if(!confirm('Начать финал? После этого приём писем закроется.'))return;
  finaleStart.disabled=true;
@@ -254,7 +283,7 @@ function render(){
   return;
  }
  if(!playing){
-  if(host){element(stage,'h1','Квиз · Пульт');contentControls(stage);return;}
+  if(host){element(stage,'h1','Пульт ведущего');return;}
   if(!earth.src)earth.src='../physics/earth/scene.html?newyear=1';
   earth.hidden=false;
   return;
@@ -302,7 +331,7 @@ function render(){
   }
  }
  if(scrollVisible)stage.append(controls);
- if(host){contentControls(stage);}
+ if(host&&state.phase==='board'&&state.current>=10&&state.current<=14)contentControls(stage);
 }
 addEventListener('message',e=>{
  if(e.origin!==location.origin||e.source!==earth.contentWindow)return;
