@@ -272,6 +272,14 @@ export function createView(ui,anchor){
  }
  const view={
   land(spot){return model.land?.(spot)},
+  holidayLens(){
+   if(path.key!=='light'||step.key!=='b6f'||!en())return;
+   return {
+    zoom:s.zoom,limit:3.1,
+    frame:zoom=>model.frameComplex('b6f',zoom),
+    enter:()=>ui.follow({...ui.state,molecule:'pqh2'},model.plastoquinolAnchor())
+   }
+  },
   instrument:{choose,display},get title(){return path.title},scale:false,get limit(){return diagram()?1:4.8},
   build,conditions(){update();model.paint(t);s.redraw()},
   animate(dt,running){

@@ -302,7 +302,9 @@ export function createView(ui){
     tools.append(mark(btn('Объём',()=>{filling=!filling;bounds();ui.refresh()}),filling))
    }
    if(!filling&&!aligned)tools.append(mark(btn('Символы',()=>{signs=!signs;ui.refresh()}),signs));
-   foot.append(el('span','',current==null?'Выберите атом или связь на модели':'Вращайте связь для осмотра'))
+   const instruction=holidayBond>=0&&current==null?'Вращайте молекулу и выбирайте связи на модели':
+    current==null?'Выберите атом или связь на модели':'Вращайте связь для осмотра';
+   foot.append(el('span','',instruction))
   }else{
    panel.append(hint('Отдельный ион. Ковалентных связей в этой модели нет.'));
    foot.append(el('span','','Радиус иона условный'))

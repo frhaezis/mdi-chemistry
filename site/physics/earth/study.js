@@ -117,7 +117,7 @@ export function createStudy(renderer,access){
  $('.study-magnify').append(btn('−',()=>zoom(-.48),'','Отдалить'),btn('+',()=>zoom(.48),'','Приблизить'));
  onLevel(()=>refresh(true));
  return {
-  prepare,show,hide:dismiss,resize:()=>glass.resize(),
+  prepare,show,hide:dismiss,holidayLens:()=>lesson?.holidayLens?.(),resize:()=>glass.resize(),
   remember:()=>({pose:glass.remember(),entrance,scroll:panel.scrollTop,appearance:lesson?.appearance?.()}),
   get center(){return glass.rect},
   condition:c=>{lesson?.conditions?.(c);glass.redraw()},

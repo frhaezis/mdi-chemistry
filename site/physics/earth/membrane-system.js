@@ -37,6 +37,7 @@ export function membraneSystem(ui,parent,path,step,jump){
  const width=pump||halide?3.7:5.76;
  const factor=pump?1.24:!energy||retinal?1.22:1;
  const buttons=[],spinners=[];
+ let plastoquinol;
  const xOf=key=>sites.find(row=>row[0]===key)?.[2];
  const scratch=new T.Color();
  function palette(hex,k){return scratch.setHex(hex).multiplyScalar(k)}
@@ -191,6 +192,7 @@ export function membraneSystem(ui,parent,path,step,jump){
    const x=mix(green?-3.36:-2.06,green?-1.98:-1.12,.5-.5*cos(v*tau));
    const point=V(x,mid(x,0)-.26*sin(v*tau),.91);
    const r=step.key==='plastoq'?.22:.159;
+   if(green&&reduced)plastoquinol=point;
    charged(point,r,0xfde5aa,reduced?q+'h2':q);
    if(reduced)for(const d of [-1,1])charged(point.clone().add(V(d*r*.75,.013,.104)),.071,electron,q+'h2')
   }
@@ -273,5 +275,14 @@ export function membraneSystem(ui,parent,path,step,jump){
   const hit=s.hit(x,y,[stat.atoms,moving.atoms]);
   if(hit?.id&&index(hit.id)>=0)return index(hit.id)
  }
- return {paint,label,annotate,pick,target,land,legend:halide?'Зелёный — Cl⁻  ·  Жёлтый — свет':energy?retinal?'Розовый — H⁺  ·  Жёлтый — свет':'Бирюзовый — e⁻  ·  Розовый — H⁺':pump?'3 Na⁺ наружу  ·  2 K⁺ внутрь':'Сравните число проходов в обе стороны. Градиент меняется в опыте.'}
+ function frameComplex(key,zoom){
+  const x=xOf(key);
+  if(x==null)return;
+  s.focus(V(x,mid(x,0),0).applyQuaternion(parent.quaternion),zoom);
+ }
+ function plastoquinolAnchor(){
+  const origin=(plastoquinol??V(-2.01,-.14,.91)).clone().applyQuaternion(parent.quaternion);
+  return s.instance({origin,ratio:.018,rotation:parent.quaternion,radius:8});
+ }
+ return {paint,label,annotate,pick,target,land,frameComplex,plastoquinolAnchor,legend:halide?'Зелёный — Cl⁻  ·  Жёлтый — свет':energy?retinal?'Розовый — H⁺  ·  Жёлтый — свет':'Бирюзовый — e⁻  ·  Розовый — H⁺':pump?'3 Na⁺ наружу  ·  2 K⁺ внутрь':'Сравните число проходов в обе стороны. Градиент меняется в опыте.'}
 }

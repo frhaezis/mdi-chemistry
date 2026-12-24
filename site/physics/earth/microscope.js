@@ -212,6 +212,22 @@ export function createMicroscope(host,links){
   scroll.x=x;scroll.y=y;
   scroll.pending=clamp(scroll.pending+delta,Number(range.min)-depth,Number(range.max)-depth)
  }
+ function holidayLens(){
+  if(!ready||loading||!visible||state.cell!=='forest')return;
+  if(mode()==='living'){
+   const pin=scene.labels.list.find(d=>d.part==='chloroplast');
+   return {
+    zoom:Math.exp(depth*.77),limit:Math.exp((gate-.35)*.77),
+    magnify:log=>magnify(log/.77,pin?.x,pin?.y),
+    enter:()=>openPart('chloroplast',pin,true)
+   }
+  }
+  if(mode()==='studio'&&state.part==='chloroplast')return {
+   zoom:studio.zoomFactor,limit:Math.max(studio.zoomFactor,Math.min(studio.limit,studio.zoomFactor*studio.field/350)),
+   magnify:log=>studio.zoom(log)
+  }
+  if(mode()==='study')return study.holidayLens();
+ }
  function up(retreat=false){
   if(lab?.open){lab.close();return}
   if(!mix.hidden){panel(false);return}
@@ -755,6 +771,6 @@ export function createMicroscope(host,links){
  });
  window.addEventListener('resize',resize);
  resize();
- return {open,show,sleep,transition,field,context,compare,
+ return {open,show,sleep,transition,field,context,compare,holidayLens,
   fieldHeight:(id,aspect)=>scene.model?.host.id===id?openingHeight(scene.model,aspect,count.valueAsNumber):0}
 }

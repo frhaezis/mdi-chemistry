@@ -295,6 +295,7 @@ journey=(()=>{
  if(first)navigate(first).catch(fail);
  return {enter,update,prepare,visit,search,retry(){prefetch=null;repaint=true},
    fieldHeight:id=>prefetch?.ready&&prefetch.cell===id?scope.fieldHeight(id,W/H):0,
+   get microscope(){return mode==='bio'?scope:undefined},
    get active(){return !!mode},get opening(){return opening},get modal(){return modal()},get failed(){return prefetch?.failed},
    label:()=>passage()?.title||'К клетке',
    frame(t,dt){

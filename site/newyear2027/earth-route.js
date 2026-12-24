@@ -127,6 +127,29 @@
  };
  function scope(){return document.getElementById('microscope')?.shadowRoot;}
  function hold(ms){return new Promise(resolve=>setTimeout(resolve,matchMedia('(prefers-reduced-motion: reduce)').matches?120:ms));}
+ const lens=()=>journey.microscope?.holidayLens();
+ async function approach(duration){
+  const first=lens();
+  if(!first)return;
+  const start=performance.now();
+  const logRange=Math.log(first.limit/first.zoom);
+  const instant=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let previous=0;
+  await new Promise(resolve=>{
+   function move(time){
+    const u=instant?1:clamp((time-start)/duration);
+    const progress=S(0,1,u);
+    const current=lens();
+    if(!current){resolve();return;}
+    if(current.frame)current.frame(first.zoom*Math.exp(progress*logRange));
+    else current.magnify((progress-previous)*logRange);
+    previous=progress;
+    if(u<1)requestAnimationFrame(move);
+    else resolve();
+   }
+   requestAnimationFrame(move);
+  });
+ }
  addEventListener('message',async event=>{
   if(event.origin!==location.origin||event.source!==parent)return;
   if(event.data?.type==='ny-pause'){
@@ -147,20 +170,26 @@
    fly(routeMax());
    await until(()=>routeEnd());
    await until(()=>journey.active,15000);
-   await journey.visit({cell:'forest',part:'chloroplast'});
-   await until(()=>scope()?.querySelector('#part-type')?.textContent.includes('Хлоропласт'),15000);
-   await hold(950);
-   for(let step=0;step<3;step++){
-    scope()?.querySelector('#plus')?.click();
-    await hold(140);
-   }
+   await until(()=>lens()?.enter,15000);
+   await hold(450);
+   await approach(2400);
+   lens()?.enter();
+   await until(()=>journey.microscope?.context().part==='chloroplast'&&lens(),15000);
+   await hold(700);
+   await approach(3400);
+   await hold(550);
    await journey.visit({cell:'forest',part:'chloroplast',path:'light',step:0});
    await until(()=>scope()?.querySelector('.enzyme-pin'),15000);
-   await hold(1300);
+   await hold(950);
    const b6f=[...scope().querySelectorAll('button.enzyme-pin')].find(button=>button.textContent.trim()==='b₆f');
    if(!b6f)throw new Error('В модели ФЭТЦ отсутствует комплекс b₆f');
    b6f.click();
-   await until(()=>[...(scope()?.querySelectorAll('button.enzyme-pin[aria-pressed=true]')??[])].some(button=>button.textContent.trim()==='b₆f'),15000);
+   await until(()=>lens()?.frame,15000);
+   await approach(1900);
+   await hold(550);
+   lens()?.enter();
+   await until(()=>journey.microscope?.context().molecule==='pqh2',15000);
+   await hold(480);
    arrived=true;
    report(arrived?'ny-arrived':'ny-failed');
   }catch(error){console.error(error);report('ny-failed');}
