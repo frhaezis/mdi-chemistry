@@ -184,7 +184,7 @@ export function createView(ui){
    if(!a.hidden)avoid.push(pos)
   }
   if(glowingBond){
-   const [a,b]=bonds[holidayBond].map(i=>s.project(p[i]));
+   const [a,b]=bonds[holidayBond].slice(0,2).map(i=>s.project(p[i]));
    const dx=b.x-a.x,dy=b.y-a.y;
    const x=(a.x+b.x)*.5,y=(a.y+b.y)*.5;
    glowingBond.hidden=a.z>=1||b.z>=1||x<0||y<0||x>s.rect.w||y>s.rect.h;
