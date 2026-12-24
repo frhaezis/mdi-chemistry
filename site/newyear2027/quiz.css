@@ -400,3 +400,11 @@ body.projector .auction-scroll {
  display:block;margin-top:.14em;color:#53211e;
  font-size:clamp(3.35rem,11vw,10rem);line-height:1;
 }
+
+.quiz-film {margin:clamp(.65rem,2vh,1.3rem) auto}
+.quiz-film img {
+ display:block;width:auto;max-width:100%;height:auto;max-height:53dvh;
+ margin:auto;border-radius:.42rem;box-shadow:0 .4rem 1.4rem #0005;
+}
+body:not(.projector) .quiz-film img {max-height:24dvh}
+.quiz-film-hint {max-width:55ch;margin:1.6rem auto}

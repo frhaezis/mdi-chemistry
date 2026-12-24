@@ -66,7 +66,27 @@ let skitIntro=false;
 let talkIntro=false;
 let slidesModule,slideLibrary;
 const loadSlides=()=>slidesModule??=import('./talk-slides.js').then(module=>slideLibrary=module);
-const categories=['Кино наоборот','Угадай мелодию','Новый год в мире','Новогодний реквизит','Чёрный ящик'];
+const categories=['Кадры из фильмов','Угадай мелодию','Новый год в мире','Новогодний реквизит','Чёрный ящик'];
+function quizFilm(slot){
+ const alternate=state.reserveFilms?.[slot-3];
+ return window.quizFilms[alternate?slot+2:slot];
+}
+function showFilm(parent,film){
+ const figure=element(parent,'figure',undefined,'quiz-film');
+ const picture=element(figure,'img');
+ picture.alt='Кадр из фильма';
+ picture.referrerPolicy='no-referrer';
+ let candidate=0;
+ picture.onerror=()=>{
+  const next=film.images[++candidate];
+  if(next)picture.src=next;
+  else {
+   picture.remove();
+   element(figure,'p',film.hint,'quiz-film-hint');
+  }
+ };
+ picture.src=film.images[0];
+}
 const boxImages=['dewar','tuning-fork','kaleidoscope','metronome','polarized-glasses'];
 const notes=[
  'Вакуум между стенками сосуда Дьюара снижает теплообмен. Так можно хранить и горячую жидкость, и жидкий азот.',
@@ -282,11 +302,21 @@ if(host){
   for(const [index,[question,answer]] of window.quizQuestions.slice(group*5,group*5+5).entries()){
    const item=element(section,'details',undefined,'preview-question');
    element(item,'summary',(group?(index+1)*100+' ФК':index+1)+'. '+question);
-   element(item,'p',answer);
+   if(group===1){
+    const showAnswer=()=>item.querySelector('p').textContent=quizFilm(index).answer;
+    element(item,'p',answer);
+    item.addEventListener('toggle',showAnswer);
+    if(index>=3)button(item,'Переключить основной и запасной кадр',async()=>{
+     if(state.current===index+5||state.used.includes(index+5))return;
+     const choices=[...(state.reserveFilms??[false,false])];
+     choices[index-3]=!choices[index-3];
+     if(await commit({reserveFilms:choices}))showAnswer();
+    });
+   }else element(item,'p',answer);
   }
  });
  resetContest(route,'Сбросить квиз','Сбросить разминку, сыгранные вопросы и выданные ФК?',
-  {warm:0,current:null,reveal:false,used:[],awarded:0},['quiz','flight','molecule']);
+  {warm:0,current:null,reveal:false,used:[],awarded:0,reserveFilms:[false,false]},['quiz','flight','molecule']);
  move('flight','К растительной клетке',route);
  move('quiz','Начать или продолжить квиз',route);
  const talksRoute=contestRow('2. Импровизированные доклады');
@@ -917,13 +947,16 @@ function render(){
   element(stage,'p','Выдано '+state.awarded+' ФК','status');
  }else{
   const warm=state.phase==='warm',i=warm?state.warm:state.current;
-  const [question,answer,clip]=window.quizQuestions[i];
+  const [question,baseAnswer,clip]=window.quizQuestions[i];
+  const film=i>=5&&i<=9?quizFilm(i-5):null;
+  const answer=film?.answer??baseAnswer;
   const cat=warm?-1:Math.floor((i-5)/5);
   const amount=warm?0:((i-5)%5+1)*100;
   const heading=element(stage,'h1');
   if(warm){element(heading,'span','❄','snow');heading.append(' Разминка '+(i+1)+' / 5');}
   else heading.textContent=categories[cat]+' · '+amount+' ФК';
   element(stage,'h2',question);
+  if(film)showFilm(stage,film);
   if(cat===4&&!host){
    const display=element(stage,'figure',undefined,'box-art'+(state.reveal?' revealed':''));
    if(state.reveal){
@@ -936,6 +969,7 @@ function render(){
    image.alt=state.reveal?answer:'Закрытый чёрный ящик';
   }
   if(state.reveal||host)element(stage,'h2',answer,host&&!state.reveal?'host':'answer');
+  if(host&&film)element(stage,'p',film.note);
   if((state.reveal||host)&&(cat===2||cat===4))element(stage,'p',cat===2?worldNotes[i-15]:notes[i-25]);
   if(host&&clip){recording=element(stage,'p','♫','status');button(controls,'Воспроизвести',()=>play(clip));}
   if(host&&!state.reveal)button(controls,'Раскрыть ответ',()=>commit({reveal:true}));

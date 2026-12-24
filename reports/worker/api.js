@@ -116,7 +116,7 @@ async function holidayControl(request,env,url){
     (state.phase==='warm'&&state.warm>=5)||!(state.current===null||Number.isInteger(state.current)&&state.current>=5&&state.current<=29)||
     typeof state.reveal!=='boolean'||!Array.isArray(state.used)||state.used.length>25||!state.used.every(i=>Number.isInteger(i)&&i>=5&&i<=29)||
     !Number.isInteger(state.awarded)||state.awarded<0||state.awarded>7500||
-    !Object.keys(update).every(k=>['phase','warm','current','reveal','used','awarded','ride','finale','flightError','destination','radioCommand','radioVolume','radioDecks','talkDeck','talkSlide','talkPages','skitIndex','skitRevealed','translationIndex','fortune','survival','survivalOpened','survivalQuestions'].includes(k))||
+    !Object.keys(update).every(k=>['phase','warm','current','reveal','used','awarded','ride','finale','flightError','destination','radioCommand','radioVolume','radioDecks','talkDeck','talkSlide','talkPages','skitIndex','skitRevealed','translationIndex','fortune','survival','survivalOpened','survivalQuestions','reserveFilms'].includes(k))||
     (state.destination!==undefined&&!['orbit','flight','molecule','quiz','cyanobacteria','talks','fungus','skits','ribosome','translate','fortune','archaeol','survival','auction'].includes(state.destination))||
     (state.radioCommand!==undefined&&(!Number.isSafeInteger(state.radioCommand?.id)||!['play','pause','next','select'].includes(state.radioCommand.action)||
       (state.radioCommand.action==='select'&&(![0,1].includes(state.radioCommand.deck)||!Number.isInteger(state.radioCommand.track)||state.radioCommand.track<0||state.radioCommand.track>=100))))||
@@ -125,6 +125,8 @@ async function holidayControl(request,env,url){
       !Array.isArray(deck.tracks)||deck.tracks.length>100||deck.active>=deck.tracks.length||
       deck.tracks.some(track=>typeof track!=='string'||track.length>140))))||
     (state.skitRevealed!==undefined&&typeof state.skitRevealed!=='boolean')||
+    (state.reserveFilms!==undefined&&(!Array.isArray(state.reserveFilms)||state.reserveFilms.length!==2||
+      state.reserveFilms.some(value=>typeof value!=='boolean')))||
     (state.survival!==undefined&&!validSurvival(state.survival))||
     (state.survivalQuestions!==undefined&&!validSurvivalQuestions(state.survivalQuestions))||
     (state.fortune!==undefined&&!validFortune(state.fortune))||
