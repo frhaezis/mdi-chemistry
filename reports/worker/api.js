@@ -53,7 +53,7 @@ async function holidayControl(request,env,url){
   if(input?.version!==old.version)return json(old,409);
   const update=input.update;
   if(!update||typeof update!=='object'||Array.isArray(update))return fail('Неверная команда.',400);
-  if(!host&&!viewer?.teacher&&Object.keys(update).some(key=>key!=='phase'&&key!=='flightError'))
+  if(!host&&!viewer?.teacher&&Object.keys(update).some(key=>key!=='flightError'))
     return fail('Команда доступна ведущему.',403);
   const state={...old.state,...update};
   if(!['earth','warm','board'].includes(state.phase)||!Number.isInteger(state.warm)||state.warm<0||state.warm>5||

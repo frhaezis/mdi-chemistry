@@ -127,9 +127,9 @@
  };
  function scope(){return document.getElementById('microscope')?.shadowRoot;}
  function hold(ms){return new Promise(resolve=>setTimeout(resolve,matchMedia('(prefers-reduced-motion: reduce)').matches?120:ms));}
- const lens=()=>journey.microscope?.holidayLens();
- async function approach(duration){
-  const first=lens();
+ const lens=stop=>journey.microscope?.holidayLens(stop);
+ async function approach(duration,stop){
+  const first=lens(stop);
   if(!first)return;
   const start=performance.now();
   const logRange=Math.log(first.limit/first.zoom);
@@ -180,14 +180,17 @@
    await until(()=>routeEnd());
    await until(()=>journey.active,15000);
    await until(()=>lens()?.enter,15000);
-   await hold(450);
-   await approach(2400);
+   await hold(500);
+   await approach(4250,'channel');
+   await hold(1050);
+   await approach(2300);
+   await hold(850);
    lens()?.enter();
    await until(()=>journey.microscope?.context().part==='chloroplast'&&lens(),15000);
    await hold(700);
-   await approach(3400);
-   await hold(550);
-   await journey.visit({cell:'forest',part:'chloroplast',path:'light',step:0});
+   await approach(5100);
+   await hold(1250);
+   if(!lens()?.enter())await journey.visit({cell:'forest',part:'chloroplast',path:'light',step:0});
    await until(()=>scope()?.querySelector('.enzyme-pin'),15000);
    await hold(950);
    const b6f=[...scope().querySelectorAll('button.enzyme-pin')].find(button=>button.textContent.trim()==='b₆f');

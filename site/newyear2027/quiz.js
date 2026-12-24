@@ -33,9 +33,9 @@ let stopAudio;
 const audio=new Audio();
 const clips=new Map();
 const categories=['Кино наоборот','Угадай мелодию','Новый год в мире','Новогодний реквизит','Чёрный ящик'];
-const symbols=['🫙','⑂','🔷','🎵','🕶️'];
+const boxImages=['dewar','tuning-fork','kaleidoscope','metronome','polarized-glasses'];
 const notes=[
- 'Вода в термосе медленнее меняет температуру благодаря теплоизоляции.',
+ 'Вакуум между стенками сосуда Дьюара снижает теплообмен. Так можно хранить и горячую жидкость, и жидкий азот.',
  'Зубцы камертона колеблются с заданной частотой.',
  'Зеркала многократно отражают одни и те же фрагменты.',
  'Маятник задаёт темп регулярными щелчками.',
@@ -167,6 +167,13 @@ if(host){
    if(await commit(update))finaleStatus.textContent='Команда отправлена на экран зала.';
   });
  }
+ const reset=button(document.querySelector('nav'),'Сбросить квиз',async()=>{
+  if(!confirm('Сбросить разминку, сыгранные вопросы и выданные ФК? Письма сохранятся.'))return;
+  if(await commit({...initial(),ride:Date.now(),destination:'orbit',finale:0,flightError:0}))
+   finaleStatus.textContent='Квиз сброшен. Экран зала возвращён на орбиту.';
+ });
+ reset.classList.add('host-reset');
+
 }
 finaleStart.onclick=async()=>{
  if(!confirm('Начать финал? После этого приём писем закроется.'))return;
@@ -243,14 +250,7 @@ function render(){
   stage.classList.add('contest-intro');
   element(stage,'h1','Своя игра');
   stage.append(controls);
-  button(controls,'Начать квиз',async()=>{
-   if(writing)return;
-   if(state.phase!=='earth'||await commit({phase:state.warm===5?'board':'warm'})){
-    scrollIntro=false;
-    scrollOpened=true;
-    render();
-   }
-  });
+
   return;
  }
  if(!playing){
@@ -265,8 +265,10 @@ function render(){
   const grid=element(stage,'div',undefined,'board');
   for(const name of categories)element(grid,'strong',name);
   for(let row=0;row<5;row++)for(let col=0;col<5;col++){
-   const i=5+col*5+row;
-   button(grid,state.used.includes(i)?'—':(row+1)*100,()=>openQuestion(i),state.used.includes(i));
+   const i=5+col*5+row,used=state.used.includes(i);
+   const label=used?'—':String((row+1)*100);
+   if(host)button(grid,label,()=>openQuestion(i),used);
+   else element(grid,'span',label,'board-tile');
   }
   element(stage,'p','Выдано '+state.awarded+' ФК','status');
  }else{
@@ -277,14 +279,18 @@ function render(){
   const heading=element(stage,'h1');
   if(warm){element(heading,'span','❄','snow');heading.append(' Разминка '+(i+1)+' / 5');}
   else heading.textContent=categories[cat]+' · '+amount+' ФК';
-  if(cat===4)element(stage,'div',state.reveal?symbols[i-25]:'📦','chest'+(state.reveal?' open':''));
   element(stage,'h2',question);
+  if(cat===4&&!host){
+   const image=element(stage,'img',undefined,'box-art'+(state.reveal?' revealed':''));
+   image.src='quiz-art/'+(state.reveal?boxImages[i-25]:'closed-box')+'.webp';
+   image.alt=state.reveal?answer:'Закрытый чёрный ящик';
+  }
   if(state.reveal||host)element(stage,'h2',answer,host&&!state.reveal?'host':'answer');
   if((state.reveal||host)&&(cat===2||cat===4))element(stage,'p',cat===2?worldNotes[i-15]:notes[i-25]);
-  if(clip){recording=element(stage,'p','♫','status');button(controls,'Воспроизвести',()=>play(clip));}
-  if(!state.reveal)button(controls,'Раскрыть ответ',()=>commit({reveal:true}));
-  else if(warm)button(controls,i===4?'Открыть поле':'Следующее задание',()=>advance());
-  else {
+  if(host&&clip){recording=element(stage,'p','♫','status');button(controls,'Воспроизвести',()=>play(clip));}
+  if(host&&!state.reveal)button(controls,'Раскрыть ответ',()=>commit({reveal:true}));
+  else if(host&&warm)button(controls,i===4?'Открыть поле':'Следующее задание',()=>advance());
+  else if(host){
    button(controls,'Верно · выдать '+amount+' ФК',()=>advance(amount));
    button(controls,'Без награды · к полю',()=>advance());
   }
@@ -298,7 +304,7 @@ addEventListener('message',e=>{
  if(e.data?.type==='ny-scroll'&&reached){
   scrollIntro=true;
   render();
-  controls.querySelector('button')?.focus();
+
  }
  if(e.data?.type==='ny-arrived'&&travelling){reached=true;travelling=false;render();}
  if(e.data?.type==='ny-failed'&&travelling){travelling=false;render();commit({flightError:Date.now()});}

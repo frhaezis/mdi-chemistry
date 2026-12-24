@@ -102,3 +102,32 @@ body:not(.projector) #finaleStatus {font-size:.875rem}
  body:not(.projector) nav {padding:.6rem;grid-template-columns:auto 1fr}
  body:not(.projector) nav a {display:none}
 }
+
+.projector.contest-open {padding:clamp(3.4rem,8vh,5rem) clamp(1.05rem,3vw,3rem)}
+body.projector .contest-scroll {
+ width:min(94vw,1600px);padding:clamp(1.6rem,4vh,3rem) clamp(.9rem,4vw,4rem);
+ background:
+  radial-gradient(ellipse at 38% 30%,#fff5dc 10%,#f0d7a8aa 69%,#ac754988),
+  repeating-linear-gradient(86deg,#c59b6d14 0 1px,#eed5aa 1px 5px);
+}
+body.projector .contest-intro {width:min(90vw,1320px);padding-block:clamp(3.5rem,15vh,10rem)}
+.contest-scroll h1 {font-size:clamp(1.55rem,4.7vw,5rem)}
+.contest-intro h1 {font-size:clamp(3rem,9vw,8rem);margin-bottom:0}
+.contest-scroll h2 {font-size:clamp(1.45rem,3.8vw,4rem);line-height:1.13}
+.contest-scroll p {font-size:clamp(1rem,1.8vw,1.8rem)}
+.contest-scroll .board strong {font-size:clamp(.65rem,2.1vw,2rem)}
+.board-tile {
+ display:grid;place-items:center;min-height:1.6em;border:1px solid #774c35;border-radius:.32rem;
+ background:#5d3025;color:#fff4d8;font:bold clamp(.9rem,3.7vw,3.2rem) Georgia,serif;
+}
+.host-reset {grid-column:1;justify-self:start}
+
+.box-art {
+ display:block;width:min(78vw,35vh,27rem);aspect-ratio:1;object-fit:contain;
+ margin:.75rem auto;border:1px solid #634328;border-radius:.45rem;
+ box-shadow:0 .4rem 1.4rem #492b2240;background:#121720;
+}
+.box-art.revealed {animation:box-reveal .55s ease-out both}
+@keyframes box-reveal {from{opacity:0;transform:translateY(.7rem) scale(.96)}}
+@media(prefers-reduced-motion:reduce){.box-art.revealed{animation:none}}
+@media(prefers-reduced-motion:no-preference){.contest-scroll .snow{animation:rotate 18s linear infinite}}
