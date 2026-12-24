@@ -19,7 +19,7 @@
  function parseChapters(value){
   const tracks=value.split(/\r?\n/).flatMap(line=>{
    const match=line.match(/^\s*(\d{1,3}:\d{2}(?::\d{2})?)\s+[-–—]?\s*(\S.*)$/u);
-   return match?[{time:match[1].split(':').reduce((n,x)=>n*60+Number(x),0),title:match[2].trim()}]:[];
+   return match?[{stamp:match[1],time:match[1].split(':').reduce((n,x)=>n*60+Number(x),0),title:match[2].trim()}]:[];
   });
   if(!tracks.length||tracks.some((track,i)=>i>0&&track.time<=tracks[i-1].time))
    throw new Error('В списке нужны строки «0:00 Название» по возрастанию времени.');
@@ -34,9 +34,15 @@
   disc.setAttribute('aria-hidden','true');
   const label=document.createElement('strong');
   label.textContent=name;
-  card.append(disc,label);
+  const chooser=document.createElement('label');
+  chooser.className='radio-chapters';
+  chooser.textContent='Трек';
+  const select=document.createElement('select');
+  select.setAttribute('aria-label','Трек · '+name);
+  chooser.append(select);
+  card.append(disc,label,chooser);
   root.append(card);
-  return {card,url:'',tracks:parseChapters(chapterPresets[index]),index:0};
+  return {card,select,url:'',tracks:parseChapters(chapterPresets[index]),index:0};
  });
  function fileInput(deck,text,accept,change){
   const label=document.createElement('label');
@@ -48,29 +54,53 @@
   deck.card.append(label);
  }
  function update(){
-  const ready=decks.every(deck=>deck.url&&deck.tracks.length);
+  const ready=decks.some(deck=>deck.url&&deck.tracks.length);
   play.disabled=!ready||ended;
   next.disabled=!ready||!started||ended;
   play.textContent=audio.paused?'▶ Играть':'Ⅱ Пауза';
-  decks.forEach((deck,i)=>deck.card.classList.toggle('active',started&&!ended&&i===side));
+  decks.forEach((deck,i)=>{
+   const active=started&&!ended&&i===side;
+   deck.card.classList.toggle('active',active);
+   deck.select.disabled=!deck.url;
+   deck.select.value=active?String(deck.index):'';
+  });
   if(!started&&ready)status.textContent='Готово к воспроизведению.';
  }
  function reset(){
-  started=false;ended=false;side=0;
+  started=false;ended=false;side=Math.max(0,decks.findIndex(deck=>deck.url));
   audio.pause();
   decks.forEach(deck=>deck.index=0);
   update();
  }
- for(const deck of decks){
+ function chapters(deck){
+  deck.select.replaceChildren(new Option('Выбрать трек',''),...deck.tracks.map((track,index)=>
+   new Option(track.stamp+' · '+track.title,String(index))));
+  for(const [index,track] of deck.tracks.entries()){
+   deck.select.options[index+1].disabled=track.time>=(deck.duration??Infinity);
+  }
+ }
+ for(const [index,deck] of decks.entries()){
+  chapters(deck);
+  deck.select.onchange=()=>{
+   if(!deck.url||deck.select.value==='')return;
+   if(ended)decks.forEach(item=>item.index=0);
+   deck.index=Number(deck.select.value);
+   side=index;
+   ended=false;
+   start();
+  };
   fileInput(deck,'Выбрать аудиофайл','audio/*',(file,label)=>{
    if(deck.url)URL.revokeObjectURL(deck.url);
    deck.url=URL.createObjectURL(file);
+   deck.duration=undefined;
+   chapters(deck);
    label.firstChild.textContent='Аудиофайл выбран';
    reset();
   });
   fileInput(deck,'Выбрать таймкоды','.txt,text/plain',async(file,label)=>{
    try{
     deck.tracks=parseChapters(await file.text());
+    chapters(deck);
     label.firstChild.textContent='Треков: '+deck.tracks.length;
     reset();
    }catch(error){status.textContent=error.message;}
@@ -84,15 +114,18 @@
   if(audio.src!==deck.url)audio.src=deck.url;
   audio.currentTime=track.time;
   status.textContent=track.title;
-  audio.play().catch(()=>{status.textContent='Не удалось запустить «'+track.title+'».';});
+  audio.play().catch(error=>{
+   if(error.name!=='AbortError')status.textContent='Не удалось запустить «'+track.title+'».';
+  });
   update();
  }
  function advance(){
   if(!started||ended)return;
   decks[side].index++;
   const other=1-side;
-  if(decks[other].index<decks[other].tracks.length)side=other;
-  else if(decks[side].index>=decks[side].tracks.length){
+  const available=deck=>deck.url&&(deck.tracks[deck.index]?.time??Infinity)<(deck.duration??Infinity);
+  if(available(decks[other]))side=other;
+  else if(!available(decks[side])){
    ended=true;audio.pause();status.textContent='Подборки закончились.';update();return;
   }
   start();
@@ -101,6 +134,18 @@
   const deck=decks[side];
   const boundary=deck.tracks[deck.index+1]?.time;
   if(!audio.seeking&&boundary!==undefined&&audio.currentTime>=boundary)advance();
+ });
+ audio.addEventListener('loadedmetadata',()=>{
+  const deck=decks[side];
+  if(audio.src!==deck.url||!Number.isFinite(audio.duration))return;
+  deck.duration=audio.duration;
+  for(const [index,track] of deck.tracks.entries()){
+   deck.select.options[index+1].disabled=track.time>=audio.duration;
+  }
+  if(deck.tracks[deck.index]?.time>=audio.duration){
+   audio.pause();
+   status.textContent='Этот таймкод за пределами файла. Выберите другой трек или загрузите свои таймкоды.';
+  }
  });
  audio.addEventListener('ended',advance);
  audio.addEventListener('play',update);
