@@ -43,7 +43,11 @@
  const country=node('span','capital-country',instrument);
  const greeting=node('h1','holiday-stop-greeting',overlay);
  greeting.dir='auto';
- let index=-1,stop,lastPaint=0;
+ const capitalOrder=[];
+ const lastCapitalKey='newyear2027:last-capital';
+ let lastCapital,stop,lastPaint=0;
+ try{lastCapital=sessionStorage.getItem(lastCapitalKey);}catch{}
+
  const readings=new Map();
  function showWeather(data){
   const temp=data?.temperature_2m;
@@ -67,11 +71,28 @@
    if(stop?.place===place)showWeather(data);
   }).catch(()=>{});
  }
+ function drawCapital(){
+  if(!capitalOrder.length){
+   capitalOrder.push(...capitals);
+   for(let i=capitalOrder.length-1;i>0;i--){
+    const j=Math.floor(Math.random()*(i+1));
+    [capitalOrder[i],capitalOrder[j]]=[capitalOrder[j],capitalOrder[i]];
+   }
+   const first=capitalOrder.length-1;
+   if(first>0&&capitalOrder[first].capital===lastCapital){
+    const j=Math.floor(Math.random()*first);
+    [capitalOrder[first],capitalOrder[j]]=[capitalOrder[j],capitalOrder[first]];
+   }
+  }
+  const place=capitalOrder.pop();
+  lastCapital=place.capital;
+  try{sessionStorage.setItem(lastCapitalKey,lastCapital);}catch{}
+  return place;
+ }
  function nextStop(time){
-  index=(index+1)%capitals.length;
-  const place=capitals[index];
+  const place=drawCapital();
   const lon=wrap(place.lon-cam.lon+8);
-  stop={place,index,fromLon:cam.lon,fromLat:cam.lat,lon,lat:place.lat-cam.lat+3,time,
+  stop={place,fromLon:cam.lon,fromLat:cam.lat,lon,lat:place.lat-cam.lat+3,time,
    travel:reduced?0:Math.min(4600,2000+Math.abs(lon)*12),framing:window.earthHolidayFraming};
   overlay.hidden=true;
   country.textContent=place.country;
