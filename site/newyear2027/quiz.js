@@ -2,7 +2,11 @@
 const stage=document.getElementById('stage');
 const controls=document.getElementById('controls');
 const earth=document.getElementById('earth');
-const host=new URLSearchParams(location.search).has('host');
+const params=new URLSearchParams(location.search);
+const host=params.has('host');
+const hostAccess=host?params.get('access'):null;
+const remoteHeaders=hostAccess?{'X-Holiday-Host':hostAccess}:{};
+const controlEndpoint='../api/newyear2027/control';
 document.body.classList.toggle('projector',!host);
 const radio=document.getElementById('radio');
 const radioToggle=document.getElementById('radioToggle');
@@ -14,10 +18,11 @@ radioToggle.onclick=()=>{
  radioPlayer.setAttribute('aria-hidden',String(!open));
  radioPlayer.tabIndex=open?0:-1;
 };
-const key='ny2027-plant-quiz-v1';
 const initial=()=>({phase:'earth',warm:0,current:null,reveal:false,used:[],awarded:0});
 let state=initial();
-try{state=JSON.parse(localStorage.getItem(key))||state}catch{}
+let version=-1;
+let writing=false;
+let syncing=false;
 let reached=false;
 let scrollOpened=false;
 let travelling=false;
@@ -48,12 +53,50 @@ function button(parent,label,action,disabled=false){
  const node=element(parent,'button',label);
  node.type='button';node.disabled=disabled;node.onclick=action;return node;
 }
-function commit(update){
- const previous=state.current;
- state={...state,...update};
- localStorage.setItem(key,JSON.stringify(state));
- if(previous!==state.current||state.reveal||state.phase==='earth')audio.pause();
+function acceptControl(next){
+ if(!next?.state||next.version<=version)return;
+ version=next.version;
+ const previous=state;
+ state=next.state;
+ if(previous.current!==state.current||state.reveal||state.phase==='earth')audio.pause();
+ if(state.phase==='earth')scrollOpened=false;
+ if(state.ride!==previous.ride&&state.ride&&!host&&!state.finale&&!reached&&!travelling){
+  travelling=true;
+  requestRide();
+ }
+ if(host&&state.flightError!==previous.flightError)finaleStatus.textContent='Маршрут не загрузился. Повторите запуск.';
  render();
+ const clip=state.current!==previous.current&&state.current!==null&&!state.reveal&&window.quizQuestions[state.current]?.[2];
+ if(clip&&(!host&&scrollOpened||host&&clips.has(clip)))play(clip);
+}
+async function syncControl(){
+ if(syncing||writing)return;
+ syncing=true;
+ try{
+  const response=await fetch(controlEndpoint,{headers:remoteHeaders});
+  if(!response.ok)throw new Error((await response.json()).error);
+  acceptControl(await response.json());
+ }catch(error){if(host&&version<0)finaleStatus.textContent=error.message||'Нет связи с экраном.';}
+ finally{syncing=false;}
+}
+async function commit(update){
+ if(writing)return false;
+ if(version<0){await syncControl();if(version<0)return false;}
+ if(writing)return false;
+ writing=true;
+ try{
+  const response=await fetch(controlEndpoint,{
+   method:'POST',headers:{...remoteHeaders,'Content-Type':'application/json'},
+   body:JSON.stringify({version,update})
+  });
+  const result=await response.json();
+  acceptControl(result);
+  if(!response.ok)throw new Error(result.error||'Команда изменилась. Повторите действие.');
+  return true;
+ }catch(error){
+  if(host)finaleStatus.textContent=error.message||'Команда не отправилась.';
+  return false;
+ }finally{writing=false;}
 }
 function play(name){
  clearTimeout(stopAudio);
@@ -66,8 +109,7 @@ function play(name){
 function openQuestion(i){
  if(state.phase!=='board'||state.current!==null||state.used.includes(i))return;
  commit({current:i,reveal:false});
- const name=window.quizQuestions[i][2];
- if(name)play(name);
+
 }
 function advance(amount=0){
  if(!state.reveal)return;
@@ -94,7 +136,7 @@ let letterQueue;
 let letterIndex=0;
 let letterTimer;
 async function mailbox(method='GET'){
- const response=await fetch(finaleEndpoint,{method});
+ const response=await fetch(finaleEndpoint,{method,headers:remoteHeaders});
  const result=await response.json();
  if(!response.ok)throw new Error(result.error||'Почта недоступна.');
  return result;
@@ -105,7 +147,7 @@ finaleStart.onclick=async()=>{
  finaleStart.disabled=true;
  try{
   await mailbox('POST');
-  commit({finale:Date.now()});
+  if(!await commit({finale:Date.now()}))return;
   finaleStatus.textContent='Письма открываются на экране зала.';
  }catch(error){finaleStatus.textContent=error.message;}
  finally{finaleStart.disabled=false;}
@@ -167,7 +209,7 @@ function render(){
  earth.inert=playing||!reached;
  earth.contentWindow?.postMessage({type:'ny-pause',active:playing},location.origin);
  if(!playing){
-  if(host){element(stage,'h1','Квиз · Пульт');button(stage,'Запустить перелёт к хлоропласту',()=>{try{localStorage.setItem(key+'-ride',String(Date.now()));}catch{};finaleStatus.textContent='Команда отправлена на экран зала.';});contentControls(stage);return;}
+  if(host){element(stage,'h1','Квиз · Пульт');button(stage,'Запустить перелёт к хлоропласту',async()=>{if(await commit({ride:Date.now()}))finaleStatus.textContent='Команда отправлена на экран зала.';});contentControls(stage);return;}
   if(!earth.src)earth.src='../physics/earth/scene.html?newyear=1';
   earth.hidden=false;
   if(travelling||reached){stage.className='';return;}
@@ -209,17 +251,6 @@ function render(){
  }
  if(host){contentControls(stage);button(controls,'К тилакоиду',()=>commit({phase:'earth'}));}
 }
-addEventListener('storage',e=>{
- if(e.key===key+'-ride'&&!host&&!state.finale&&!reached&&!travelling){
-  travelling=true;requestRide();render();return;
- }
- if(e.key===key+'-flight-error'&&host)finaleStatus.textContent='Маршрут не загрузился. Повторите запуск.';
- if(e.key===key&&e.newValue){
- const next=JSON.parse(e.newValue);
- const name=next.current!==state.current&&next.current!==null&&!next.reveal?window.quizQuestions[next.current][2]:null;
- if(next.current!==state.current||next.reveal||next.phase==='earth')audio.pause();
- state=next;if(next.phase==='earth')scrollOpened=false;render();if(name&&!host&&scrollOpened)play(name);
-}});
 addEventListener('message',e=>{
  if(e.origin!==location.origin||e.source!==earth.contentWindow)return;
  if(e.data?.type==='ny-orbit'&&state.finale){finaleOrbit=true;showLetter();return;}
@@ -228,6 +259,9 @@ addEventListener('message',e=>{
   commit({phase:state.warm===5?'board':'warm'});
  }
  if(e.data?.type==='ny-arrived'){reached=true;travelling=false;render();}
- if(e.data?.type==='ny-failed'){travelling=false;render();localStorage.setItem(key+'-flight-error',String(Date.now()));}
+ if(e.data?.type==='ny-failed'){travelling=false;render();commit({flightError:Date.now()});}
 });
 render();
+
+syncControl();
+setInterval(syncControl,host?1500:700);

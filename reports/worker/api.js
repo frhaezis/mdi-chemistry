@@ -31,13 +31,51 @@ async function tinyJSON(request){
 }
 async function record(bucket,key){const x=await bucket.get(key);return x?x.json():null}
 const holidayMailKey='holiday/2027/mail/v1';
+const holidayControlKey='holiday/2027/control/v1';
+const holidayHostDigest='df3dda7dffd80e1e602b302c5dfb2e8a7b1e31d41d5b71b325ddb49bdeb1354b';
+async function holidayHost(token){
+  return typeof token==='string'&&/^[a-f0-9]{48}$/.test(token)&&await keyFor(token)===holidayHostDigest;
+}
+
+async function holidayControl(request,env,url){
+  const host=await holidayHost(request.headers.get('X-Holiday-Host'));
+  const viewer=host?null:await asViewer(request,env);
+  if(!host&&!viewer)return fail('Откройте ссылку пульта или войдите на экране зала.',403);
+  const current=await env.BUCKET.get(holidayControlKey);
+  const old=current?await current.json():{version:0,state:{phase:'earth',warm:0,current:null,reveal:false,used:[],awarded:0}};
+  if(request.method==='GET')return json(old);
+  if(request.method!=='POST')return fail('Метод недоступен.',405);
+  if(request.headers.get('origin')!==url.origin)return fail('Запрос с другого сайта отклонён.',403);
+  const raw=await request.text();
+  if(raw.length>2500)return fail('Команда слишком длинная.',413);
+  let input;
+  try{input=JSON.parse(raw)}catch{return fail('Неверная команда.',400)}
+  if(input?.version!==old.version)return json(old,409);
+  const update=input.update;
+  if(!update||typeof update!=='object'||Array.isArray(update))return fail('Неверная команда.',400);
+  if(!host&&!viewer?.teacher&&Object.keys(update).some(key=>key!=='phase'&&key!=='flightError'))
+    return fail('Команда доступна ведущему.',403);
+  const state={...old.state,...update};
+  if(!['earth','warm','board'].includes(state.phase)||!Number.isInteger(state.warm)||state.warm<0||state.warm>5||
+    (state.phase==='warm'&&state.warm>=5)||!(state.current===null||Number.isInteger(state.current)&&state.current>=5&&state.current<=29)||
+    typeof state.reveal!=='boolean'||!Array.isArray(state.used)||state.used.length>25||!state.used.every(i=>Number.isInteger(i)&&i>=5&&i<=29)||
+    !Number.isInteger(state.awarded)||state.awarded<0||state.awarded>7500||
+    !Object.keys(update).every(k=>['phase','warm','current','reveal','used','awarded','ride','finale','flightError'].includes(k))||
+    ['ride','finale','flightError'].some(k=>state[k]!==undefined&&!Number.isSafeInteger(state[k])))
+    return fail('Неверное состояние квиза.',400);
+  const next={version:old.version+1,state};
+  const onlyIf=new Headers(current?{'if-match':current.httpEtag}:{'if-none-match':'*'});
+  return await env.BUCKET.put(holidayControlKey,JSON.stringify(next),{onlyIf})?json(next):fail('Состояние изменилось. Повторите команду.',409);
+}
+
 
 async function holidayMail(request,env,url){
   const method=request.method;
   const finale=url.pathname.endsWith('/finale');
   if(finale){
     const viewer=await asViewer(request,env);
-    if(!viewer?.teacher)return fail('Финал доступен ведущему.',403);
+    const host=await holidayHost(request.headers.get('X-Holiday-Host'));
+    if(!host&&(method==='GET'?!viewer:!viewer?.teacher))return fail('Финал доступен ведущему.',403);
   }else if(method!=='POST')return fail('Метод недоступен.',405);
   if(finale&&method==='GET'){
     const box=await record(env.BUCKET,holidayMailKey);
@@ -322,6 +360,14 @@ export function application(assets,catalog){
     const url=new URL(request.url),path=url.pathname,method=request.method;
     try{
       if((request.headers.has('X-Preview-Student')||url.searchParams.has('preview'))&&method!=='GET')return fail('Просмотр без изменений.',403);
+      if(path==='/api/newyear2027/control')return await holidayControl(request,env,url);
+      if(method==='GET'||method==='HEAD'){
+        const holidayIndex=['/newyear2027/','/newyear2027/index.html'].includes(path);
+        if(holidayIndex&&url.searchParams.has('host')&&await holidayHost(url.searchParams.get('access')))
+          return assetResponse(assets['/newyear2027/index.html'],method);
+        if(['/newyear2027/quiz.css','/newyear2027/quiz.js','/newyear2027/questions.js'].includes(path))
+          return assetResponse(assets[path],method);
+      }
       if(path==='/api/newyear2027/mail'||path==='/api/newyear2027/mail/finale')
         return await holidayMail(request,env,url);
       if((method==='GET'||method==='HEAD')&&['/newyear2027/mail.html','/newyear2027/mail.js','/newyear2027/mail.css'].includes(path))
