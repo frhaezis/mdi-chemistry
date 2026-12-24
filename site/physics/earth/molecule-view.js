@@ -109,6 +109,11 @@ export function createView(ui){
   ui.refresh();
   ui.panel.parentElement.scrollTop=0
  }
+ function bondOffset(index,line){
+  const n=bonds[index][2];
+  const shift=n===1?0:n===2?.108:.153;
+  return side[index].clone().multiplyScalar((2*line+1-n)*shift*2/n)
+ }
  function paint(){
   const atomSet=new Set(),near=new Set();
   if(current!=null){
@@ -132,10 +137,9 @@ export function createView(ui){
   bonds.forEach(([a,b,n],i)=>{
    if(filling||hidden(a)||hidden(b))return;
    const dim=atomSet.size&&i!==current,middle=center(i);
-   const shift=n===1?0:n===2?.108:.153;
    const thickness=(n===1?.101:n===2?.071:.052)*(dim?(near.has(a)&&near.has(b)?.63:.31):1);
    for(let j=0;j<n;j++){
-    const offset=side[i].clone().multiplyScalar((2*j+1-n)*shift*2/n);
+    const offset=bondOffset(i,j);
     const start=p[a].clone().add(offset),end=p[b].clone().add(offset),mid=middle.clone().add(offset);
     const color=u=>!dim&&i===holidayBond?0xffc45d:i===current?tint:dim?0x485675:i===junction?.bridge?0x82eed3:new T.Color(hue[atoms[u][0]]).lerp(new T.Color(0xd0dcef),.47);
     (dim?context:buffer).rod(start,mid,thickness,color(a),{bond:i});
@@ -149,6 +153,11 @@ export function createView(ui){
   if(holidayBond>=0&&!filling&&(current==null||current===holidayBond)){
    glowingBond=btn('',holidayAction,'holiday-bond',holidayLabel);
    glowingBond.setAttribute('aria-label',holidayLabel);
+   for(let j=0;j<bonds[holidayBond][2];j++){
+    const line=el('span','holiday-bond-line');
+    line.setAttribute('aria-hidden','true');
+    glowingBond.append(line);
+   }
    ui.labels.append(glowingBond);
   }
   atoms.forEach(([symbol,q],i)=>{
@@ -184,12 +193,25 @@ export function createView(ui){
    if(!a.hidden)avoid.push(pos)
   }
   if(glowingBond){
-   const [a,b]=bonds[holidayBond].slice(0,2).map(i=>s.project(p[i]));
-   const dx=b.x-a.x,dy=b.y-a.y;
-   const x=(a.x+b.x)*.5,y=(a.y+b.y)*.5;
-   glowingBond.hidden=a.z>=1||b.z>=1||x<0||y<0||x>s.rect.w||y>s.rect.h;
-   glowingBond.style.width=Math.max(26,Math.hypot(dx,dy)*.82)+'px';
-   glowingBond.style.transform='translate('+x+'px,'+y+'px) translate(-50%,-50%) rotate('+Math.atan2(dy,dx)+'rad)';
+   const [u,v]=bonds[holidayBond];
+   const lines=Array.from(glowingBond.children,(line,j)=>{
+    const offset=bondOffset(holidayBond,j);
+    const a=s.project(p[u].clone().add(offset)),b=s.project(p[v].clone().add(offset));
+    return {line,a,b,x:(a.x+b.x)*.5,y:(a.y+b.y)*.5};
+   });
+   const left=Math.min(...lines.flatMap(({a,b})=>[a.x,b.x]))-10;
+   const top=Math.min(...lines.flatMap(({a,b})=>[a.y,b.y]))-10;
+   const right=Math.max(...lines.flatMap(({a,b})=>[a.x,b.x]))+10;
+   const bottom=Math.max(...lines.flatMap(({a,b})=>[a.y,b.y]))+10;
+   glowingBond.hidden=lines.every(({a,b,x,y})=>a.z>=1||b.z>=1||x<0||y<0||x>s.rect.w||y>s.rect.h);
+   glowingBond.style.width=right-left+'px';
+   glowingBond.style.height=bottom-top+'px';
+   glowingBond.style.transform='translate('+left+'px,'+top+'px)';
+   for(const {line,a,b,x,y} of lines){
+    const dx=b.x-a.x,dy=b.y-a.y;
+    line.style.width=Math.max(2,Math.hypot(dx,dy)*.82)+'px';
+    line.style.transform='translate('+(x-left)+'px,'+(y-top)+'px) translate(-50%,-50%) rotate('+Math.atan2(dy,dx)+'rad)';
+   }
   }
   ui.memory.moleculePose={key:m.id,q:s.group.quaternion.clone()}
  }

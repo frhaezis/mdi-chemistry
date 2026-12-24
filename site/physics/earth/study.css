@@ -334,10 +334,16 @@
  position:absolute;top:0;left:0;height:30px;padding:0;border:0;background:none;
  pointer-events:auto;cursor:pointer;z-index:2;
 }
-.holiday-bond::before {
- content:'';position:absolute;inset:calc(50% - 3px) 5px;border-radius:20px;
+.holiday-bond-line {
+ position:absolute;top:0;left:0;height:4px;border-radius:20px;pointer-events:none;
  background:#fff3be;box-shadow:0 0 6px 3px #ffd066,0 0 17px 7px #ff9a34,0 0 34px 11px #ffae404d;
 }
-.holiday-bond:is(:hover,:focus-visible)::before {
+.holiday-bond:is(:hover,:focus-visible) .holiday-bond-line {
  background:#fff;box-shadow:0 0 8px 4px #fff3a7,0 0 24px 9px #ffa53e,0 0 44px 15px #ffae4080;
+}
+.holiday-bond:has(.holiday-bond-line + .holiday-bond-line) .holiday-bond-line {
+ height:3px;box-shadow:0 0 3px 1px #ffd066,0 0 8px 2px #ff9a3490;
+}
+.holiday-bond:is(:hover,:focus-visible):has(.holiday-bond-line + .holiday-bond-line) .holiday-bond-line {
+ box-shadow:0 0 4px 1px #fff3a7,0 0 10px 3px #ffa53eaa;
 }
