@@ -17,6 +17,10 @@
    check();
   });
  }
+ if(new URLSearchParams(location.search).has('finale')){
+  until(()=>!document.getElementById('loading'),30000).then(()=>report('ny-orbit')).catch(()=>report('ny-orbit'));
+  return;
+ }
  function scope(){return document.getElementById('microscope')?.shadowRoot;}
  function hold(ms){return new Promise(resolve=>setTimeout(resolve,matchMedia('(prefers-reduced-motion: reduce)').matches?120:ms));}
  addEventListener('message',async event=>{

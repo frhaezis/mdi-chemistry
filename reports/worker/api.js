@@ -30,6 +30,48 @@ async function tinyJSON(request){
   return out;
 }
 async function record(bucket,key){const x=await bucket.get(key);return x?x.json():null}
+const holidayMailKey='holiday/2027/mail/v1';
+
+async function holidayMail(request,env,url){
+  const method=request.method;
+  const finale=url.pathname.endsWith('/finale');
+  if(finale){
+    const viewer=await asViewer(request,env);
+    if(!viewer?.teacher)return fail('Финал доступен ведущему.',403);
+  }else if(method!=='POST')return fail('Метод недоступен.',405);
+  if(finale&&method==='GET'){
+    const box=await record(env.BUCKET,holidayMailKey);
+    return box?.closed?json({letters:box.letters.map(({message,name})=>({message,name}))}):fail('Финал ещё не начался.',409);
+  }
+  if(method!=='POST')return fail('Метод недоступен.',405);
+  if(request.headers.get('origin')!==url.origin)return fail('Запрос с другого сайта отклонён.',403);
+  let letter;
+  if(!finale){
+    const raw=await request.text();
+    if(raw.length>3500)return fail('Письмо слишком длинное.',413);
+    try{
+      const data=JSON.parse(raw);
+      const message=typeof data?.message==='string'?data.message.trim():'';
+      const name=typeof data?.name==='string'?data.name.trim():'';
+      if(!message||message.length>500||name.length>60||!/^[a-z0-9-]{36}$/i.test(data?.id??''))
+        return fail('Введите пожелание до 500 символов.',400);
+      letter={id:data.id,message,name};
+    }catch{return fail('Не удалось прочитать письмо.',400)}
+  }
+  for(let attempt=0;attempt<12;attempt++){
+    const current=await env.BUCKET.get(holidayMailKey);
+    const box=current?await current.json():{closed:false,letters:[]};
+    if(finale&&box.closed)return json({ok:true});
+    if(letter&&box.letters.some(item=>item.id===letter.id))return json({ok:true});
+    if(box.closed)return fail('Почта закрыта. Начался финал.',409);
+    if(letter&&box.letters.length>=300)return fail('Почтовый ящик заполнен.',409);
+    const next=finale?{...box,closed:true}:{...box,letters:[...box.letters,letter]};
+    const onlyIf=new Headers(current?{'if-match':current.httpEtag}:{'if-none-match':'*'});
+    if(await env.BUCKET.put(holidayMailKey,JSON.stringify(next),{onlyIf}))return json({ok:true},finale?200:201);
+  }
+  return fail('Повторите отправку через несколько секунд.',503);
+}
+
 function validName(input){
   const firstName=compact(input.firstName,60),lastName=compact(input.lastName,60);
   const allow=/^[\p{L}\p{M}][\p{L}\p{M} .’'\-]{0,59}$/u;
@@ -280,6 +322,10 @@ export function application(assets,catalog){
     const url=new URL(request.url),path=url.pathname,method=request.method;
     try{
       if((request.headers.has('X-Preview-Student')||url.searchParams.has('preview'))&&method!=='GET')return fail('Просмотр без изменений.',403);
+      if(path==='/api/newyear2027/mail'||path==='/api/newyear2027/mail/finale')
+        return await holidayMail(request,env,url);
+      if((method==='GET'||method==='HEAD')&&['/newyear2027/mail.html','/newyear2027/mail.js','/newyear2027/mail.css'].includes(path))
+        return assetResponse(assets[path],method);
       if(path==='/api/summary')return await readSummary(request,env,courses);
       if(!path.startsWith('/api/')){
         if(method!=='GET'&&method!=='HEAD')return fail('Метод недоступен.',405);

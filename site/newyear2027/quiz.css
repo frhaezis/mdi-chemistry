@@ -7,3 +7,16 @@ body.playing main{animation:unfold .25s ease-out;border-radius:1rem}
 
 body:not(.playing) .intro{position:absolute;left:50%;bottom:clamp(4rem,10vh,8rem);transform:translateX(-50%);margin:0;padding:1rem 1.5rem;background:#08111ad9}
 body:not(.playing) .intro h1{font-size:clamp(1.65rem,4vw,3rem);margin:.1em 0}
+#mailQr{position:fixed;left:1rem;bottom:1rem;z-index:5;display:grid;justify-items:center;gap:.3rem;background:#0c1624e8;padding:.55rem;border-radius:.65rem;font-size:.8rem;text-decoration:none}
+#mailQr img{display:block;width:clamp(74px,10vw,128px);height:auto}
+.in-finale .finale{position:fixed;inset:0;display:grid;place-items:center;max-width:none;padding:7vh 6vw}
+.in-finale nav{z-index:1}
+.finale-envelope{box-sizing:border-box;width:min(760px,88vw);max-height:82vh;overflow:auto;padding:clamp(1.2rem,4vw,3rem);background:linear-gradient(150deg,#fff1ce,#e7c48a);color:#322216;border:2px solid #fff0bc;border-radius:.65rem;box-shadow:0 12px 70px #000b;text-align:center;animation:open-letter .9s cubic-bezier(.2,.8,.25,1) both}
+.letter-message{white-space:pre-wrap;overflow-wrap:anywhere;font-size:clamp(19px,3vw,42px);line-height:1.28;margin:.55em 0}
+.letter-name{font-size:clamp(16px,2vw,25px);font-weight:700;overflow-wrap:anywhere}
+.envelope-seal{font-size:clamp(22px,4vw,46px);color:#8e3c36}
+.finale-envelope.depart{animation:send-letter .64s ease-in both}
+.finale-greeting{color:#ffdc91;text-shadow:0 3px 25px #000,0 3px 5px #000;animation:open-letter 1s both}
+@keyframes open-letter{from{transform:translateY(12vh) scale(.7) rotateX(-20deg);opacity:0}to{transform:none;opacity:1}}
+@keyframes send-letter{to{transform:translateX(-22vw) translateY(-5vh) scale(.75);opacity:0}}
+@media(prefers-reduced-motion:reduce){.finale-envelope,.finale-envelope.depart,.finale-greeting{animation:none}}

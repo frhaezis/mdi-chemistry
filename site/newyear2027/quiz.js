@@ -84,7 +84,84 @@ function contentControls(parent){
  const input=element(parent,'input');input.type='file';input.multiple=true;input.accept='audio/*';
  input.onchange=()=>{for(const file of input.files){if(clips.has(file.name))URL.revokeObjectURL(clips.get(file.name));clips.set(file.name,URL.createObjectURL(file));}input.title='Загружено: '+clips.size;};
 }
+
+const mailQr=document.getElementById('mailQr');
+const finaleStart=document.getElementById('finaleStart');
+const finaleStatus=document.getElementById('finaleStatus');
+const finaleEndpoint='../api/newyear2027/mail/finale';
+let finaleView=null;
+let finaleOrbit=false;
+let letterQueue;
+let letterIndex=0;
+let letterTimer;
+async function mailbox(method='GET'){
+ const response=await fetch(finaleEndpoint,{method});
+ const result=await response.json();
+ if(!response.ok)throw new Error(result.error||'Почта недоступна.');
+ return result;
+}
+finaleStart.hidden=!host;
+finaleStart.onclick=async()=>{
+ if(!confirm('Начать финал? После этого приём писем закроется.'))return;
+ finaleStart.disabled=true;
+ try{
+  await mailbox('POST');
+  commit({finale:Date.now()});
+  finaleStatus.textContent='Письма открываются на экране зала.';
+ }catch(error){finaleStatus.textContent=error.message;}
+ finally{finaleStart.disabled=false;}
+};
+function showLetter(){
+ if(!finaleOrbit||!letterQueue)return;
+ stage.replaceChildren();
+ if(letterIndex>=letterQueue.length){
+  element(stage,'h1','С Новым 2027 годом!','finale-greeting');
+  return;
+ }
+ const {message,name}=letterQueue[letterIndex];
+ const envelope=element(stage,'article',undefined,'finale-envelope');
+ element(envelope,'div','✉','envelope-seal');
+ element(envelope,'p',message,'letter-message');
+ if(name)element(envelope,'p',name,'letter-name');
+ element(envelope,'small',(letterIndex+1)+' / '+letterQueue.length);
+ letterTimer=setTimeout(()=>{
+  envelope.classList.add('depart');
+  letterTimer=setTimeout(()=>{letterIndex++;showLetter();},640);
+ },Math.max(8000,Math.ceil(message.trim().split(/\s+/).length*480)+1900));
+}
+function renderFinale(){
+ if(finaleView===state.finale)return;
+ finaleView=state.finale;
+ clearTimeout(letterTimer);
+ finaleOrbit=false;
+ letterQueue=undefined;
+ letterIndex=0;
+ stage.replaceChildren();
+ stage.className='finale';
+ controls.replaceChildren();
+ back.hidden=true;
+ document.body.classList.remove('playing','at-chloroplast');
+ document.body.classList.add('in-finale');
+ earth.src='../physics/earth/scene.html?newyear=1&finale='+finaleView;
+ earth.hidden=false;
+ earth.inert=true;
+ const attempt=finaleView;
+ const load=()=>mailbox().then(result=>{
+  if(attempt!==finaleView)return;
+  letterQueue=result.letters;
+  showLetter();
+ }).catch(error=>{
+  if(attempt!==finaleView)return;
+  stage.replaceChildren();
+  element(stage,'p',error.message,'status');
+  button(stage,'Повторить загрузку писем',()=>{stage.replaceChildren();load();});
+ });
+ load();
+}
 function render(){
+ mailQr.hidden=host||!!state.finale||scrollOpened||reached||travelling;
+ if(state.finale&&!host){renderFinale();return;}
+
  stage.replaceChildren();controls.replaceChildren();
  const playing=state.phase!=='earth'&&(host||scrollOpened);
  document.body.classList.toggle('playing',playing);
@@ -146,6 +223,7 @@ addEventListener('storage',e=>{if(e.key===key&&e.newValue){
 }});
 addEventListener('message',e=>{
  if(e.origin!==location.origin||e.source!==earth.contentWindow)return;
+ if(e.data?.type==='ny-orbit'&&state.finale){finaleOrbit=true;showLetter();return;}
  if(e.data?.type==='ny-scroll'&&reached){
   scrollOpened=true;
   commit({phase:state.warm===5?'board':'warm'});

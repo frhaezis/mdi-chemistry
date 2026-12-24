@@ -1,7 +1,8 @@
 <!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Новогодняя Земля · Квиз</title><link rel="stylesheet" href="quiz.css"></head><body>
 <iframe id="earth" title="Новогодняя Земля" hidden></iframe>
-<nav><a href="../">Земля</a><a href="?host=1" target="_blank" rel="noopener" id="hostLink">Пульт ведущего</a><button id="back" hidden>К тилакоиду</button></nav>
+<nav><button id="finaleStart" hidden>Начать финал</button><span id="finaleStatus" role="status"></span><a href="../">Земля</a><a href="?host=1" target="_blank" rel="noopener" id="hostLink">Пульт ведущего</a><button id="back" hidden>К тилакоиду</button></nav>
 <main id="stage"></main><footer id="controls"></footer>
+<a id="mailQr" href="mail.html" target="_blank" rel="noopener" hidden><img src="mail-qr.svg" alt="QR-код новогодней почты"><span>Письмо в 2027 год</span></a>
 <aside id="radio" aria-label="Радио"><button id="radioToggle" type="button" aria-expanded="false" aria-controls="radioPlayer">♫ Радио</button>
 <iframe id="radioPlayer" title="Новогоднее радио" tabindex="-1" aria-hidden="true" src="https://open.spotify.com/embed/playlist/0IBl3vR4bdr9sJYVJAM65g?theme=0" width="100%" height="152" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"></iframe>
 </aside>

@@ -1,0 +1,9 @@
+.mail-page{color-scheme:dark;margin:0;min-height:100dvh;display:grid;place-items:center;padding:1rem;font:16px/1.5 system-ui;color:#f9ecd4;background:radial-gradient(ellipse at 50% 20%,#193049,#080e1a 72%)}
+.mail-card{box-sizing:border-box;width:min(100%,32rem);padding:clamp(1.2rem,5vw,2.4rem);background:#101b2a;border:1px solid #977b53;border-radius:1rem}
+.mail-card h1{line-height:1.13;margin:.3em 0;font-size:clamp(2rem,7vw,3rem)}
+.mail-emblem{font-size:2rem;color:#ffe1a3}
+.mail-card label,.mail-card button{display:block;margin-top:.85rem}
+.mail-card small{color:#c6bbac}
+.mail-card input,.mail-card textarea{box-sizing:border-box;width:100%;margin-top:.25rem;padding:.65rem;background:#080e1a;color:inherit;border:1px solid #a48d6e;border-radius:.4rem;font:inherit}
+.mail-card button{background:#ffdfa1;color:#232016;border:0;border-radius:.4rem;padding:.65rem 1rem;font:inherit;font-weight:700;cursor:pointer}
+#mailStatus:empty{display:none}
