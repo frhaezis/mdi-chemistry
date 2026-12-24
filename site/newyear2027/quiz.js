@@ -59,7 +59,7 @@ function acceptControl(next){
  const previous=state;
  state=next.state;
  if(!host)window.holidayRadio?.apply(state,previous);
- else updateHostRadio(state);
+ else updateHostRadio(state,previous);
  if(previous.current!==state.current||state.reveal||state.phase==='earth')audio.pause();
  if(state.phase==='earth')scrollOpened=false;
  if(!host&&state.ride!==previous.ride&&state.ride&&!state.finale){
@@ -95,20 +95,28 @@ async function syncControl(){
  }catch(error){if(host&&version<0)finaleStatus.textContent=error.message||'Нет связи с экраном.';}
  finally{syncing=false;}
 }
-async function commit(update){
+async function commit(update,retryConflict=false){
  if(writing)return false;
  if(version<0){await syncControl();if(version<0)return false;}
  if(writing)return false;
  writing=true;
  try{
-  const response=await fetch(controlEndpoint,{
-   method:'POST',headers:{...remoteHeaders,'Content-Type':'application/json'},
-   body:JSON.stringify({version,update})
-  });
-  const result=await response.json();
-  acceptControl(result);
-  if(!response.ok)throw new Error(result.error||'Команда изменилась. Повторите действие.');
-  return true;
+  for(let attempt=0;;attempt++){
+   const response=await fetch(controlEndpoint,{
+    method:'POST',headers:{...remoteHeaders,'Content-Type':'application/json'},
+    body:JSON.stringify({version,update})
+   });
+   const result=await response.json();
+   acceptControl(result);
+   if(response.ok)return true;
+   if(response.status!==409||!retryConflict||attempt>=2)
+    throw new Error(result.error||'Команда изменилась. Повторите действие.');
+   if(!result.state){
+    const latest=await fetch(controlEndpoint,{headers:remoteHeaders});
+    if(!latest.ok)throw new Error('Нет связи с экраном.');
+    acceptControl(await latest.json());
+   }
+  }
  }catch(error){
   if(host)finaleStatus.textContent=error.message||'Команда не отправилась.';
   return false;
@@ -159,7 +167,7 @@ async function mailbox(method='GET'){
 }
 finaleStart.hidden=!host;
 let hostVolume,hostTrack,hostToggle,hostNext,hostLists,hostRadioSnapshot;
-function updateHostRadio(current){
+function updateHostRadio(current,previous){
  if(!hostTrack)return;
  const decks=current.radioDecks;
  const active=decks?.find(deck=>deck.active>=0);
@@ -167,7 +175,7 @@ function updateHostRadio(current){
  hostToggle.textContent=active?.playing?'Пауза':'Играть';
  hostToggle.disabled=!decks?.some(deck=>deck.loaded);
  hostNext.disabled=!active;
- if(!hostVolume.matches(':active'))hostVolume.value=current.radioVolume??100;
+ if(current.radioVolume!==previous.radioVolume&&!hostVolume.matches(':active'))hostVolume.value=current.radioVolume??100;
  if(JSON.stringify(decks)===hostRadioSnapshot)return;
  hostRadioSnapshot=JSON.stringify(decks);
  hostLists.forEach((select,index)=>{
@@ -212,7 +220,7 @@ if(host){
  const volumeLabel=element(settings,'label','Громкость радио');
  hostVolume=element(volumeLabel,'input');
  Object.assign(hostVolume,{type:'range',min:0,max:100,value:100});
- hostVolume.onchange=()=>commit({radioVolume:hostVolume.valueAsNumber});
+ hostVolume.onchange=()=>commit({radioVolume:hostVolume.valueAsNumber},true);
  hostLists=['Русские песни','Английские песни'].map((name,deck)=>{
   const label=element(settings,'label',name);
   const select=element(label,'select');
@@ -222,7 +230,7 @@ if(host){
  });
  element(settings,'p','Выберите файлы и один раз запустите радио на ноутбуке.');
  function sendRadio(action,fields){
-  return commit({radioCommand:{id:Date.now(),action,...fields}});
+  return commit({radioCommand:{id:Date.now(),action,...fields}},true);
  }
  hostToggle=button(dock,'Играть',()=>sendRadio(state.radioDecks?.some(deck=>deck.playing)?'pause':'play'),true);
  hostNext=button(dock,'Следующий',()=>sendRadio('next'),true);
