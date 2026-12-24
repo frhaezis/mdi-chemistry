@@ -282,7 +282,8 @@ export function membraneSystem(ui,parent,path,step,jump){
  }
  function oxygenAnchor(){
   const origin=V(xOf('ps2')+.68,1.85,.98).applyQuaternion(parent.quaternion);
-  return s.instance({origin,ratio:.018,rotation:parent.quaternion,radius:1.55});
+  const {x,y,field}=s.instance({origin,ratio:.018,rotation:parent.quaternion,radius:1.55});
+  return {x,y,field};
  }
  function plastoquinolAnchor(){
   const origin=(plastoquinol??V(-2.01,-.14,.91)).clone().applyQuaternion(parent.quaternion);
