@@ -447,6 +447,7 @@ function frame(t){
   if(!paused)now+=dt;
   const old=p;
   const turning=updateCamera(dt);
+  const holidayOrbit=window.earthHolidayOrbit?.(t);
   const limit=Math.min(sceneLimit(),passageLimit());
   if(turning||p>=limit&&goal>p){ /* Preserve pending input until the camera and textures are ready. */ }
   else if(reduced&&!grab){
@@ -468,7 +469,7 @@ function frame(t){
    }
   }
   if(p>old)p=Math.min(p,limit);
-  moving=p!==old||turning||grab?.mode==="rotate"||grab?.mode==="pinch";
+  moving=p!==old||turning||holidayOrbit||grab?.mode==="rotate"||grab?.mode==="pinch";
   if(old>0&&p===0&&goal===0&&!interrupted&&!(grab?.mode==='pinch'&&fingers.size===2))deselect();
   if(p<=1&&goal<=1)side=0;
   const drift=!paused&&p>2&&side!==1&&t-lastPaint>65&&suspension.sample(placeId());

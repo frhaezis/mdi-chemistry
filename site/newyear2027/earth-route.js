@@ -5,6 +5,23 @@
  let arrived=false;
  let resume=false;
  window.earthHolidayQuiz=()=>{if(arrived)report('ny-scroll');};
+ let orbitStart;
+ let lastOrbitPaint=0;
+ window.earthHolidayOrbit=time=>{
+  if(busy||arrived||target||!inSpace()||reduced||paused||document.getElementById('loading'))return false;
+  if(orbitStart===undefined){orbitStart=time;report('ny-orbit-start');}
+  if(time-lastOrbitPaint<33)return false;
+  lastOrbitPaint=time;
+  const phase=((time-orbitStart)%19000)/19000;
+  const approach=S(0,.35,phase);
+  const retreat=S(.63,1,phase);
+  const angle=approach*(1-retreat);
+  cam.lon=wrap(58+59*angle);
+  cam.lat=9+11*angle;
+  cam.zoom=cam.dest=.24*(1-angle);
+  return true;
+ };
+
  function report(type){parent.postMessage({type},location.origin);}
  function until(condition,limit=150000){
   return new Promise((resolve,reject)=>{

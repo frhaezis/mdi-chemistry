@@ -40,3 +40,8 @@ body.projector:not(.playing) .intro h1{font-size:clamp(1.7rem,5vw,4.6rem);color:
 #radioTrack{font-size:.78rem;color:#d9c8a9;margin:.55rem 0 0;overflow-wrap:anywhere}
 body.projector:not(.playing) .intro h1,.finale-greeting{white-space:nowrap;font-size:clamp(.85rem,5.1vw,4.6rem)}
 body.projector:not(.playing) .intro{width:98vw;max-width:none;bottom:15vh}
+
+body.projector:not(.playing) .intro h1{animation:none}
+body.projector.orbit-running:not(.playing) .intro h1{animation:orbit-greeting 19s ease-in-out infinite both}
+@keyframes orbit-greeting{0%,19%,100%{opacity:0;transform:translateY(.48em)}34%,62%{opacity:1;transform:none}78%{opacity:0;transform:translateY(-.2em)}}
+@media(prefers-reduced-motion:reduce){body.projector.orbit-running:not(.playing) .intro h1{animation:none}}

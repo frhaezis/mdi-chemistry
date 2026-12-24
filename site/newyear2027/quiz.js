@@ -252,6 +252,7 @@ function render(){
 }
 addEventListener('message',e=>{
  if(e.origin!==location.origin||e.source!==earth.contentWindow)return;
+ if(e.data?.type==='ny-orbit-start'){document.body.classList.add('orbit-running');return;}
  if(e.data?.type==='ny-orbit'&&state.finale){finaleOrbit=true;showLetter();return;}
  if(e.data?.type==='ny-scroll'&&reached){
   scrollOpened=true;
