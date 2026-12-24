@@ -82,12 +82,7 @@
  for(const [index,deck] of decks.entries()){
   chapters(deck);
   deck.select.onchange=()=>{
-   if(!deck.url||deck.select.value==='')return;
-   if(ended)decks.forEach(item=>item.index=0);
-   deck.index=Number(deck.select.value);
-   side=index;
-   ended=false;
-   start();
+   if(deck.select.value!=='')selectTrack(index,Number(deck.select.value));
   };
   fileInput(deck,'Выбрать аудиофайл','audio/*',(file,label)=>{
    if(deck.url)URL.revokeObjectURL(deck.url);
@@ -105,6 +100,15 @@
     reset();
    }catch(error){status.textContent=error.message;}
   });
+ }
+ function selectTrack(index,trackIndex){
+  const deck=decks[index],track=deck?.tracks[trackIndex];
+  if(!deck?.url||!track||track.time>=(deck.duration??Infinity))return;
+  if(ended)decks.forEach(item=>item.index=0);
+  deck.index=trackIndex;
+  side=index;
+  ended=false;
+  start();
  }
  function start(){
   const deck=decks[side];
@@ -154,6 +158,12 @@
  next.onclick=advance;
  let connected=false;
  window.holidayRadio={
+  snapshot:()=>decks.map((deck,i)=>{
+   const tracks=deck.tracks.filter(track=>track.time<(deck.duration??Infinity)).slice(0,100);
+   const active=started&&!ended&&i===side&&deck.index<tracks.length?deck.index:-1;
+   return {loaded:!!deck.url,playing:active>=0&&!audio.paused,active,
+    tracks:tracks.map(track=>(track.stamp+' · '+track.title).slice(0,140))};
+  }),
   apply(state,previous){
    if(state.radioVolume!==previous.radioVolume&&state.radioVolume!==undefined){
     volume.value=state.radioVolume;
@@ -161,7 +171,8 @@
    }
    const command=state.radioCommand;
    if(connected&&command&&command.id!==previous.radioCommand?.id){
-    if(command.action==='pause')audio.pause();
+    if(command.action==='select')selectTrack(command.deck,command.track);
+    else if(command.action==='pause')audio.pause();
     else if(command.action==='play'&&!play.disabled&&audio.paused)play.click();
     else if(command.action==='next'&&!next.disabled)next.click();
    }

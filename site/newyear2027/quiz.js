@@ -59,7 +59,7 @@ function acceptControl(next){
  const previous=state;
  state=next.state;
  if(!host)window.holidayRadio?.apply(state,previous);
- else if(hostVolume&&!hostVolume.matches(':active'))hostVolume.value=state.radioVolume??100;
+ else updateHostRadio(state);
  if(previous.current!==state.current||state.reveal||state.phase==='earth')audio.pause();
  if(state.phase==='earth')scrollOpened=false;
  if(!host&&state.ride!==previous.ride&&state.ride&&!state.finale){
@@ -80,7 +80,8 @@ function acceptControl(next){
  if(host&&state.flightError!==previous.flightError&&state.flightError>=state.ride)
   finaleStatus.textContent='Маршрут остановился. Повторите перелёт или откройте пластохинол напрямую.';
 
- render();
+ if(Object.keys(state).some(key=>!['radioCommand','radioVolume','radioDecks'].includes(key)&&
+  JSON.stringify(state[key])!==JSON.stringify(previous[key])))render();
  const clip=state.current!==previous.current&&state.current!==null&&!state.reveal&&window.quizQuestions[state.current]?.[2];
  if(clip&&(!host&&scrollOpened||host&&clips.has(clip)))play(clip);
 }
@@ -157,51 +158,74 @@ async function mailbox(method='GET'){
  return result;
 }
 finaleStart.hidden=!host;
-let hostVolume;
+let hostVolume,hostTrack,hostToggle,hostNext,hostLists,hostRadioSnapshot;
+function updateHostRadio(current){
+ if(!hostTrack)return;
+ const decks=current.radioDecks;
+ const active=decks?.find(deck=>deck.active>=0);
+ hostTrack.textContent=active?.tracks[active.active]??'Радио';
+ hostToggle.textContent=active?.playing?'Пауза':'Играть';
+ hostToggle.disabled=!decks?.some(deck=>deck.loaded);
+ hostNext.disabled=!active;
+ if(!hostVolume.matches(':active'))hostVolume.value=current.radioVolume??100;
+ if(JSON.stringify(decks)===hostRadioSnapshot)return;
+ hostRadioSnapshot=JSON.stringify(decks);
+ hostLists.forEach((select,index)=>{
+  const deck=decks?.[index];
+  select.replaceChildren(new Option('Выбрать трек',''),...(deck?.tracks??[]).map((title,i)=>new Option(title,String(i))));
+  select.disabled=!deck?.loaded;
+  select.value=String(deck?.active??-1);
+  if(select.selectedIndex<0)select.selectedIndex=0;
+ });
+}
 if(host){
  const nav=document.querySelector('nav');
  nav.before(stage,controls);
- const menu=element(nav,'div',undefined,'host-console');
- const tabs=element(menu,'div',undefined,'host-tabs');
- const route=element(menu,'section',undefined,'host-section');
- const contest=element(menu,'section',undefined,'host-section');
- const radioTools=element(menu,'section',undefined,'host-section');
- const tabsByName=new Map();
- function selectTab(name){
-  for(const [key,tab] of tabsByName)tab.setAttribute('aria-pressed',String(key===name));
-  route.hidden=contest.hidden=name!=='Своя игра';
-  radioTools.hidden=name!=='Радио';
-  finaleStart.hidden=name!=='Письма';
- }
- for(const name of ['Своя игра','Письма','Радио']){
-  tabsByName.set(name,button(tabs,name,()=>selectTab(name)));
- }
- element(route,'h2','К клетке');
- element(contest,'h2','К конкурсу');
- for(const [destination,label,group] of [
-  ['orbit','На орбиту',route],['flight','Запустить перелёт к хлоропласту',route],
-  ['molecule','К пластохинолу',route],['quiz','Открыть квиз',contest]
- ]){
+ const menu=element(nav,'section',undefined,'host-console');
+ const contest=element(menu,'section',undefined,'host-contest-row');
+ element(contest,'h2','1. Своя игра');
+ const route=element(contest,'div',undefined,'host-contest-actions');
+ function move(destination,label,group){
   button(group,label,async()=>{
    const update={ride:Date.now(),destination,finale:0,
     phase:destination==='quiz'?(state.warm===5?'board':'warm'):'earth'};
    if(await commit(update))finaleStatus.textContent='Команда отправлена на экран зала.';
   });
  }
- button(contest,'Сбросить квиз',async()=>{
+ move('flight','К растительной клетке',route);
+ move('quiz','Начать квиз',route);
+ const options=element(menu,'details',undefined,'host-options');
+ element(options,'summary','Другие команды');
+ const extra=element(options,'div',undefined,'host-contest-actions');
+ move('orbit','На орбиту',extra);
+ move('molecule','К пластохинолу',extra);
+ extra.append(finaleStart);
+ button(extra,'Сбросить квиз',async()=>{
   if(!confirm('Сбросить разминку, сыгранные вопросы и выданные ФК? Письма сохранятся.'))return;
   if(await commit({...initial(),ride:Date.now(),destination:'orbit',finale:0,flightError:0}))
    finaleStatus.textContent='Квиз сброшен. Экран зала возвращён на орбиту.';
  });
- for(const [action,label] of [['play','Играть'],['pause','Пауза'],['next','Следующий трек']]){
-  button(radioTools,label,()=>commit({radioCommand:{id:Date.now(),action}}));
- }
- const volumeLabel=element(radioTools,'label','Громкость радио');
+ const dock=element(document.body,'section',undefined,'host-radio-dock');
+ const details=element(dock,'details',undefined,'host-radio-details');
+ hostTrack=element(details,'summary','Радио');
+ const settings=element(details,'div',undefined,'host-radio-settings');
+ const volumeLabel=element(settings,'label','Громкость радио');
  hostVolume=element(volumeLabel,'input');
  Object.assign(hostVolume,{type:'range',min:0,max:100,value:100});
  hostVolume.onchange=()=>commit({radioVolume:hostVolume.valueAsNumber});
- element(radioTools,'p','Выберите файлы и один раз запустите радио на ноутбуке.');
- selectTab('Своя игра');
+ hostLists=['Русские песни','Английские песни'].map((name,deck)=>{
+  const label=element(settings,'label',name);
+  const select=element(label,'select');
+  select.disabled=true;
+  select.onchange=()=>{if(select.value!=='')sendRadio('select',{deck,track:Number(select.value)});};
+  return select;
+ });
+ element(settings,'p','Выберите файлы и один раз запустите радио на ноутбуке.');
+ function sendRadio(action,fields){
+  return commit({radioCommand:{id:Date.now(),action,...fields}});
+ }
+ hostToggle=button(dock,'Играть',()=>sendRadio(state.radioDecks?.some(deck=>deck.playing)?'pause':'play'),true);
+ hostNext=button(dock,'Следующий',()=>sendRadio('next'),true);
 }
 
 finaleStart.onclick=async()=>{
@@ -347,4 +371,9 @@ addEventListener('message',e=>{
 render();
 
 syncControl();
-setInterval(syncControl,host?1500:700);
+setInterval(async()=>{
+ await syncControl();
+ if(host||version<0||writing)return;
+ const decks=window.holidayRadio?.snapshot();
+ if(decks&&JSON.stringify(decks)!==JSON.stringify(state.radioDecks))await commit({radioDecks:decks});
+},host?1500:700);

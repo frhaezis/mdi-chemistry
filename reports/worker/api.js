@@ -47,22 +47,27 @@ async function holidayControl(request,env,url){
   if(request.method!=='POST')return fail('Метод недоступен.',405);
   if(request.headers.get('origin')!==url.origin)return fail('Запрос с другого сайта отклонён.',403);
   const raw=await request.text();
-  if(raw.length>2500)return fail('Команда слишком длинная.',413);
+  if(raw.length>40000)return fail('Команда слишком длинная.',413);
   let input;
   try{input=JSON.parse(raw)}catch{return fail('Неверная команда.',400)}
   if(input?.version!==old.version)return json(old,409);
   const update=input.update;
   if(!update||typeof update!=='object'||Array.isArray(update))return fail('Неверная команда.',400);
-  if(!host&&!viewer?.teacher&&Object.keys(update).some(key=>key!=='flightError'))
+  if(!host&&!viewer?.teacher&&Object.keys(update).some(key=>key!=='flightError'&&key!=='radioDecks'))
     return fail('Команда доступна ведущему.',403);
   const state={...old.state,...update};
   if(!['earth','warm','board'].includes(state.phase)||!Number.isInteger(state.warm)||state.warm<0||state.warm>5||
     (state.phase==='warm'&&state.warm>=5)||!(state.current===null||Number.isInteger(state.current)&&state.current>=5&&state.current<=29)||
     typeof state.reveal!=='boolean'||!Array.isArray(state.used)||state.used.length>25||!state.used.every(i=>Number.isInteger(i)&&i>=5&&i<=29)||
     !Number.isInteger(state.awarded)||state.awarded<0||state.awarded>7500||
-    !Object.keys(update).every(k=>['phase','warm','current','reveal','used','awarded','ride','finale','flightError','destination','radioCommand','radioVolume'].includes(k))||
+    !Object.keys(update).every(k=>['phase','warm','current','reveal','used','awarded','ride','finale','flightError','destination','radioCommand','radioVolume','radioDecks'].includes(k))||
     (state.destination!==undefined&&!['orbit','flight','molecule','quiz'].includes(state.destination))||
-    (state.radioCommand!==undefined&&(!Number.isSafeInteger(state.radioCommand?.id)||!['play','pause','next'].includes(state.radioCommand.action)))||
+    (state.radioCommand!==undefined&&(!Number.isSafeInteger(state.radioCommand?.id)||!['play','pause','next','select'].includes(state.radioCommand.action)||
+      (state.radioCommand.action==='select'&&(![0,1].includes(state.radioCommand.deck)||!Number.isInteger(state.radioCommand.track)||state.radioCommand.track<0||state.radioCommand.track>=100))))||
+    (state.radioDecks!==undefined&&(!Array.isArray(state.radioDecks)||state.radioDecks.length!==2||state.radioDecks.some(deck=>
+      !deck||typeof deck.loaded!=='boolean'||typeof deck.playing!=='boolean'||!Number.isInteger(deck.active)||deck.active< -1||
+      !Array.isArray(deck.tracks)||deck.tracks.length>100||deck.active>=deck.tracks.length||
+      deck.tracks.some(track=>typeof track!=='string'||track.length>140))))||
     (state.radioVolume!==undefined&&(!Number.isInteger(state.radioVolume)||state.radioVolume<0||state.radioVolume>100))||
     ['ride','finale','flightError'].some(k=>state[k]!==undefined&&!Number.isSafeInteger(state[k])))
     return fail('Неверное состояние квиза.',400);
