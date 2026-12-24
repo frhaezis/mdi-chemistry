@@ -45,7 +45,7 @@ export function createView(ui){
   &&pathways.get('light').steps[ui.state.step]?.key==='b6f'
    ?bonds.findIndex(([a,b])=>(a===0&&b===46)||(a===46&&b===0))
    : -1;
- let holidayScroll;
+ let glowingBond;
 
  const sugar=sugars.indexOf(m.id);
  let aligned=false;
@@ -132,7 +132,7 @@ export function createView(ui){
    for(let j=0;j<n;j++){
     const offset=side[i].clone().multiplyScalar((2*j+1-n)*shift*2/n);
     const start=p[a].clone().add(offset),end=p[b].clone().add(offset),mid=middle.clone().add(offset);
-    const color=u=>i===current?tint:dim?0x485675:i===junction?.bridge?0x82eed3:new T.Color(hue[atoms[u][0]]).lerp(new T.Color(0xd0dcef),.47);
+    const color=u=>!dim&&i===holidayBond?0xffc45d:i===current?tint:dim?0x485675:i===junction?.bridge?0x82eed3:new T.Color(hue[atoms[u][0]]).lerp(new T.Color(0xd0dcef),.47);
     (dim?context:buffer).rod(start,mid,thickness,color(a),{bond:i});
     (dim?context:buffer).rod(end,mid,thickness,color(b),{bond:i})
    }
@@ -140,7 +140,12 @@ export function createView(ui){
   context.end();buffer.end();s.redraw()
  }
  function marks(){
-  tags=[];holidayScroll=undefined;ui.labels.replaceChildren();
+  tags=[];glowingBond=undefined;ui.labels.replaceChildren();
+  if(holidayBond>=0&&!filling&&(current==null||current===holidayBond)){
+   glowingBond=btn('',window.earthHolidayQuiz,'holiday-bond','Открыть свиток квиза');
+   glowingBond.setAttribute('aria-label','Открыть свиток квиза');
+   ui.labels.append(glowingBond);
+  }
   atoms.forEach(([symbol,q],i)=>{
    if(hidden(i)||!signs||filling||aligned&&!highlighted.has(i))return;
    if(current!=null&&!bonds[current].slice(0,2).includes(i))return;
@@ -154,12 +159,6 @@ export function createView(ui){
   if(current!=null){
    const note=el('span','measure-tag',length(current));
    ui.labels.append(note);tags.push({a:note,i:-1})
-   if(current===holidayBond){
-    holidayScroll=btn('📜',window.earthHolidayQuiz,'enzyme-pin holiday-scroll','Открыть свиток квиза');
-    holidayScroll.setAttribute('aria-label','Открыть свиток квиза');
-    holidayScroll.style.cssText='pointer-events:auto;color:#fff4d8;background:#4b331f;border:1px solid #f1cf81;padding:.45rem .6rem';
-    ui.labels.append(holidayScroll);
-   }
   }
  }
  function label(){
@@ -179,7 +178,14 @@ export function createView(ui){
    placeMarker(s,p[i],a,{bleed:-9});
    if(!a.hidden)avoid.push(pos)
   }
-  if(holidayScroll)placeMarker(s,center(holidayBond),holidayScroll,{y:30,bleed:-16});
+  if(glowingBond){
+   const [a,b]=bonds[holidayBond].map(i=>s.project(p[i]));
+   const dx=b.x-a.x,dy=b.y-a.y;
+   const x=(a.x+b.x)*.5,y=(a.y+b.y)*.5;
+   glowingBond.hidden=a.z>=1||b.z>=1||x<0||y<0||x>s.rect.w||y>s.rect.h;
+   glowingBond.style.width=Math.max(26,Math.hypot(dx,dy)*.82)+'px';
+   glowingBond.style.transform='translate('+x+'px,'+y+'px) translate(-50%,-50%) rotate('+Math.atan2(dy,dx)+'rad)';
+  }
   ui.memory.moleculePose={key:m.id,q:s.group.quaternion.clone()}
  }
  function related(){
@@ -302,7 +308,7 @@ export function createView(ui){
     tools.append(mark(btn('Объём',()=>{filling=!filling;bounds();ui.refresh()}),filling))
    }
    if(!filling&&!aligned)tools.append(mark(btn('Символы',()=>{signs=!signs;ui.refresh()}),signs));
-   const instruction=holidayBond>=0&&current==null?'Вращайте молекулу и выбирайте связи на модели':
+   const instruction=holidayBond>=0&&current==null?'Вращайте молекулу и нажмите на светящуюся связь':
     current==null?'Выберите атом или связь на модели':'Вращайте связь для осмотра';
    foot.append(el('span','',instruction))
   }else{

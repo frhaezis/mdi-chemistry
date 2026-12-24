@@ -33,3 +33,59 @@ body.playing main{animation:unfold .25s ease-out;border-radius:1rem}
 #radio .radio-actions button{margin:0}
 #radioTrack{font-size:.78rem;color:#d9c8a9;margin:.55rem 0 0;overflow-wrap:anywhere}
 .finale-greeting{white-space:nowrap;font-size:clamp(.85rem,5.1vw,4.6rem)}
+
+.projector.contest-open {
+ min-height:100dvh;display:grid;align-items:center;
+ padding:clamp(3.8rem,9vh,7rem) clamp(1.05rem,5vw,5rem);
+}
+.projector.contest-open::before {
+ content:'';position:fixed;inset:0;background:radial-gradient(ellipse at center,#11192366,#030711d9);
+}
+body.projector .contest-scroll {
+ --ink:#382418;
+ --edge:#795130;
+ width:min(100%,1080px);max-width:none;isolation:isolate;
+ padding:clamp(2rem,5vw,4.2rem) clamp(.9rem,5vw,4.1rem);color:var(--ink);
+ background:
+  radial-gradient(ellipse at 42% 32%,#fff5dc 10%,#f0d7a8aa 69%,#ac754988),
+  repeating-linear-gradient(86deg,#c59b6d30 0 1px,#eed5aa 1px 5px);
+ border-radius:.4rem;border:1px solid #f3d9a1;
+ box-shadow:inset 0 0 3rem #97603375,0 20px 65px #000b;
+ animation:none;
+}
+.contest-scroll::before,.contest-scroll::after {
+ content:'';position:absolute;left:-.65rem;right:-.65rem;height:1.55rem;pointer-events:none;
+ border-radius:.45rem;
+ background:
+  linear-gradient(90deg,#50321f 0 2%,#56382200 2% 98%,#50321f 98%),
+  linear-gradient(#ac7950,#f6dcaa 31%,#c59156 62%,#7d4d2e);
+ box-shadow:0 3px 6px #40281258;
+}
+.contest-scroll::before {top:-.48rem}
+.contest-scroll::after {bottom:-.48rem}
+body.projector .contest-intro {
+ width:min(100%,700px);animation:open-contest-scroll .8s cubic-bezier(.22,.74,.24,1) both;
+}
+@keyframes open-contest-scroll {
+ from {clip-path:inset(47% -1rem 47%);transform:scale(.94);opacity:0}
+ to {clip-path:inset(-2rem -1rem);transform:none;opacity:1}
+}
+.contest-scroll h1,.contest-scroll h2 {font-family:Georgia,serif;text-wrap:balance}
+.contest-scroll h1 {
+ margin:0 auto .65em;padding-bottom:.38em;border-bottom:1px solid #89613c70;
+ font-size:clamp(1.4rem,4vw,3rem);
+}
+.contest-intro h1 {font-size:clamp(2.6rem,8vw,5.6rem);color:#5d241c}
+.contest-scroll h2 {font-size:clamp(1.18rem,3vw,2.4rem);margin:.65em 0}
+.contest-scroll .snow {color:#755138;animation:none}
+.contest-scroll .answer {color:#512519}
+.contest-scroll .status {color:#5f452d}
+.contest-scroll button {
+ background:#5d3025;color:#fff4d8;border-color:#774c35;border-radius:.32rem;
+}
+.contest-scroll button:is(:hover,:focus-visible) {background:#793d2b;color:white;outline-offset:3px}
+.contest-scroll .board strong {min-height:3em;font-size:clamp(.65rem,1.9vw,1.2rem)}
+.contest-scroll .board button {font-variant-numeric:tabular-nums}
+.contest-scroll footer {margin:.8rem 0 0}
+.contest-scroll footer:empty {display:none}
+@media(prefers-reduced-motion:reduce){body.projector .contest-intro{animation:none}}

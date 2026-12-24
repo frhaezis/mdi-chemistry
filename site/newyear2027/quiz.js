@@ -24,6 +24,7 @@ let writing=false;
 let syncing=false;
 let reached=false;
 let scrollOpened=false;
+let scrollIntro=false;
 let travelling=false;
 function requestRide(){earth.contentWindow?.postMessage({type:'ny-ride'},location.origin);}
 earth.addEventListener('load',()=>{if(travelling)requestRide();});
@@ -179,7 +180,8 @@ function renderFinale(){
  stage.replaceChildren();
  stage.className='finale';
  controls.replaceChildren();
- document.body.classList.remove('playing','at-chloroplast');
+ scrollIntro=false;
+ document.body.classList.remove('playing','at-chloroplast','contest-open');
  document.body.classList.add('in-finale');
  earth.src='../physics/earth/scene.html?newyear=1&finale='+finaleView;
  earth.hidden=false;
@@ -202,23 +204,38 @@ function render(){
  if(state.finale&&!host){renderFinale();return;}
 
  stage.replaceChildren();controls.replaceChildren();
- const playing=state.phase!=='earth'&&(host||scrollOpened);
+ const playing=!scrollIntro&&state.phase!=='earth'&&(host||scrollOpened);
+ const scrollVisible=!host&&(scrollIntro||playing);
+ document.body.classList.toggle('contest-open',scrollVisible);
  document.body.classList.toggle('playing',playing);
- document.body.classList.toggle('at-chloroplast',reached&&!playing);
- earth.inert=playing||!reached;
- earth.contentWindow?.postMessage({type:'ny-pause',active:playing},location.origin);
+ document.body.classList.toggle('at-chloroplast',reached&&!playing&&!scrollIntro);
+ earth.inert=playing||scrollIntro||!reached;
+ earth.contentWindow?.postMessage({type:'ny-pause',active:playing||scrollIntro},location.origin);
+ stage.className=scrollVisible?'contest-scroll':'';
+ if(!scrollVisible)stage.after(controls);
+ if(scrollIntro){
+  stage.classList.add('contest-intro');
+  element(stage,'h1','Своя игра');
+  stage.append(controls);
+  button(controls,'Начать квиз',async()=>{
+   if(writing)return;
+   if(state.phase!=='earth'||await commit({phase:state.warm===5?'board':'warm'})){
+    scrollIntro=false;
+    scrollOpened=true;
+    render();
+   }
+  });
+  return;
+ }
  if(!playing){
   if(host){element(stage,'h1','Квиз · Пульт');button(stage,'Запустить перелёт к хлоропласту',async()=>{if(await commit({ride:Date.now()}))finaleStatus.textContent='Команда отправлена на экран зала.';});contentControls(stage);return;}
   if(!earth.src)earth.src='../physics/earth/scene.html?newyear=1';
   earth.hidden=false;
-  stage.className='';
-
   return;
  }
- stage.className='';
  if(!host&&!earth.src){earth.src='../physics/earth/scene.html?newyear=1';earth.hidden=false;}
  if(state.phase==='board'&&state.current===null){
-  element(stage,'h1','Новогодний квиз');
+  element(stage,'h1','Своя игра');
   const grid=element(stage,'div',undefined,'board');
   for(const name of categories)element(grid,'strong',name);
   for(let row=0;row<5;row++)for(let col=0;col<5;col++){
@@ -246,14 +263,16 @@ function render(){
    button(controls,'Без награды · к полю',()=>advance());
   }
  }
+ if(scrollVisible)stage.append(controls);
  if(host){contentControls(stage);button(controls,'К тилакоиду',()=>commit({phase:'earth'}));}
 }
 addEventListener('message',e=>{
  if(e.origin!==location.origin||e.source!==earth.contentWindow)return;
  if(e.data?.type==='ny-orbit'&&state.finale){finaleOrbit=true;showLetter();return;}
  if(e.data?.type==='ny-scroll'&&reached){
-  scrollOpened=true;
-  commit({phase:state.warm===5?'board':'warm'});
+  scrollIntro=true;
+  render();
+  controls.querySelector('button')?.focus();
  }
  if(e.data?.type==='ny-arrived'){reached=true;travelling=false;render();}
  if(e.data?.type==='ny-failed'){travelling=false;render();commit({flightError:Date.now()});}
