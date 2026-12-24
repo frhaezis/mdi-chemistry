@@ -26,6 +26,7 @@ let reached=false;
 let scrollOpened=false;
 let scrollIntro=false;
 let travelling=false;
+let rehearsing=false;
 function requestRide(){earth.contentWindow?.postMessage({type:'ny-ride',destination:state.destination},location.origin);}
 earth.addEventListener('load',()=>{if(travelling)requestRide();});
 let recording;
@@ -63,6 +64,7 @@ function acceptControl(next){
  if(previous.current!==state.current||state.reveal||state.phase==='earth')audio.pause();
  if(state.phase==='earth')scrollOpened=false;
  if(!host&&state.ride!==previous.ride&&state.ride&&!state.finale){
+  rehearsing=false;
   const destination=state.destination??'flight';
   const resetScene=travelling||previous.finale||!earth.src;
   reached=false;
@@ -205,8 +207,23 @@ if(host){
    if(await commit(update))finaleStatus.textContent='Команда отправлена на экран зала.';
   });
  }
+ const preview=element(document.body,'dialog',undefined,'quiz-preview');
+ preview.setAttribute('aria-label','Просмотр квиза');
+ const previewHeader=element(preview,'header');
+ element(previewHeader,'h2','Вопросы квиза');
+ button(previewHeader,'Закрыть',()=>preview.close());
+ ['Разминка',...categories].forEach((name,group)=>{
+  const section=element(preview,'details');
+  element(section,'summary',name);
+  for(const [index,[question,answer]] of window.quizQuestions.slice(group*5,group*5+5).entries()){
+   const item=element(section,'details',undefined,'preview-question');
+   element(item,'summary',(group?(index+1)*100+' ФК':index+1)+'. '+question);
+   element(item,'p',answer);
+  }
+ });
+ button(route,'Посмотреть квиз',()=>preview.showModal());
  move('flight','К растительной клетке',route);
- move('quiz','Начать квиз',route);
+ move('quiz','Начать или продолжить квиз',route);
  const planned=[
   ['Импровизированные доклады','К локации','Начать доклады'],
   ['Театральная импровизация','К локации','Начать сценки'],
@@ -318,6 +335,7 @@ function renderFinale(){
 }
 function render(){
  mailQr.hidden=host||!!state.finale||scrollOpened||reached||travelling;
+ if(!host)document.getElementById('offlineStar').hidden=mailQr.hidden;
  if(state.finale&&!host){renderFinale();return;}
 
  stage.replaceChildren();controls.replaceChildren();
@@ -386,6 +404,9 @@ function render(){
   }
  }
  if(scrollVisible)stage.append(controls);
+ if(host)button(controls,'Выйти на орбиту',()=>commit({
+  ride:Date.now(),destination:'orbit',phase:'earth',finale:0
+ }));
  if(host&&state.phase==='board'&&state.current>=10&&state.current<=14)contentControls(stage);
 }
 addEventListener('message',e=>{
@@ -397,8 +418,21 @@ addEventListener('message',e=>{
 
  }
  if(e.data?.type==='ny-arrived'&&travelling){reached=true;travelling=false;render();}
- if(e.data?.type==='ny-failed'&&travelling){travelling=false;render();commit({flightError:Date.now()});}
+ if(e.data?.type==='ny-failed'&&travelling){travelling=false;render();if(!rehearsing)commit({flightError:Date.now()});}
 });
+if(!host){
+ const star=document.getElementById('offlineStar');
+ star.hidden=false;
+ window.addEventListener('holiday-rehearsal',()=>{
+  rehearsing=true;
+  reached=false;
+  scrollOpened=scrollIntro=false;
+  travelling=true;
+  state={...state,phase:'earth',finale:0,destination:'flight'};
+  earth.src='../physics/earth/scene.html?newyear=1&ride='+Date.now();
+  render();
+ });
+}
 render();
 
 syncControl();

@@ -1,5 +1,6 @@
-import {readFile,mkdir,writeFile,readdir,copyFile,rm} from 'node:fs/promises';
+import {readFile,mkdir,writeFile,readdir,copyFile,rm,stat} from 'node:fs/promises';
 import {join,dirname,extname} from 'node:path';
+import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import {branches as physicsBranches} from '../site/physics-labs.js';
 import {cases as livingCases} from '../site/biology-oge-living.js';
@@ -12,11 +13,22 @@ const binaryTypes={'.bin':'application/octet-stream','.jpg':'image/jpeg','.webp'
 const pagesR2=process.argv.includes('--pages-r2');
 const pagesDir=pagesR2?'pages-r2':process.argv.includes('--pages')?'pages':null;
 const assets={};
+const offlineFiles=[];
+const offlineHash=createHash('sha256');
 async function walk(path,prefix=''){
   for(const x of await readdir(path,{withFileTypes:true})){
     if(x.isDirectory())await walk(join(path,x.name),prefix+'/'+x.name);
     else{
       const ext=extname(x.name),key=prefix+'/'+x.name;
+      const atlas=/^\/(?:physics\/earth|shared|engine)\//.test(key)||/^\/[^/]+\.(?:js|css)$/.test(key);
+      const holiday=/^\/newyear2027\/(?!mail(?:\.|\/))/.test(key);
+      if((atlas||holiday||key==='/newyear2027/mail-qr.svg')&&(types[ext]||binaryTypes[ext])&&(ext!=='.html'||['/newyear2027/index.html','/physics/earth/scene.html'].includes(key))){
+        const file=join(path,x.name);
+        offlineHash.update(key).update(await readFile(file));
+        const optional=/^\/physics\/earth\/(?:images|cosmos)\//.test(key)&&
+          !/^\/physics\/earth\/images\/(?:day\.jpg|night\.jpg|terrain\.jpg|klamath-|needle-|leaflet-forest|crowns\.|arms\.|fans\.|spurs\.|hills\.|woods\.|branch\.|atlas-4-)/.test(key);
+        offlineFiles.push({path:key==='/newyear2027/index.html'?'/newyear2027/':key,bytes:(await stat(file)).size,optional});
+      }
       // Serve the large Earth and space textures as Pages assets, outside the Worker bundle.
       if(pagesDir && (/^\/shared\/cells\/(?:cell-v2|cell-lod|mito-cell|mito-v2|golgi|er|nucleus|segmented)\.bin$/.test(key) || prefix==='/physics/earth/images' || prefix==='/physics/earth/cosmos') && binaryTypes[ext]){
         const target=join(dist,pagesDir,prefix);
@@ -35,6 +47,9 @@ if(pagesDir){
   for(const tree of ['physics','shared/cells'])await rm(join(dist,pagesDir,tree),{recursive:true,force:true});
 }
 await walk(site);
+assets['/newyear2027/offline-manifest.json']={type:types['.json'],body:JSON.stringify({
+  version:offlineHash.digest('hex').slice(0,16),files:offlineFiles
+})};
 const publicDomain=(await readFile(join(root,'pages-domain.txt'),'utf8')).trim();
 if(!/^[a-z0-9-]+(?:\.[a-z0-9-]+)+$/.test(publicDomain))throw Error("Invalid public domain");
 const about=assets['/about/index.html'];

@@ -189,3 +189,21 @@ body:not(.projector) #finaleStatus:not(:empty) {display:block;margin-top:.7rem}
 .host-contest-row h3 {margin:0;font:600 1rem system-ui}
 .host-contest-row button:disabled {background:#16222d;color:#b1bfca;border-color:#637684;opacity:.72}
 @media(max-width:620px){.host-contest-row{grid-template-columns:1fr;gap:.5rem}}
+
+#offlineStar {
+ position:fixed;z-index:5;left:1rem;top:calc(2rem + clamp(74px,10vw,128px) + 2.45rem);
+ padding:0;width:38px;height:38px;background:#0d1926b0;font-size:1.35rem;line-height:1;
+}
+.quiz-preview,.offline-dialog {
+ width:min(92vw,640px);max-height:85dvh;overflow:auto;
+ color:#f7ecdb;background:#122231;border:1px solid #6b8190;border-radius:.9rem;padding:1rem;
+}
+.quiz-preview::backdrop,.offline-dialog::backdrop {background:#04080dcc}
+.quiz-preview header {display:flex;align-items:center;justify-content:space-between;gap:.65rem}
+.quiz-preview h2,.offline-dialog h2 {font-size:1.35rem;margin:.5rem 0}
+.quiz-preview details {margin-top:.55rem;border-bottom:1px solid #415363;padding:.4rem 0}
+.quiz-preview summary {cursor:pointer;padding:.4rem 0}
+.quiz-preview .preview-question {margin-inline-start:.6rem;font-size:.95rem}
+.preview-question p {font-weight:600;color:#ffe0a0;margin:.35rem 0}
+.offline-dialog div {display:flex;flex-wrap:wrap;gap:.5rem}
+.offline-dialog progress {width:100%;margin-bottom:.75rem}
