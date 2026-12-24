@@ -2,7 +2,7 @@
 #radio{position:fixed;z-index:5;right:1rem;bottom:1rem;width:min(24rem,calc(100vw - 2rem));pointer-events:none}#radio button{pointer-events:auto;cursor:pointer;margin-left:auto;width:max-content;background:#132331;color:#ffe0a0;padding:.5rem .85rem;border:1px solid #d5ab64;border-radius:.65rem;display:block}#radio iframe{border:0;border-radius:.75rem;margin-top:.4rem;pointer-events:auto}#radio:not(.expanded) iframe{position:fixed;right:1rem;bottom:1rem;width:1px;height:1px;opacity:0;pointer-events:none;content-visibility:visible}
 .at-chloroplast #earth{pointer-events:auto}
 .at-chloroplast main:empty,.at-chloroplast footer:empty{pointer-events:none}
-body.playing::before{content:'';position:fixed;inset:0;background:#060b16e8}
+body.projector.playing::before{content:'';position:fixed;inset:0;background:#060b16e8}
 body.playing main{animation:unfold .25s ease-out;border-radius:1rem}
 
 #mailQr{position:fixed;left:1rem;bottom:1rem;z-index:5;display:grid;justify-items:center;gap:.3rem;background:#0c1624e8;padding:.55rem;border-radius:.65rem;font-size:.8rem;text-decoration:none}
