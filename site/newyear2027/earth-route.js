@@ -6,6 +6,7 @@
  let resume=false;
  window.earthHolidayQuiz=()=>{if(arrived)report('ny-scroll');};
  window.earthHolidayTalks=()=>{if(arrived)report('ny-talk-scroll');};
+ window.earthHolidaySkits=()=>{if(arrived)report('ny-skit-scroll');};
  function report(type){parent.postMessage({type},location.origin);}
  function until(condition,limit=150000){
   return new Promise((resolve,reject)=>{
@@ -197,10 +198,11 @@
     return;
    }
    const cyanobacteria=event.data.destination==='cyanobacteria';
-   const cell=cyanobacteria?'ocean':'forest';
+   const fungus=event.data.destination==='fungus';
+   const cell=fungus?'australia':cyanobacteria?'ocean':'forest';
    const part=cyanobacteria?'carboxysome':'chloroplast';
    await journey.visit({site:cell});
-   await until(()=>side===(cyanobacteria?-1:1)&&p>=1);
+   if(!fungus)await until(()=>side===(cyanobacteria?-1:1)&&p>=1);
    fly(routeMax());
    await until(()=>routeEnd());
    await until(()=>journey.active,15000);
@@ -210,6 +212,15 @@
    await hold(1050);
    await approach(2300);
    await hold(850);
+   if(fungus){
+    await hold(900);
+    lens()?.enter();
+    await until(()=>journey.microscope?.context().molecule==='fungal-luciferin',15000);
+    await hold(500);
+    arrived=true;
+    report('ny-arrived');
+    return;
+   }
    lens()?.enter();
    await until(()=>journey.microscope?.context().part===part&&lens(),15000);
    await hold(700);

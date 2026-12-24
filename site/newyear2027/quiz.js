@@ -40,6 +40,17 @@ const talks=[
  ['Секретная жизнь лаборатории на каникулах','1wB1ml6ojnKwXiMNdPq3oofO2lP_5Tisj'],
  ['Снеговики и проблема глобального потепления','1Qjob2riVjAvWrGUCg0J2NXdbaLE_pBWM']
 ];
+const skits=[
+ ['Дед Мороз на проходной','Дед Мороз пытается пройти через вахту с мешком без пропуска, накладной и списка подарков.','2–3'],
+ ['Лифт в 23:50','За десять минут до Нового года в лифте застряли человек с тазиком оливье, курьер с ёлкой и сосед, который «вышел на секунду вынести мусор».','3'],
+ ['29 декабря, 17:55','До закрытия года пять минут, у окна бухгалтерии сошлись трое с фразой «мне только подписать», а принтер зажевал последний бланк.','3–4'],
+ ['Маша навайбкодила наночастицы Даше.','','2–3'],
+ ['Последняя сетка мандаринов','31 декабря в магазине осталась последняя сетка мандаринов, и вокруг неё сошлись трое предельно вежливых интеллигентных людей.','3'],
+ ['Сухов начал моделировать матриксы опухолевых тканей.','','2–4'],
+ ['Вопрос за столом','31 декабря родственники за праздничным столом впервые попросили «ну объясни по-простому, чем ты там вообще занимаешься».','3–4'],
+ ['Время застыло, окно в 12-ой таки начало падать.','','2–4']
+];
+let skitIntro=false;
 let talkIntro=false;
 let slidesModule,slideLibrary;
 const loadSlides=()=>slidesModule??=import('./talk-slides.js').then(module=>slideLibrary=module);
@@ -78,11 +89,11 @@ function acceptControl(next){
   const destination=state.destination??'flight';
   const resetScene=travelling||previous.finale||!earth.src;
   reached=false;
-  scrollIntro=talkIntro=false;
+  scrollIntro=talkIntro=skitIntro=false;
   scrollOpened=destination==='quiz';
-  travelling=['flight','molecule','cyanobacteria'].includes(destination);
+  travelling=['flight','molecule','cyanobacteria','fungus'].includes(destination);
   const scene='../physics/earth/scene.html?newyear=1&ride='+state.ride;
-  if(!['quiz','talks'].includes(destination)||resetScene)earth.src=scene;
+  if(!['quiz','talks','skits'].includes(destination)||resetScene)earth.src=scene;
  }
  if(!state.finale&&finaleView){
   clearTimeout(letterTimer);
@@ -219,6 +230,7 @@ if(host){
    const update={ride:Date.now(),destination,finale:0,
     phase:destination==='quiz'?(state.warm===5?'board':'warm'):'earth'};
    if(destination==='talks'){update.talkDeck=-1;update.talkSlide=1;}
+   if(destination==='skits')update.skitIndex=-1;
    if(await commit(update,true))finaleStatus.textContent='Команда отправлена на экран зала.';
   });
  }
@@ -242,8 +254,10 @@ if(host){
  const talksRoute=contestRow('2. Импровизированные доклады');
  move('cyanobacteria','К цианобактерии',talksRoute);
  move('talks','Начать доклады',talksRoute);
+ const skitsRoute=contestRow('3. Театральная импровизация');
+ move('fungus','К светящемуся грибу',skitsRoute);
+ move('skits','Начать сценки',skitsRoute);
  const planned=[
-  ['Театральная импровизация','К локации','Начать сценки'],
   ['Научный перевод','К локации','Начать перевод'],
   ['Угадай прибор по звуку','К локации','Начать конкурс'],
   ['Колесо фортуны','К локации','Открыть колесо'],
@@ -253,7 +267,7 @@ if(host){
   ['Лототрон','К локации','Открыть лототрон']
  ];
  planned.forEach(([title,destination,start],index)=>{
-  const actions=contestRow((index+3)+'. '+title);
+  const actions=contestRow((index+4)+'. '+title);
   button(actions,destination,undefined,true);
   button(actions,start,undefined,true);
  });
@@ -410,17 +424,48 @@ function renderTalks(){
   }
  }
 }
+function renderSkits(){
+ document.body.classList.toggle('contest-open',!host);
+ document.body.classList.remove('playing','at-chloroplast');
+ earth.inert=true;
+ earth.contentWindow?.postMessage({type:'ny-pause',active:true},location.origin);
+ stage.className=host?'':'contest-scroll';
+ const index=state.destination==='skits'?state.skitIndex??-1:-1;
+ const scenario=skits[index];
+ if(scenario){
+  const [title,description,people]=scenario;
+  element(stage,'p',index===skits.length-1?'Финальная сценка':'Сценка '+(index+1)+' из '+skits.length,'status');
+  element(stage,'h1',title);
+  if(description)element(stage,'h2',description);
+  element(stage,'p',people+' участника','skit-cast');
+ }else{
+  element(stage,'h1','Театральная импровизация');
+  if(!host)stage.classList.add('contest-intro');
+ }
+ if(!host)return;
+ const list=element(stage,'div',undefined,'skit-list');
+ skits.forEach(([title,,people],i)=>{
+  const choice=button(list,(i===skits.length-1?'Финал':i+1)+'. '+title+' · '+people,
+   ()=>commit({skitIndex:i},true));
+  choice.setAttribute('aria-pressed',String(i===index));
+ });
+ if(scenario)button(controls,'Предыдущая сценка',()=>commit({skitIndex:index-1},true),index===0);
+ button(controls,index<0?'Показать первую сценку':'Следующая сценка',
+  ()=>commit({skitIndex:index+1},true),index===skits.length-1);
+ button(controls,'Выйти на орбиту',()=>commit({ride:Date.now(),destination:'orbit',phase:'earth',finale:0},true));
+}
 function render(){
- mailQr.hidden=host||!!state.finale||scrollOpened||reached||travelling||state.destination==='talks';
+ mailQr.hidden=host||!!state.finale||scrollOpened||reached||travelling||['talks','skits'].includes(state.destination);
  if(!host)document.getElementById('offlineStar').hidden=mailQr.hidden;
  if(state.finale&&!host){renderFinale();return;}
 
  stage.replaceChildren();controls.replaceChildren();
- if(state.destination==='talks'||talkIntro){
+ if(state.destination==='skits'||skitIntro||state.destination==='talks'||talkIntro){
   if(!host&&!earth.src)earth.src='../physics/earth/scene.html?newyear=1';
   if(!host)earth.hidden=false;
   stage.after(controls);
-  renderTalks();
+  if(state.destination==='skits'||skitIntro)renderSkits();
+  else renderTalks();
   return;
  }
  const playing=!scrollIntro&&state.phase!=='earth'&&(host||scrollOpened);
@@ -496,6 +541,7 @@ function render(){
 addEventListener('message',e=>{
  if(e.origin!==location.origin||e.source!==earth.contentWindow)return;
  if(e.data?.type==='ny-orbit'&&state.finale){finaleOrbit=true;showLetter();return;}
+ if(e.data?.type==='ny-skit-scroll'&&reached){skitIntro=true;render();return;}
  if(e.data?.type==='ny-talk-scroll'&&reached){talkIntro=true;render();return;}
  if(e.data?.type==='ny-scroll'&&reached){
   scrollIntro=true;
@@ -511,7 +557,7 @@ if(!host){
  window.addEventListener('holiday-rehearsal',()=>{
   rehearsing=true;
   reached=false;
-  scrollOpened=scrollIntro=false;
+  scrollOpened=scrollIntro=talkIntro=skitIntro=false;
   travelling=true;
   state={...state,phase:'earth',finale:0,destination:'flight'};
   earth.src='../physics/earth/scene.html?newyear=1&ride='+Date.now();

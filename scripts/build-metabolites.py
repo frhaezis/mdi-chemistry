@@ -40,6 +40,7 @@ def prenyl(n):
     return r'C/C=C(\C)C'*(n-1)+'CC=C(C)C'
 
 parts={
+ 'fungal-luciferin':r'O=c1oc(/C=C/c2ccc(O)c(O)c2)cc(O)c1O',
  'oxygen':'O=O','peroxide':'OO','phosphate':'OP(=O)([O-])[O-]',
  'dihydrogen':'OP(=O)(O)[O-]',
  'orthophosphate':'[O-]P(=O)([O-])[O-]',

@@ -213,14 +213,20 @@ export function createMicroscope(host,links){
   scroll.pending=clamp(scroll.pending+delta,Number(range.min)-depth,Number(range.max)-depth)
  }
  function holidayLens(stop){
-  if(!ready||loading||!visible||!['forest','ocean'].includes(state.cell))return;
+  if(!ready||loading||!visible||!['forest','ocean','australia'].includes(state.cell))return;
   const organelle=state.cell==='forest'?'chloroplast':'carboxysome';
   if(mode()==='living'){
-   const pin=scene.labels.list.find(d=>d.part===organelle);
+   const pin=state.cell==='australia'?undefined:scene.labels.list.find(d=>d.part===organelle);
    return {
     zoom:Math.exp(depth*.77),limit:Math.exp((stop==='channel'?entry-1.73:entry+.38)*.77),
     magnify:log=>magnify(log/.77,depth<gate?pin?.x:undefined,depth<gate?pin?.y:undefined),
-    enter:()=>openPart(organelle,pin,true)
+    enter:()=>{
+     if(state.cell==='australia'){
+      position={x:lensRect.width*.5,y:lensRect.height*.5,optical:true,field:Number($('#scale').dataset.nm)};
+      return links.visit({cell:'australia',molecule:'fungal-luciferin'});
+     }
+     return openPart(organelle,pin,true);
+    }
    }
   }
   if(mode()==='studio'&&state.part==='carboxysome')return {

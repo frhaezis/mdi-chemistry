@@ -42,14 +42,20 @@ export function createView(ui){
  let hydrogen=true,filling=false,signs=true,marked=traced,tags=[];
  let current=ui.state.bond,detailZoom=1,exitZoom;
  const cyanobacteria=ui.state.cell==='ocean';
- const holidayAction=cyanobacteria?window.earthHolidayTalks:ui.state.cell==='forest'?window.earthHolidayQuiz:undefined;
- const holidayLabel=cyanobacteria?'Открыть свиток докладов':'Открыть свиток квиза';
+ const fungus=ui.state.cell==='australia'&&m.id==='fungal-luciferin';
+ const holidayAction=fungus?window.earthHolidaySkits:
+  cyanobacteria?window.earthHolidayTalks:ui.state.cell==='forest'?window.earthHolidayQuiz:undefined;
+ const holidayLabel=fungus?'Открыть свиток сценок':cyanobacteria?'Открыть свиток докладов':'Открыть свиток квиза';
  const expectedMolecule=cyanobacteria?'co2':'pqh2';
  const expectedStep=cyanobacteria?'rubisco':'b6f';
- const holidayBond=holidayAction&&m.id===expectedMolecule&&ui.state.path===(cyanobacteria?'calvin':'light')
-  &&pathways.get(ui.state.path).steps[ui.state.step]?.key===expectedStep
-   ?cyanobacteria?0:bonds.findIndex(([a,b])=>(a===0&&b===46)||(a===46&&b===0))
-   : -1;
+ const holidayPath=cyanobacteria?'calvin':'light';
+ let holidayBond=-1;
+ if(holidayAction&&fungus){
+  holidayBond=bonds.findIndex(([a,b,n])=>n===2&&[atoms[a][0],atoms[b][0]].sort().join('')==='CO');
+ }else if(holidayAction&&m.id===expectedMolecule&&ui.state.path===holidayPath
+    &&pathways.get(holidayPath).steps[ui.state.step]?.key===expectedStep){
+  holidayBond=cyanobacteria?0:bonds.findIndex(([a,b])=>(a===0&&b===46)||(a===46&&b===0));
+ }
  let glowingBond;
 
  const sugar=sugars.indexOf(m.id);
