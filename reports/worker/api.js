@@ -154,13 +154,17 @@ async function holidayMail(request,env,url){
     if(!host&&(method==='GET'?!viewer&&!await holidayScreen(request,env):!viewer?.teacher))return fail('Финал доступен ведущему.',403);
   }else if(method!=='POST')return fail('Метод недоступен.',405);
   if(finale&&method==='GET'){
+    const control=await record(env.BUCKET,holidayControlKey);
+    if(!control?.state?.finale)return fail('Финал ещё не начался.',409);
     const box=await record(env.BUCKET,holidayMailKey);
-    return box?.closed?json({letters:box.letters.map(({message,name})=>({message,name}))}):fail('Финал ещё не начался.',409);
+    return json({letters:(box?.letters??[]).map(({message,name})=>({message,name}))});
   }
   if(method!=='POST')return fail('Метод недоступен.',405);
   if(request.headers.get('origin')!==url.origin)return fail('Запрос с другого сайта отклонён.',403);
+  // Existing consoles send this request before activating the finale on the shared control.
+  if(finale)return json({ok:true});
   let letter;
-  if(!finale){
+  {
     const raw=await request.text();
     if(raw.length>3500)return fail('Письмо слишком длинное.',413);
     try{
@@ -174,14 +178,14 @@ async function holidayMail(request,env,url){
   }
   for(let attempt=0;attempt<12;attempt++){
     const current=await env.BUCKET.get(holidayMailKey);
-    const box=current?await current.json():{closed:false,letters:[]};
-    if(finale&&box.closed)return json({ok:true});
+    const box=current?await current.json():{letters:[]};
     if(letter&&box.letters.some(item=>item.id===letter.id))return json({ok:true});
-    if(box.closed)return fail('Почта закрыта. Начался финал.',409);
+    const control=await record(env.BUCKET,holidayControlKey);
+    if(control?.state?.finale)return fail('Почта закрыта. Начался финал.',409);
     if(letter&&box.letters.length>=300)return fail('Почтовый ящик заполнен.',409);
-    const next=finale?{...box,closed:true}:{...box,letters:[...box.letters,letter]};
+    const next={...box,letters:[...box.letters,letter]};
     const onlyIf=new Headers(current?{'if-match':current.httpEtag}:{'if-none-match':'*'});
-    if(await env.BUCKET.put(holidayMailKey,JSON.stringify(next),{onlyIf}))return json({ok:true},finale?200:201);
+    if(await env.BUCKET.put(holidayMailKey,JSON.stringify(next),{onlyIf}))return json({ok:true},201);
   }
   return fail('Повторите отправку через несколько секунд.',503);
 }
