@@ -43,14 +43,15 @@ export function createView(ui){
  let current=ui.state.bond,detailZoom=1,exitZoom;
  const cyanobacteria=ui.state.cell==='ocean';
  const fungus=ui.state.cell==='australia'&&m.id==='fungal-luciferin';
- const holidayAction=fungus?window.earthHolidaySkits:
+ const translation=ui.state.cell==='taiga'&&m.id==='uracil';
+ const holidayAction=translation?window.earthHolidayTranslation:fungus?window.earthHolidaySkits:
   cyanobacteria?window.earthHolidayTalks:ui.state.cell==='forest'?window.earthHolidayQuiz:undefined;
- const holidayLabel=fungus?'Открыть свиток сценок':cyanobacteria?'Открыть свиток докладов':'Открыть свиток квиза';
+ const holidayLabel=translation?'Открыть свиток научного перевода':fungus?'Открыть свиток сценок':cyanobacteria?'Открыть свиток докладов':'Открыть свиток квиза';
  const expectedMolecule=cyanobacteria?'co2':'pqh2';
  const expectedStep=cyanobacteria?'rubisco':'b6f';
  const holidayPath=cyanobacteria?'calvin':'light';
  let holidayBond=-1;
- if(holidayAction&&fungus){
+ if(holidayAction&&(fungus||translation)){
   holidayBond=bonds.findIndex(([a,b,n])=>n===2&&[atoms[a][0],atoms[b][0]].sort().join('')==='CO');
  }else if(holidayAction&&m.id===expectedMolecule&&ui.state.path===holidayPath
     &&pathways.get(holidayPath).steps[ui.state.step]?.key===expectedStep){

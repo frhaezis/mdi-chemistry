@@ -238,6 +238,7 @@ if(host){
    if(version<0)await syncControl();
    const update={ride:Date.now(),destination,finale:0,
     phase:destination==='quiz'?(state.warm===5?'board':'warm'):'earth'};
+   if(destination==='translate')update.translationIndex=Math.max(0,state.translationIndex??0);
    if(await commit(update,true))finaleStatus.textContent='Команда отправлена на экран зала.';
   });
  }
@@ -437,7 +438,7 @@ function renderTalks(){
    const page=state.talkSlide??1;
    const total=state.talkPages?.[state.talkDeck]??0;
    button(controls,'Предыдущий слайд',()=>commit({talkSlide:page-1},true),page<=1||!total);
-   element(controls,'span',total?'Слайд '+page+' / '+total:'Показ с Google Диска. Управление слайдами с пульта доступно для PDF.');
+   element(controls,'span',total?'Слайд '+page+' / '+total:'Ожидаем PDF на экране зала.');
    button(controls,'Следующий слайд',()=>commit({talkSlide:page+1},true),!total||page>=total);
   }
   button(controls,'Выйти на орбиту',()=>commit({ride:Date.now(),destination:'orbit',phase:'earth',finale:0},true));
@@ -454,18 +455,13 @@ function renderTalks(){
     if(surface.isConnected)surface.textContent='Не удалось показать слайд.';
    });
   }else{
-   const frame=element(stage,'iframe',undefined,'talk-drive-frame');
-   frame.title=title;
-   frame.src='https://drive.google.com/file/d/'+id+'/preview';
-   frame.allowFullscreen=true;
-   frame.referrerPolicy='no-referrer';
-   const fallback=element(stage,'details',undefined,'talk-source-options');
-   element(fallback,'summary','Файл презентации');
+   const fallback=element(stage,'section',undefined,'talk-setup');
+   element(fallback,'h1',title);
    const direct=element(fallback,'a','Открыть на Google Диске');
    direct.href='https://drive.google.com/file/d/'+id+'/view';
    direct.target='_blank';
    direct.rel='noopener noreferrer';
-   const label=element(fallback,'label','Загрузить PDF для управления с пульта');
+   const label=element(fallback,'label','Загрузить PDF презентации');
    const upload=element(label,'input');
    upload.type='file';upload.accept='application/pdf,.pdf';
    const notice=element(fallback,'p','');
@@ -534,7 +530,7 @@ function renderTranslation(){
  document.body.classList.remove('playing','at-chloroplast');
  earth.inert=true;
  earth.contentWindow?.postMessage({type:'ny-pause',active:true},location.origin);
- const index=state.destination==='translate'?state.translationIndex??-1:-1;
+ const index=state.destination==='translate'?Math.max(0,state.translationIndex??0):-1;
  const task=translations[index];
  stage.className=host?'translation-host':'contest-scroll translation-scroll';
  const heading=element(stage,'header',undefined,'translation-heading');
@@ -556,7 +552,7 @@ function renderTranslation(){
   choice.setAttribute('aria-pressed',String(i===index));
  });
  if(task)button(controls,'Предыдущее задание',()=>select(index-1),index===0);
- button(controls,index<0?'Показать первое задание':'Следующее задание',()=>select(index+1),index===translations.length-1);
+ button(controls,'Следующее задание',()=>select(index+1),index===translations.length-1);
  button(controls,'Выйти на орбиту',()=>commit({ride:Date.now(),destination:'orbit',phase:'earth',finale:0},true));
 }
 function render(){

@@ -6,6 +6,7 @@
  let resume=false;
  window.earthHolidayQuiz=()=>{if(arrived)report('ny-scroll');};
  window.earthHolidayTalks=()=>{if(arrived)report('ny-talk-scroll');};
+ window.earthHolidayTranslation=()=>{if(arrived)report('ny-translation-scroll');};
  window.earthHolidaySkits=()=>{if(arrived)report('ny-skit-scroll');};
  function report(type){parent.postMessage({type},location.origin);}
  function until(condition,limit=150000){
@@ -227,19 +228,8 @@
    await hold(700);
    if(ribosome){
     await approach(1550);
-    const pin=document.createElement('button');
-    pin.type='button';
-    pin.className='holiday-translation-scroll';
-    pin.textContent='Свиток';
-    pin.setAttribute('aria-label','Открыть свиток научного перевода');
-    pin.onclick=()=>report('ny-translation-scroll');
-    scope().querySelector('.scope').append(pin);
-    function follow(){
-     const context=journey.microscope?.context();
-     if(context?.cell!=='taiga'||context?.part!=='smallribosome'||context?.gene||context?.molecule){pin.remove();return;}
-     requestAnimationFrame(follow);
-    }
-    requestAnimationFrame(follow);
+    await journey.visit({cell,part,molecule:'uracil'});
+    await until(()=>journey.microscope?.context().molecule==='uracil',15000);
     arrived=true;
     report('ny-arrived');
     return;

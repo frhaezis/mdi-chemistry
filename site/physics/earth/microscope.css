@@ -345,9 +345,3 @@ footer>span{font-size:13px;letter-spacing:.005em;color:#d4d7e5}
 @media(max-aspect-ratio:49/50) and (max-width:400px){
  #compare-bar :is(span,#swap){font-size:11px;padding:6px;max-width:45vw;white-space:normal;line-height:1.1}
 }
-.holiday-translation-scroll {
- position:absolute;z-index:3;top:51%;left:63%;transform:translate(-50%,-50%);
- color:#352212;background:#ffdd96;border:1px solid #fff3cd;border-radius:1.1rem;
- padding:.45rem .85rem;font-weight:650;box-shadow:0 0 1.4rem #ffbc5680;
-}
-.holiday-translation-scroll:hover,.holiday-translation-scroll:focus-visible {background:#fff3cd}
