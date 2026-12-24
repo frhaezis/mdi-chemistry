@@ -29,6 +29,7 @@ function createGlobe(){
    in vec2 tex;
    uniform sampler2D day,night,terrain,skyMap;
    uniform vec4 view;
+   uniform float centerX;
    uniform vec4 look;
    uniform vec2 light;
    uniform vec4 clearing;
@@ -41,7 +42,7 @@ function createGlobe(){
      return vec2(atan(n.x,n.z*cs+n.y*sn)/(2.*PI)+look.x+.5,asin(clamp(n.y*cs-n.z*sn,-1.,1.))/PI+.5);
    }
    void main(){
-     vec2 v=(tex-vec2(.5,view.z))*view.xy;
+     vec2 v=(tex-vec2(centerX,view.z))*view.xy;
      float rr=dot(v,v), edge=length(v);
 
      vec3 L=normalize(vec3(light.x,-.4,light.y));
@@ -102,7 +103,7 @@ function createGlobe(){
    gl.uniform1i(loc(name),i)
  });
  const atlas=gpuAtlas(gl,loc),region=regionalGPU(gl,loc);
- const uv=loc('view'),look=loc('look'),light=loc('light'),clearing=loc('clearing');
+ const centerX=loc('centerX'),uv=loc('view'),look=loc('look'),light=loc('light'),clearing=loc('clearing');
  canvas.id='globe';canvas.setAttribute('aria-hidden','true');
  screenCanvas.before(canvas);
  let soft=null;
@@ -120,6 +121,7 @@ function createGlobe(){
    const dw=w,dh=h;
    sizeBuffer(w,h);
    gl.uniform4f(uv,dw/r,dh/r,y/dh,f/r);
+   gl.uniform1f(centerX,(p.x??w*.5)/w);
    gl.uniform4f(look,lon/360,t*.000055,Math.sin(lat),Math.cos(lat));
    gl.uniform2f(light,-.84+.51*L,.425+.53*L);
    gl.uniform4f(clearing,(probe.x-dw*.5)/r,(probe.y-y)/r,r/(80*probe.scale),
@@ -166,6 +168,7 @@ function software(){
   const detailed=atlas.paint(view),regional=region(view);
   plane(stars,1.05);
   const wide=Math.min(w,2.08*r),high=Math.min(h,2.08*r),top=clamp(y-high*.5,0,h-high);
+  const center=view.x??w*.5,left=clamp(center-wide*.5,0,w-wide);
   const k=Math.min(dpr,Math.sqrt((moving?138000:680000)/(wide*high)));
   const W=Math.round(wide*k),H=Math.round(high*k),s=Math.sin(lat),c=Math.cos(lat),q=f/r,d=Math.sqrt(1+q*q);
   if(!g||W!==g.canvas.width||H!==g.canvas.height){g=surface(W,H);buf=g.createImageData(W,H)}
@@ -173,7 +176,7 @@ function software(){
   for(let j=0;j<H;j++){
    let b=((j+.5)/k+top-y)/r;
    for(let i=0;i<W;i++){
-    let a=((i+.5)/k-wide/2)/r,h2=1-a*a-b*b,o=(j*W+i)*4;
+    let a=((i+.5)/k+left-center)/r,h2=1-a*a-b*b,o=(j*W+i)*4;
     if(h2<0){out[o]=68;out[o+1]=146;out[o+2]=230;out[o+3]=120*Math.exp(h2*75);continue}
     const m=Math.sqrt(h2),u=q*q/(d+m),x=a*u/q,v=b*u/q,z=d-u;
     const U=Math.atan2(x,z*c+v*s)/TAU+.5+lon/360,V=Math.asin(clamp(v*c-z*s,-1,1))/Math.PI+.5;
@@ -190,6 +193,6 @@ function software(){
     out[o+3]=255
    }
   }
-  g.putImageData(buf,0,0);ctx.drawImage(g.canvas,(w-wide)*.5,top,wide,high)
+  g.putImageData(buf,0,0);ctx.drawImage(g.canvas,left,top,wide,high)
  }
 }

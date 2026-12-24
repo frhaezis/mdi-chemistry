@@ -115,7 +115,7 @@ function project(site,view){
  const x=Math.cos(b)*Math.sin(L),z0=Math.cos(b)*Math.cos(L);
  const y=Math.sin(a)*z0-Math.cos(a)*Math.sin(b),z=Math.cos(a)*z0+Math.sin(a)*Math.sin(b);
  const D=Math.hypot(1,view.f/view.r),mag=view.f/(D-z);
- return {x:W*.5+x*mag,y:view.y+y*mag,vis:S(1/D,1/D+.115,z)}
+ return {x:(view.x??W*.5)+x*mag,y:view.y+y*mag,vis:S(1/D,1/D+.115,z)}
 }
 function drawMarkers(view){
  // Keep a small destination visible while the island, valley or

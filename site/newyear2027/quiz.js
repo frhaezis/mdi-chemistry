@@ -211,9 +211,7 @@ function render(){
   if(host){element(stage,'h1','Квиз · Пульт');button(stage,'Запустить перелёт к хлоропласту',async()=>{if(await commit({ride:Date.now()}))finaleStatus.textContent='Команда отправлена на экран зала.';});contentControls(stage);return;}
   if(!earth.src)earth.src='../physics/earth/scene.html?newyear=1';
   earth.hidden=false;
-  if(travelling||reached){stage.className='';return;}
-  stage.className='intro';
-  element(stage,'h1','С Новым 2027 годом!');
+  stage.className='';
 
   return;
  }
@@ -252,7 +250,6 @@ function render(){
 }
 addEventListener('message',e=>{
  if(e.origin!==location.origin||e.source!==earth.contentWindow)return;
- if(e.data?.type==='ny-orbit-start'){document.body.classList.add('orbit-running');return;}
  if(e.data?.type==='ny-orbit'&&state.finale){finaleOrbit=true;showLetter();return;}
  if(e.data?.type==='ny-scroll'&&reached){
   scrollOpened=true;

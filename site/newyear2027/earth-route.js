@@ -23,67 +23,107 @@
  }
 
  const capitals=window.holidayCapitals;
- const marker=document.createElement('div');
- marker.className='holiday-capital';
- marker.hidden=true;
- const dot=document.createElement('i');
- const label=document.createElement('div');
- const country=document.createElement('span');
- const city=document.createElement('strong');
- const weather=document.createElement('small');
- label.append(country,city,weather);
- marker.append(dot,label);
- document.body.append(marker);
- let index=-1,stop,started,lastPaint=0;
+ function node(tag,className,parent){
+  const element=document.createElement(tag);
+  element.className=className;
+  parent.append(element);
+  return element;
+ }
+ const overlay=node('div','holiday-capital',document.body);
+ overlay.hidden=true;
+ const dot=node('i','capital-dot',overlay);
+ const arm=node('i','capital-leader',overlay);
+ const elbow=node('i','capital-leader',overlay);
+ const instrument=node('div','capital-instrument',overlay);
+ const dial=node('div','capital-dial',instrument);
+ const icon=node('span','capital-weather-icon',dial);
+ const temperature=node('strong','capital-temperature',dial);
+ const detail=node('small','capital-weather-detail',dial);
+ const city=node('strong','capital-city',instrument);
+ const country=node('span','capital-country',instrument);
+ const greeting=node('h1','holiday-stop-greeting',overlay);
+ greeting.dir='auto';
+ let index=-1,stop,lastPaint=0;
  const readings=new Map();
+ function showWeather(data){
+  const temp=data?.temperature_2m;
+  temperature.textContent=Number.isFinite(temp)?new Intl.NumberFormat('ru',{signDisplay:'exceptZero',maximumFractionDigits:0}).format(temp)+'°C':'';
+  icon.textContent=!Number.isFinite(data?.weather_code)?'✦':data.weather_code<2?'☀':data.weather_code<4?'⛅':data.weather_code<50?'☁':data.weather_code>=71&&data.weather_code<=77?'❄':'☂';
+  const fields=[];
+  if(Number.isFinite(data?.relative_humidity_2m))fields.push(data.relative_humidity_2m+'%');
+  if(Number.isFinite(data?.wind_speed_10m))fields.push(Math.round(data.wind_speed_10m)+' км/ч');
+  detail.textContent=fields.join(' · ');
+ }
  function weatherFor(place){
-  weather.textContent='';
+  showWeather(null);
   const previous=readings.get(place.capital);
-  if(previous&&Date.now()-previous.at<600000){
-   weather.textContent=previous.text;
-   return;
-  }
+  if(previous&&Date.now()-previous.at<600000){showWeather(previous.data);return;}
   const url=new URL('https://api.open-meteo.com/v1/forecast');
-  url.search=new URLSearchParams({latitude:place.lat,longitude:place.lon,current:'temperature_2m'});
-  fetch(url,{signal:AbortSignal.timeout(3200)}).then(response=>response.ok?response.json():null).then(data=>{
-   const temp=data?.current?.temperature_2m;
-   if(!Number.isFinite(temp))return;
-   const text=new Intl.NumberFormat('ru',{signDisplay:'exceptZero',maximumFractionDigits:0}).format(temp)+' °C · Open-Meteo';
-   readings.set(place.capital,{text,at:Date.now()});
-   if(stop?.place===place)weather.textContent=text;
+  url.search=new URLSearchParams({latitude:place.lat,longitude:place.lon,current:'temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m'});
+  fetch(url,{signal:AbortSignal.timeout(3200)}).then(response=>response.ok?response.json():null).then(result=>{
+   const data=result?.current;
+   if(!Number.isFinite(data?.temperature_2m))return;
+   readings.set(place.capital,{data,at:Date.now()});
+   if(stop?.place===place)showWeather(data);
   }).catch(()=>{});
  }
  function nextStop(time){
   index=(index+1)%capitals.length;
   const place=capitals[index];
-  const lon=wrap(place.lon-cam.lon+11);
-  const lat=place.lat-cam.lat-6;
-  stop={place,fromLon:cam.lon,fromLat:cam.lat,lon,lat,time,travel:reduced?0:Math.min(4600,1800+Math.hypot(lon,lat)*14)};
+  const lon=wrap(place.lon-cam.lon+8);
+  stop={place,index,fromLon:cam.lon,fromLat:cam.lat,lon,lat:place.lat-cam.lat+3,time,
+   travel:reduced?0:Math.min(4600,2000+Math.abs(lon)*12),framing:window.earthHolidayFraming};
+  overlay.hidden=true;
   country.textContent=place.country;
   city.textContent=place.capital;
-  marker.hidden=true;
+  greeting.textContent=place.greeting.startsWith('!')?place.greeting.slice(1)+'!':place.greeting;
   weatherFor(place);
+ }
+ function segment(line,x1,y1,x2,y2){
+  line.style.width=Math.hypot(x2-x1,y2-y1)+'px';
+  line.style.transform='translate('+x1+'px,'+y1+'px) rotate('+Math.atan2(y2-y1,x2-x1)+'rad)';
  }
  window.earthHolidayOrbit=time=>{
   if(busy||arrived||target||!inSpace()||(paused&&!reduced)||document.getElementById('loading')){
-   marker.hidden=true;
+   overlay.hidden=true;
+   window.earthHolidayFraming=undefined;
    return false;
   }
   if(!capitals?.length||time-lastPaint<33)return false;
   lastPaint=time;
-  if(!started){started=true;report('ny-orbit-start');}
-  const arrivedAtNewStop=!stop||time>=stop.time+stop.travel+4700;
-  if(arrivedAtNewStop)nextStop(time);
-  const progress=stop.travel?S(0,stop.travel,time-stop.time):1;
-  cam.lon=wrap(stop.fromLon+stop.lon*progress);
-  cam.lat=stop.fromLat+stop.lat*progress;
-  const pin=project(stop.place,worldView(cam.zoom,now));
-  const visible=progress>=.94&&pin.vis>.45;
-  if(visible){
-   marker.style.transform='translate('+pin.x+'px,'+pin.y+'px)';
-   marker.hidden=false;
+  const newStop=!stop||time>=stop.time+stop.travel+4900;
+  if(newStop)nextStop(time);
+  const u=stop.travel?clamp((time-stop.time)/stop.travel):1;
+  const pan=S(0,1,u);
+  const pullback=S(0,.37,u);
+  const approach=S(.38,1,u);
+  const wide=W/H>1.15;
+  const base={x:.5,y:.43,scale:1};
+  const from=stop.framing??base;
+  const near=wide?{x:.37,y:.65,scale:1.55}:{x:.40,y:.56,scale:1.25};
+  const swing=stop.lon<0?-.065:.065;
+  const far={x:.50+swing,y:.43,scale:.82};
+  const move=k=>mix(mix(from[k],far[k],pullback),near[k],approach);
+  window.earthHolidayFraming={x:move('x'),y:move('y'),scale:move('scale')};
+  cam.lon=wrap(stop.fromLon+stop.lon*pan);
+  cam.lat=stop.fromLat+stop.lat*pan;
+  if(u===1){
+   const pin=project(stop.place,worldView(cam.zoom,now));
+   if(pin.vis>.45){
+    const dialSize=Math.min(W*.25,H*.265,245);
+    const anchorX=W*(wide?.775:.765),anchorY=H*(wide?.31:.24);
+    overlay.style.setProperty('--dial-size',dialSize+'px');
+    instrument.style.left=anchorX+'px';
+    instrument.style.top=anchorY+'px';
+    dot.style.transform='translate('+pin.x+'px,'+pin.y+'px)';
+    const edge=anchorX-dialSize/2;
+    const corner=edge-Math.min(65,W*.055);
+    segment(arm,pin.x,pin.y,corner,anchorY);
+    segment(elbow,corner,anchorY,edge,anchorY);
+    overlay.hidden=false;
+   }
   }
-  return !reduced||arrivedAtNewStop;
+  return !reduced||newStop;
  };
  function scope(){return document.getElementById('microscope')?.shadowRoot;}
  function hold(ms){return new Promise(resolve=>setTimeout(resolve,matchMedia('(prefers-reduced-motion: reduce)').matches?120:ms));}
@@ -98,7 +138,8 @@
   if(event.data?.type!=='ny-ride'||busy)return;
   if(arrived){report('ny-arrived');return;}
   busy=true;
-  marker.hidden=true;
+  overlay.hidden=true;
+  window.earthHolidayFraming=undefined;
   try{
    await until(()=>!document.getElementById('loading')||document.getElementById('loading').hidden,18000);
    await journey.visit({site:'forest'});

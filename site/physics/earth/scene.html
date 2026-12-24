@@ -12,16 +12,26 @@
 <script>if(new URLSearchParams(location.search).has('newyear'))document.documentElement.classList.add('holiday-projection')</script>
 <style>
 .holiday-projection .hud,.holiday-projection #ports{display:none!important}
-.holiday-capital{position:fixed;inset:0 auto auto 0;z-index:7;pointer-events:none;color:#fff4d8}
-.holiday-capital i{display:block;width:12px;height:12px;position:absolute;left:-6px;top:-6px;border-radius:50%;background:#fff7d1;box-shadow:0 0 0 5px #ffcf7566,0 0 20px 10px #ffbe6455;animation:capital-glow 1.8s ease-in-out infinite alternate}
-.holiday-capital>div{position:absolute;left:1.55rem;top:.65rem;min-width:9rem;width:max-content;max-width:min(38vw,22rem);padding:.55rem .85rem;border-left:2px solid #ffd277;border-radius:0 .55rem .55rem 0;background:linear-gradient(90deg,#081125ec,#081125bb);text-shadow:0 2px 6px #000;animation:capital-label .45s ease-out both}
-.holiday-capital span{display:block;color:#ffdd91;font-size:clamp(.65rem,1.35vw,1.03rem);line-height:1.2;font-weight:650;letter-spacing:.065em;text-transform:uppercase}
-.holiday-capital strong{display:block;font-size:clamp(1.05rem,3vw,2.4rem);line-height:1.14;margin-top:.18rem}
-.holiday-capital small{color:#d7e8ff;margin:.25rem 0 0;font-size:clamp(.65rem,1.3vw,.9rem)}
-.holiday-capital small:empty{display:none}
+.holiday-capital{position:fixed;inset:0;z-index:7;pointer-events:none;color:#f5f8ff;text-shadow:0 2px 8px #000b}
+.capital-dot,.capital-leader{position:absolute;left:0;top:0}
+.capital-dot{width:12px;height:12px;margin:-6px;border-radius:50%;background:#fffadc;box-shadow:0 0 0 6px #ffcf7566,0 0 20px 10px #ffbe6455;animation:capital-glow 1.8s ease-in-out infinite alternate}
+.capital-leader{height:1px;transform-origin:left center;background:#fff0c1b8;box-shadow:0 0 6px #e6bb65aa}
+.capital-instrument{position:absolute;width:var(--dial-size);transform:translate(-50%,-50%);text-align:center}
+.capital-dial{position:relative;width:100%;aspect-ratio:1;border:1px solid #e6ebf7;border-radius:50%;display:grid;align-content:center;justify-items:center;gap:3%;outline:1px solid #eec98677;outline-offset:7px;background:radial-gradient(circle,#21304755 57%,transparent 60%);box-shadow:inset 0 0 2rem #a5c9fb14,0 0 1.5rem #abcaf526}
+.capital-dial::before,.capital-dial::after{content:'';position:absolute;inset:7%;border-radius:50%;border:1px dashed #afc8e36b}
+.capital-dial::after{inset:-5%;border:1px solid transparent;border-inline-color:#eec98685}
+.capital-weather-icon{font-size:clamp(1.3rem,4vw,4rem);line-height:1;color:#ffdf91}
+.capital-temperature{font:500 clamp(1.2rem,4.1vw,3.8rem)/1.1 system-ui,sans-serif}
+.capital-weather-detail{margin:0;color:#d4dfeb;font-size:clamp(.65rem,1.05vw,.98rem)}
+.capital-temperature:empty,.capital-weather-detail:empty{display:none}
+.capital-city,.capital-country{display:block;position:absolute;left:-32%;right:-32%;font-family:system-ui,sans-serif;line-height:1.13}
+.capital-city{top:calc(100% + 1.15rem);font-size:clamp(1rem,2.1vw,2rem);font-weight:620}
+.capital-country{top:calc(100% + 1.55rem + clamp(1rem,2.1vw,2rem));color:#d8e2f1;font-size:clamp(.7rem,1.18vw,1.15rem)}
+.holiday-projection .holiday-stop-greeting{position:absolute;left:3%;right:3%;bottom:13vh;margin:0;text-align:center;white-space:nowrap;unicode-bidi:isolate;color:#ffe5a7;font:720 clamp(.9rem,4vw,5rem)/1.17 system-ui,"Noto Sans",sans-serif;text-shadow:0 3px 8px #000,0 0 24px #ffbe5a50;animation:capital-label .45s ease-out both}
+@media(max-width:640px){.holiday-projection .holiday-stop-greeting{font-size:clamp(.76rem,3.35vw,1.6rem);bottom:15vh}}
 @keyframes capital-glow{to{box-shadow:0 0 0 8px #ffcf7539,0 0 27px 12px #ffbe646b}}
-@keyframes capital-label{from{opacity:0;translate:-.4rem 0}to{opacity:1;translate:0}}
-@media(prefers-reduced-motion:reduce){.holiday-capital i,.holiday-capital>div{animation:none}}
+@keyframes capital-label{from{opacity:0;translate:0 .35rem}to{opacity:1;translate:0}}
+@media(prefers-reduced-motion:reduce){.capital-dot,.holiday-projection .holiday-stop-greeting{animation:none}}
 
 *{box-sizing:border-box}
 :root{color:#f4f8fa;background:#030911;font:15px/1.4 'Segoe UI',system-ui,sans-serif;--edge:clamp(22px,3.8vw,82px);--gap:clamp(20px,4.7vh,65px)}

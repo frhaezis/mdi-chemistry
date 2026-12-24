@@ -1,7 +1,7 @@
 // North-up, geographic NASA GIBS grid. The same ray hits the surface in
 // globe.js, the marker projection and the pointer-anchored zoom.
 function groundRay(view,x,y){
- const a=(x-(view.w??W)/2)/view.r,b=(y-view.y)/view.r,h=1-a*a-b*b;
+ const a=(x-(view.x??(view.w??W)/2))/view.r,b=(y-view.y)/view.r,h=1-a*a-b*b;
  if(h<0)return null;
  const q=view.f/view.r,d=Math.hypot(1,q),u=q*q/(d+Math.sqrt(h));
  return {x:a*u/q,y:b*u/q,z:d-u}
@@ -14,8 +14,9 @@ function groundPoint(view,x,y){
          lat:Math.asin(clamp(n.z*s-n.y*c,-1,1))/rad}
 }
 function worldView(zoom,t){
- const r=radius()*2**zoom;
- return {w:W,h:H,y:H*(.432+.068*S(0,1.42,zoom)),r,f:r*focalRatio,
+ const frame=window.earthHolidayFraming;
+ const r=radius()*2**zoom*(frame?.scale??1);
+ return {w:W,h:H,x:W*(frame?.x??.5),y:H*(frame?.y??(.432+.068*S(0,1.42,zoom))),r,f:r*focalRatio,
          lon:cam.lon,lat:cam.lat*rad,L:S(0,1.72,zoom),t,zoom}
 }
 function viewScale(view){return view.f/(Math.hypot(1,view.f/view.r)-1)}
