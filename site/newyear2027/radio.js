@@ -18,7 +18,8 @@
    throw new Error('В списке нужны строки «0:00 Название» по возрастанию времени.');
   return tracks;
  }
- const decks=['Русские песни','Английские песни'].map(name=>{
+ const chapterPresets=["00:00 Дискотека Авария — Новогодняя\n05:17 Катя Лель — Новый год\n08:47 SEREBRO — Новый год\n12:47 Чай вдвоём — Новогодний поцелуй\n16:37 Верка Сердючка — Новогодняя\n19:02 София Ротару — Белая зима\n22:35 Андрей Губин — Зима-холода\n26:26 Аида Ведищева — Песенка о медведях\n29:21 Блестящие — Новогодняя\n33:27 Лариса Долина — Три белых коня\n", "0:00 Jingle Bell Rock\n2:01 Last Christmas\n5:25 Deck the Halls\n7:27 Rockin' Around the Christmas Tree\n9:24 Here Comes Santa Claus\n12:22 We Wish You a Merry Christmas\n15:19 Jingle Bells\n18:10 Joy to the World\n21:07 Frosty the Snowman\n23:37 O Christmas Tree (O Tannenbaum)\n25:39 The First Noel\n28:24 O Come All Ye Faithful\n30:42 Winter Wonderland\n33:30 A Holly Jolly Christmas\n35:54 Twelve Days of Christmas\n39:06 Hark! The Herald Angels Sing\n42:16 O Little Town of Bethlehem\n45:22 Do They Know It's Christmas?\n48:10 Driving Home for Christmas\n51:02 The Little Drummer Boy\n53:54 Jolly Old Saint Nicholas\n56:30 We Three Kings\n59:47 O Holy Night\n1:03:36 Holly Jolly Christmas\n"];
+ const decks=['Русские песни','Английские песни'].map((name,index)=>{
   const card=document.createElement('section');
   card.className='radio-deck';
   const disc=document.createElement('span');
@@ -28,7 +29,7 @@
   label.textContent=name;
   card.append(disc,label);
   root.append(card);
-  return {card,url:'',tracks:[],index:0};
+  return {card,url:'',tracks:parseChapters(chapterPresets[index]),index:0};
  });
  function fileInput(deck,text,accept,change){
   const label=document.createElement('label');
