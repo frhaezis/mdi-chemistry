@@ -21,7 +21,7 @@ const initial=()=>({phase:'earth',warm:0,current:null,reveal:false,used:[],award
 let state=initial();
 let version=-1;
 let writing=false;
-let syncing=false;
+let syncTask;
 let reached=false;
 let scrollOpened=false;
 let scrollIntro=false;
@@ -87,15 +87,18 @@ function acceptControl(next){
  const clip=state.current!==previous.current&&state.current!==null&&!state.reveal&&window.quizQuestions[state.current]?.[2];
  if(clip&&(!host&&scrollOpened||host&&clips.has(clip)))play(clip);
 }
-async function syncControl(){
- if(syncing||writing)return;
- syncing=true;
- try{
-  const response=await fetch(controlEndpoint,{headers:remoteHeaders});
-  if(!response.ok)throw new Error((await response.json()).error);
-  acceptControl(await response.json());
- }catch(error){if(host&&version<0)finaleStatus.textContent=error.message||'Нет связи с экраном.';}
- finally{syncing=false;}
+function syncControl(){
+ if(syncTask)return syncTask;
+ if(writing)return;
+ syncTask=(async()=>{
+  try{
+   const response=await fetch(controlEndpoint,{headers:remoteHeaders});
+   if(!response.ok)throw new Error((await response.json()).error);
+   acceptControl(await response.json());
+  }catch(error){if(host&&version<0)finaleStatus.textContent=error.message||'Нет связи с экраном.';}
+  finally{syncTask=undefined;}
+ })();
+ return syncTask;
 }
 async function commit(update,retryConflict=false){
  if(writing)return false;
@@ -202,9 +205,10 @@ if(host){
  const route=contestRow('1. Своя игра');
  function move(destination,label,group){
   button(group,label,async()=>{
+   if(version<0)await syncControl();
    const update={ride:Date.now(),destination,finale:0,
     phase:destination==='quiz'?(state.warm===5?'board':'warm'):'earth'};
-   if(await commit(update))finaleStatus.textContent='Команда отправлена на экран зала.';
+   if(await commit(update,true))finaleStatus.textContent='Команда отправлена на экран зала.';
   });
  }
  const preview=element(document.body,'dialog',undefined,'quiz-preview');
@@ -406,7 +410,7 @@ function render(){
  if(scrollVisible)stage.append(controls);
  if(host)button(controls,'Выйти на орбиту',()=>commit({
   ride:Date.now(),destination:'orbit',phase:'earth',finale:0
- }));
+ },true));
  if(host&&state.phase==='board'&&state.current>=10&&state.current<=14)contentControls(stage);
 }
 addEventListener('message',e=>{
@@ -440,5 +444,5 @@ setInterval(async()=>{
  await syncControl();
  if(host||version<0||writing)return;
  const decks=window.holidayRadio?.snapshot();
- if(decks&&JSON.stringify(decks)!==JSON.stringify(state.radioDecks))await commit({radioDecks:decks});
+ if(decks&&(state.radioDecks||decks.some(deck=>deck.loaded))&&JSON.stringify(decks)!==JSON.stringify(state.radioDecks))await commit({radioDecks:decks});
 },host?1500:700);
