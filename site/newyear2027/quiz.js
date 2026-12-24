@@ -242,11 +242,16 @@ if(host){
   });
   reset.classList.add('contest-reset');
  }
- const preview=element(document.body,'dialog',undefined,'quiz-preview');
- preview.setAttribute('aria-label','Просмотр квиза');
- const previewHeader=element(preview,'header');
- element(previewHeader,'h2','Вопросы квиза');
- button(previewHeader,'Закрыть',()=>preview.close());
+ function contestPreview(group,label,title){
+  const dialog=element(document.body,'dialog',undefined,'quiz-preview');
+  dialog.setAttribute('aria-label',title);
+  const header=element(dialog,'header');
+  element(header,'h2',title);
+  button(header,'Закрыть',()=>dialog.close());
+  button(group,label,()=>dialog.showModal());
+  return dialog;
+ }
+ const preview=contestPreview(route,'Посмотреть квиз','Вопросы квиза');
  ['Разминка',...categories].forEach((name,group)=>{
   const section=element(preview,'details');
   element(section,'summary',name);
@@ -256,7 +261,6 @@ if(host){
    element(item,'p',answer);
   }
  });
- button(route,'Посмотреть квиз',()=>preview.showModal());
  move('flight','К растительной клетке',route);
  move('quiz','Начать или продолжить квиз',route);
  resetContest(route,'Сбросить квиз','Сбросить разминку, сыгранные вопросы и выданные ФК?',
@@ -264,11 +268,27 @@ if(host){
  const talksRoute=contestRow('2. Импровизированные доклады');
  move('cyanobacteria','К цианобактерии',talksRoute);
  move('talks','Начать доклады',talksRoute);
+ const talksPreview=contestPreview(talksRoute,'Посмотреть доклады','Презентации для докладов');
+ const deckList=element(talksPreview,'ul',undefined,'preview-decks');
+ for(const [title,id] of talks){
+  const link=element(element(deckList,'li'),'a',title);
+  link.href='https://drive.google.com/file/d/'+id+'/view';
+  link.target='_blank';
+  link.rel='noopener noreferrer';
+ }
  resetContest(talksRoute,'Сбросить доклады','Сбросить выбранный доклад и номер слайда?',
   {talkDeck:-1,talkSlide:1},['talks','cyanobacteria']);
  const skitsRoute=contestRow('3. Театральная импровизация');
  move('fungus','К светящемуся грибу',skitsRoute);
  move('skits','Начать сценки',skitsRoute);
+ const skitPreview=contestPreview(skitsRoute,'Посмотреть сценки','Ситуации для сценок');
+ skits.forEach(([title,description,people],index)=>{
+  const item=element(skitPreview,'details');
+  const label=index===skits.length-1?'Финал':'Сценка '+(index+1);
+  element(item,'summary',label+' · '+title);
+  element(item,'p','Участников '+people);
+  if(description)element(item,'p',description);
+ });
  resetContest(skitsRoute,'Сбросить сценки','Сбросить выбор сценки и скрыть ситуацию?',
   {skitIndex:-1,skitRevealed:false},['skits','fungus']);
  const planned=[
@@ -284,6 +304,7 @@ if(host){
   const actions=contestRow((index+4)+'. '+title);
   button(actions,destination,undefined,true);
   button(actions,start,undefined,true);
+  button(actions,'Посмотреть',undefined,true);
   button(actions,'Сбросить',undefined,true).classList.add('contest-reset');
  });
  const letters=contestRow('Финал · Письма в 2027 год');
