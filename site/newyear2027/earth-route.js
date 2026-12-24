@@ -165,6 +165,15 @@
   window.earthHolidayFraming=undefined;
   try{
    await until(()=>!document.getElementById('loading')||document.getElementById('loading').hidden,18000);
+   if(event.data.destination==='molecule'){
+    const {pathways}=await import('../physics/earth/pathways.js');
+    const step=pathways.get('light').steps.findIndex(item=>item.key==='b6f');
+    await journey.visit({cell:'forest',part:'chloroplast',path:'light',step,molecule:'pqh2'});
+    await until(()=>journey.microscope?.context().molecule==='pqh2',15000);
+    arrived=true;
+    report('ny-arrived');
+    return;
+   }
    await journey.visit({site:'forest'});
    await until(()=>side===1&&p>=1);
    fly(routeMax());

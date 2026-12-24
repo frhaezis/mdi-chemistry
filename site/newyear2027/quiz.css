@@ -89,3 +89,16 @@ body.projector .contest-intro {
 .contest-scroll footer {margin:.8rem 0 0}
 .contest-scroll footer:empty {display:none}
 @media(prefers-reduced-motion:reduce){body.projector .contest-intro{animation:none}}
+
+body:not(.projector) nav {
+ position:sticky;top:0;z-index:3;display:grid;gap:.55rem;
+ grid-template-columns:auto 1fr auto;align-items:center;
+}
+.host-actions {grid-column:1/-1;grid-row:1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.5rem}
+.host-actions button {min-height:44px}
+body:not(.projector) #finaleStatus {font-size:.875rem}
+@media(max-width:620px){
+ .host-actions {grid-template-columns:repeat(2,minmax(0,1fr))}
+ body:not(.projector) nav {padding:.6rem;grid-template-columns:auto 1fr}
+ body:not(.projector) nav a {display:none}
+}

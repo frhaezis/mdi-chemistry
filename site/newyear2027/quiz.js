@@ -26,7 +26,7 @@ let reached=false;
 let scrollOpened=false;
 let scrollIntro=false;
 let travelling=false;
-function requestRide(){earth.contentWindow?.postMessage({type:'ny-ride'},location.origin);}
+function requestRide(){earth.contentWindow?.postMessage({type:'ny-ride',destination:state.destination},location.origin);}
 earth.addEventListener('load',()=>{if(travelling)requestRide();});
 let recording;
 let stopAudio;
@@ -60,11 +60,24 @@ function acceptControl(next){
  state=next.state;
  if(previous.current!==state.current||state.reveal||state.phase==='earth')audio.pause();
  if(state.phase==='earth')scrollOpened=false;
- if(state.ride!==previous.ride&&state.ride&&!host&&!state.finale&&!reached&&!travelling){
-  travelling=true;
-  requestRide();
+ if(!host&&state.ride!==previous.ride&&state.ride&&!state.finale){
+  const destination=state.destination??'flight';
+  const resetScene=travelling||previous.finale||!earth.src;
+  reached=false;
+  scrollIntro=false;
+  scrollOpened=destination==='quiz';
+  travelling=destination==='flight'||destination==='molecule';
+  const scene='../physics/earth/scene.html?newyear=1&ride='+state.ride;
+  if(destination!=='quiz'||resetScene)earth.src=scene;
  }
- if(host&&state.flightError!==previous.flightError)finaleStatus.textContent='Маршрут не загрузился. Повторите запуск.';
+ if(!state.finale&&finaleView){
+  clearTimeout(letterTimer);
+  finaleView=0;
+  document.body.classList.remove('in-finale');
+ }
+ if(host&&state.flightError!==previous.flightError&&state.flightError>=state.ride)
+  finaleStatus.textContent='Маршрут остановился. Повторите перелёт или откройте пластохинол напрямую.';
+
  render();
  const clip=state.current!==previous.current&&state.current!==null&&!state.reveal&&window.quizQuestions[state.current]?.[2];
  if(clip&&(!host&&scrollOpened||host&&clips.has(clip)))play(clip);
@@ -142,6 +155,19 @@ async function mailbox(method='GET'){
  return result;
 }
 finaleStart.hidden=!host;
+if(host){
+ const panel=element(document.querySelector('nav'),'section',undefined,'host-actions');
+ for(const [destination,label] of [
+  ['orbit','На орбиту'],['flight','Запустить перелёт к хлоропласту'],
+  ['molecule','К пластохинолу'],['quiz','Открыть квиз']
+ ]){
+  button(panel,label,async()=>{
+   const update={ride:Date.now(),destination,finale:0,
+    phase:destination==='quiz'?(state.warm===5?'board':'warm'):'earth'};
+   if(await commit(update))finaleStatus.textContent='Команда отправлена на экран зала.';
+  });
+ }
+}
 finaleStart.onclick=async()=>{
  if(!confirm('Начать финал? После этого приём писем закроется.'))return;
  finaleStart.disabled=true;
@@ -228,7 +254,7 @@ function render(){
   return;
  }
  if(!playing){
-  if(host){element(stage,'h1','Квиз · Пульт');button(stage,'Запустить перелёт к хлоропласту',async()=>{if(await commit({ride:Date.now()}))finaleStatus.textContent='Команда отправлена на экран зала.';});contentControls(stage);return;}
+  if(host){element(stage,'h1','Квиз · Пульт');contentControls(stage);return;}
   if(!earth.src)earth.src='../physics/earth/scene.html?newyear=1';
   earth.hidden=false;
   return;
@@ -264,7 +290,7 @@ function render(){
   }
  }
  if(scrollVisible)stage.append(controls);
- if(host){contentControls(stage);button(controls,'К тилакоиду',()=>commit({phase:'earth'}));}
+ if(host){contentControls(stage);}
 }
 addEventListener('message',e=>{
  if(e.origin!==location.origin||e.source!==earth.contentWindow)return;
@@ -274,8 +300,8 @@ addEventListener('message',e=>{
   render();
   controls.querySelector('button')?.focus();
  }
- if(e.data?.type==='ny-arrived'){reached=true;travelling=false;render();}
- if(e.data?.type==='ny-failed'){travelling=false;render();commit({flightError:Date.now()});}
+ if(e.data?.type==='ny-arrived'&&travelling){reached=true;travelling=false;render();}
+ if(e.data?.type==='ny-failed'&&travelling){travelling=false;render();commit({flightError:Date.now()});}
 });
 render();
 
