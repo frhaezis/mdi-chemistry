@@ -160,7 +160,7 @@
    const b6f=[...scope().querySelectorAll('button.enzyme-pin')].find(button=>button.textContent.trim()==='b₆f');
    if(!b6f)throw new Error('В модели ФЭТЦ отсутствует комплекс b₆f');
    b6f.click();
-   await until(()=>scope()?.querySelector('.holiday-scroll'),15000);
+   await until(()=>[...(scope()?.querySelectorAll('button.enzyme-pin[aria-pressed=true]')??[])].some(button=>button.textContent.trim()==='b₆f'),15000);
    arrived=true;
    report(arrived?'ny-arrived':'ny-failed');
   }catch(error){console.error(error);report('ny-failed');}

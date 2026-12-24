@@ -41,6 +41,12 @@ export function createView(ui){
  const traced=markerForMolecule(ui.state);
  let hydrogen=true,filling=false,signs=true,marked=traced,tags=[];
  let current=ui.state.bond,detailZoom=1,exitZoom;
+ const holidayBond=window.earthHolidayQuiz&&m.id==='pqh2'&&ui.state.cell==='forest'&&ui.state.path==='light'
+  &&pathways.get('light').steps[ui.state.step]?.key==='b6f'
+   ?bonds.findIndex(([a,b])=>(a===0&&b===46)||(a===46&&b===0))
+   : -1;
+ let holidayScroll;
+
  const sugar=sugars.indexOf(m.id);
  let aligned=false;
  const overviewLimit=()=>bonds.length?clamp(radius*.54,1.7,9):3;
@@ -134,20 +140,26 @@ export function createView(ui){
   context.end();buffer.end();s.redraw()
  }
  function marks(){
-  tags=[];ui.labels.replaceChildren();
+  tags=[];holidayScroll=undefined;ui.labels.replaceChildren();
   atoms.forEach(([symbol,q],i)=>{
    if(hidden(i)||!signs||filling||aligned&&!highlighted.has(i))return;
    if(current!=null&&!bonds[current].slice(0,2).includes(i))return;
    const a=el('span','molecular-symbol',aligned?highlighted.get(i):symbol+ionSign(q));
    if(current!=null){
     a.classList.add('identified');
-    if(level()>0)a.textContent=symbol+(i+1)
+    if(level()>0||current===holidayBond)a.textContent=symbol+(i+1)
    }
    ui.labels.append(a);tags.push({a,i})
   });
   if(current!=null){
    const note=el('span','measure-tag',length(current));
    ui.labels.append(note);tags.push({a:note,i:-1})
+   if(current===holidayBond){
+    holidayScroll=btn('📜',window.earthHolidayQuiz,'enzyme-pin holiday-scroll','Открыть свиток квиза');
+    holidayScroll.setAttribute('aria-label','Открыть свиток квиза');
+    holidayScroll.style.cssText='pointer-events:auto;color:#fff4d8;background:#4b331f;border:1px solid #f1cf81;padding:.45rem .6rem';
+    ui.labels.append(holidayScroll);
+   }
   }
  }
  function label(){
@@ -167,6 +179,7 @@ export function createView(ui){
    placeMarker(s,p[i],a,{bleed:-9});
    if(!a.hidden)avoid.push(pos)
   }
+  if(holidayScroll)placeMarker(s,center(holidayBond),holidayScroll,{y:30,bleed:-16});
   ui.memory.moleculePose={key:m.id,q:s.group.quaternion.clone()}
  }
  function related(){

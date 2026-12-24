@@ -247,11 +247,6 @@ export function membraneSystem(ui,parent,path,step,jump){
   }
   for(const [id,name,x] of sites)label(name,V(x,(synth(id)?-3.31:1.53)+mid(x,0),.74),id);
   if(green)label('PQ',V(-2.77,-1.47,.56),'plastoq');
-  if(window.earthHolidayQuiz && path.key==='light' && ui.state.cell==='forest' && step.key==='b6f'){
-   const scroll=btn('📜 Открыть свиток квиза',window.earthHolidayQuiz,'enzyme-pin holiday-scroll');
-   scroll.style.cssText='pointer-events:auto;color:#fff4d8;background:#4b331f;border:1px solid #f1cf81;padding:.65rem .85rem;font-weight:700;white-space:nowrap';
-   ui.labels.append(scroll);buttons.push({node:scroll,point:V(-1.29,2.38+mid(-1.29,0),.74)});
-  }
   const sides=redox?['Межмембранное пространство','Матрикс']:green?['Просвет тилакоида',ui.state.cell==='forest'?'Строма':'Цитозоль']:ui.state.part==='vacuole'?['Цитозоль','Просвет вакуоли']:['Внешняя среда','Цитоплазма'];
   label(sides[0],V(0,3.8,0));label(sides[1],V(0,-3.76,0));
  }
