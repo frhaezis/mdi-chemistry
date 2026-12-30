@@ -57,6 +57,16 @@ async function holidayScreen(request,env){
     equal(grant[2],await holidayScreenProof(env,grant[1])));
 }
 
+const earthGuestCookie='__Host-earth-guest';
+const earthGuestDigest='db76dcdbf4328139af5853afd7a553c701bafac5b6276f91404d9f5f6f6cfcb2';
+const earthScene='/physics/earth/scene.html';
+async function validEarthGuest(token){
+  return typeof token==='string'&&/^[a-f0-9]{48}$/.test(token)&&equal(await keyFor(token),earthGuestDigest);
+}
+const earthGuestAsset=path=>/^\/(?:physics\/earth|shared\/cells|engine)\//.test(path)||
+  ['/molecular-registry.js','/molecule-conformers.js','/metabolites-data.js','/discovery.css',
+    '/discovery.js','/substance-ui.js','/physics-cosmos-stories.js','/physics-history-c.js'].includes(path);
+
 function validFortune(wheel){
   const int=(n,max)=>Number.isSafeInteger(n)&&n>=0&&n<=max;
   const snapshot=w=>!!w&&typeof w==='object'&&
@@ -446,6 +456,14 @@ export function application(assets,catalog){
       if((request.headers.has('X-Preview-Student')||url.searchParams.has('preview'))&&method!=='GET')return fail('Просмотр без изменений.',403);
       if(path==='/api/newyear2027/control')return await holidayControl(request,env,url);
       if(method==='GET'||method==='HEAD'){
+        if(path==='/earth/'){
+          const token=url.searchParams.get('view');
+          if(method==='GET'&&await validEarthGuest(token))
+            return new Response(null,{status:303,headers:{Location:earthScene,
+              'Set-Cookie':earthGuestCookie+'='+token+'; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=86400',
+              'Cache-Control':'no-store','Referrer-Policy':'no-referrer'}});
+          return fail('Откройте гостевую ссылку на Землю.',401);
+        }
         const holidayIndex=['/newyear2027/','/newyear2027/index.html'].includes(path);
         if(method==='GET'&&holidayIndex&&!url.searchParams.has('host')){
           const token=url.searchParams.get('view');
@@ -477,8 +495,17 @@ export function application(assets,catalog){
         const home=path==='/'||path==='/index.html';
         if(!user&&home&&url.searchParams.has('preview'))return Response.redirect(new URL('/#teacher',url),302);
         const holidayScreenOnly=!user&&screenAssets.has(path)&&!url.searchParams.has('host')&&await holidayScreen(request,env);
-        if(!user&&!holidayScreenOnly)return home?assetResponse(assets['/gate.html'],method):fail('Сначала войдите.',401);
-        if(!holidayScreenOnly){
+        const earthToken=request.headers.get('Cookie')?.split(';').map(pair=>pair.trim())
+          .find(pair=>pair.startsWith(earthGuestCookie+'='))?.slice(earthGuestCookie.length+1);
+        const earthGuestOnly=!user&&earthGuestAsset(path)&&await validEarthGuest(earthToken);
+        if(earthGuestOnly&&path===earthScene){
+          const asset=assets[earthScene];
+          const body=asset.body.replace('<html lang="ru">','<html lang="ru" data-earth-file>')
+            .replace(/^<script src="\.\.\/\.\.\/newyear2027\/(?:capitals|earth-route)\.js"><\/script>\r?\n/gm,'');
+          return assetResponse({...asset,body},method);
+        }
+        if(!user&&!holidayScreenOnly&&!earthGuestOnly)return home?assetResponse(assets['/gate.html'],method):fail('Сначала войдите.',401);
+        if(!holidayScreenOnly&&!earthGuestOnly){
           const allowed=subjectsOf(user);
           if(path.startsWith('/shared/cells/')&&!permits(user,'biology','explore')&&!permits(user,'physics','explore'))return fail('Этот раздел пока закрыт.',403);
           if(sharedMolecules.has(path)&&!allowed.some(s=>s==='chemistry'||s==='physics'))return fail('Этот раздел пока закрыт.',403);
