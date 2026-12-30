@@ -97,13 +97,16 @@ export function relatedSubstanceSearch(symbol){
     list.hidden=true;empty.hidden=true;input.setAttribute('aria-expanded','false');input.removeAttribute('aria-activedescendant');
   }
   function choose(item){
-    input.value=prettyFormula(item.formula);hide();
+    const selectedFormula=prettyFormula(item.formula);
+    input.value=selectedFormula;hide();
     // Native dialog focus restoration precedes the asynchronous close event.
     // Keep suggestions closed so a second Escape reaches the element card.
     viewing=true;
     openSubstance(item,input,{restoreFocus:()=>{
       if(!input.closest('dialog:not([open])'))input.focus({preventScroll:true});
-      hide();viewing=false;
+      viewing=false;
+      if(input.value!==selectedFormula&&document.activeElement===input)render();
+      else hide();
     }});
   }
   function highlight(index){
