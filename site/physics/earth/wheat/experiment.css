@@ -1,0 +1,102 @@
+/* Experiments use the existing microscope toolbar, lesson, controls and lens. */
+#study[data-section=wheat]{
+ --wh-graph:clamp(136px,22dvh,245px);--wh-bottom:calc(var(--edge) + 60px);
+ --wh-plot-gap:0px;--wh-pane:#0b1528b8;--wh-grid:#d9ecff24
+}
+#study[data-section=wheat].has-graph{--wh-plot-gap:calc(var(--wh-graph) + 4px)}
+#study[data-section=wheat] .workstage{top:calc(var(--start) + 47px);bottom:calc(var(--wh-bottom) + var(--wh-plot-gap))}
+#study[data-section=wheat] .study-instruments{justify-content:center;flex-wrap:nowrap;gap:6px;max-height:44px}
+#study[data-section=wheat] .study-top{float:none;justify-content:space-between;margin:0 0 15px}
+.w-bar{flex:1;min-width:0}
+#study .w-bar select{margin:0;border-radius:20px;padding-left:13px;font-size:13px;color:var(--peach);background-color:#0b1426b3;font-weight:550}
+#study .w-compact{display:none;max-width:min(100%,312px);border-radius:24px;padding:4px 32px 4px 14px;min-height:33px}
+#study .w-tabs{max-width:100%;overflow:auto;scrollbar-width:none}
+#study .w-pin{
+ font:510 clamp(11px,.88vw,14px)/1.23 system-ui;max-width:176px;padding:4px 9px;
+ text-shadow:0 1px 5px #030816;background:#0a1429bd;color:#f4f9ff;white-space:nowrap;
+ border:1px solid #e3f6ff30;border-radius:18px;box-shadow:0 2px 6px #060f2333
+}
+#study span.w-pin{pointer-events:none}
+#study .w-pin.hot{color:var(--peach);border-color:#ffce9955}
+#study .w-pin.light{color:#93f4e3;border-color:#94e6ed52}
+#study .w-pin.plain{background:none;border:0;text-shadow:0 1px 6px #02061b,0 1px 8px #000;box-shadow:none}
+#study .w-pin[hidden]{display:none}
+#study .w-tabs button{font-size:13px;padding:7px 14px}
+#study .w-plot{
+ position:absolute;display:block;top:auto;right:auto;height:var(--wh-graph);left:var(--room-x);bottom:var(--wh-bottom);
+ border-radius:12px;max-height:100%;pointer-events:none;cursor:default;
+ width:calc(100% - var(--room-x) - var(--pad));background:linear-gradient(180deg,#0d1b32b5,#0b142be6);
+ box-shadow:inset 0 0 0 1px #98b3dc22
+}
+#study .w-interactive{touch-action:none;cursor:crosshair;pointer-events:auto}
+#study .workstage .w-plot{left:0;top:0;width:100%;height:100%;background:#081528d9}
+#study.w-flat .study-magnify{display:none}
+#study.w-flat .study-caption{right:var(--pad)}
+#study[data-section=wheat] .study-caption{flex-direction:column;gap:0;line-height:1.28}
+#study[data-section=wheat] .study-caption .study-range{width:min(565px,100%);margin:0;font-size:12px}
+#study[data-section=wheat] .study-caption .study-range output{font-size:12px}
+.w-caption{font-size:13px;letter-spacing:.01em;color:var(--quiet);text-wrap:balance}
+.w-ref{pointer-events:auto;border-top:1px solid var(--wh-grid);margin-top:16px;padding-top:12px;font-size:12px;color:#c0d0e6}
+.w-ref summary{cursor:pointer;color:var(--aqua)}
+.w-ref a{display:block;color:var(--peach);padding:4px 0;text-underline-offset:2px}
+.w-ref a:hover{color:white}
+.w-legend{display:flex;flex-wrap:wrap;column-gap:13px;row-gap:6px;margin-block:12px;align-items:center}
+#study .w-legend :is(span,button){font-size:12px;color:var(--quiet);padding:0;border:0;background:none;text-align:left}
+.w-legend :is(span,button):before{content:'';display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;background:var(--swatch);box-shadow:0 0 7px color-mix(in srgb,var(--swatch) 40%,transparent)}
+#study .w-legend button:hover{color:#fff}
+#study .w-readout{
+ font-variant-numeric:tabular-nums;display:grid;grid-template-columns:1fr max-content;
+ column-gap:9px;row-gap:4px;margin:12px 0;font-size:13px;color:#c2d6e8;align-items:baseline
+}
+.w-readout dt,.w-readout dd{margin:0}
+.w-readout dd{color:#ffe2c8;font-weight:540;text-align:right}
+.w-large{font:550 clamp(21px,1.65vw,32px)/1.24 system-ui;font-variant-numeric:tabular-nums;color:var(--peach);margin-block:8px}
+.w-muted{font-size:12px;color:#bccce1}
+.w-field{display:block;font:inherit;color:#c7daee;margin-top:8px}
+#study .w-field :is(input:not([type=checkbox]),textarea){display:block;width:100%;border:1px solid var(--line);border-radius:9px;background:#0d162a;color:white;font:inherit;padding:8px;margin-block:6px}
+#study .w-field input[type=file]{font-size:12px}
+#study .w-field input::file-selector-button{background:#1b3047;color:#e5f7ff;border:1px solid #aecce255;padding:6px 9px;border-radius:9px;margin-right:8px;cursor:pointer}
+#study .w-field input[type=checkbox]{accent-color:var(--peach);vertical-align:middle;margin:2px 7px 2px 0}
+#study[data-section=wheat] button:disabled{opacity:.42;cursor:default}
+#study[data-section=wheat] .study-panel{scrollbar-gutter:stable}
+#study[data-section=wheat] .study-panel .study-switch{flex-wrap:wrap;width:fit-content;max-width:100%;border-radius:18px}
+#study[data-section=wheat] .study-panel .study-switch button{white-space:normal;min-width:fit-content;font-size:12px;padding:6px 10px}
+#study[data-section=wheat] .lesson{hyphens:auto}
+#study .w-note{margin-top:14px;color:#bfd6e8;font-size:13px}
+#study .w-note summary{color:#9ce3d6;cursor:pointer}
+#study .w-message{display:block;white-space:pre-line;font-size:13px;color:var(--peach);margin-block:6px}
+#study .w-table{font-size:12px;font-variant-numeric:tabular-nums;border-collapse:collapse;width:100%;text-align:right;color:#c7d7e8}
+#study .w-table :is(td,th){border-bottom:1px solid #cfdeff20;padding:5px 2px}
+#study .w-table :is(td,th):first-child{text-align:left}
+#study .w-table button{padding:3px 4px;font-size:12px;border-radius:8px}
+#study .w-table .marked{color:var(--peach);background:#ffdfcd10}
+@media(max-width:1070px),(max-height:660px){
+ #study .w-tabs button{font-size:12px;padding:6px 10px}
+ #study[data-section=wheat]{--wh-graph:clamp(110px,22dvh,172px)}
+ .w-caption{font-size:12px}
+}
+@media(max-width:900px),(max-height:540px){
+ #study .w-tabs{display:none}
+ #study .w-compact{display:block;margin:0}
+ #study[data-section=wheat] .study-instruments{height:34px}
+}
+@media(max-width:760px) and (min-height:541px),(max-aspect-ratio:3/4) and (min-height:650px),(max-width:535px){
+ #study[data-section=wheat]{--wh-bottom:calc(var(--edge) + 47px);--wh-graph:clamp(86px,14dvh,162px)}
+ #study[data-section=wheat] .workstage{top:calc(var(--start) + 31px)}
+ #study[data-section=wheat]>.w-plot{width:calc(100% - 2*var(--room-x))}
+ #study[data-section=wheat] .study-top{margin-bottom:10px}
+ #study .w-bar select{min-height:32px}
+ #study[data-section=wheat] .study-caption .study-range{font-size:11px;gap:1px}
+ #study .w-pin{font-size:10px;padding:3px 6px}
+ .w-caption{font-size:11px}
+}
+@media(max-height:540px){
+ #study[data-section=wheat]{--wh-graph:clamp(70px,23dvh,108px);--wh-bottom:calc(var(--edge) + 43px)}
+ #study[data-section=wheat] .workstage{top:calc(var(--start) + 33px)}
+ #study[data-section=wheat] .study-caption .study-range{gap:0}
+ #study .w-pin{font-size:10px;padding:3px 6px}
+}
+@media(max-height:640px) and (max-width:535px){
+ #study[data-section=wheat] .study-panel{height:clamp(133px,30dvh,190px)}
+ #study[data-section=wheat]{--edge:calc(clamp(133px,30dvh,190px) + 14px)}
+}

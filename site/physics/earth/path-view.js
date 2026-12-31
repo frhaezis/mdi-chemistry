@@ -287,6 +287,21 @@ export function createView(ui,anchor){
  }
  function build(){
   learn();
+  if(wheat){
+   const go=(name,research)=>btn(name,()=>{
+    if(research==='season'||research==='stress')ui.memory.wheatTarget={dest:research,view:4};
+    if(research==='systems'){
+     // PSII / PQ reduction / b6f / PSI / ATP synthase.
+     ui.memory.wheatTarget={dest:research,view:[1,2,2,2,4][current],
+      context:{electron:[null,1,3,5,null][current]}}
+    }
+    if(research==='season')ui.memory.wheatTarget.context={fromCalvin:true,starch:product==='starch'};
+    ui.visit({cell,research})
+   },'lesson-link');
+   const entry=light?row(go('Исследователь','systems'),go('PAM','stress')):row(go('Путь ¹³C в зерно','season'));
+   ui.panel.querySelector('.lesson-title')?.after(entry)
+   if(!light&&guide?.labelCarbon)entry.after(hint('Метка ¹³C · проследите, как углерод CO₂ попадает в триозофосфат.'))
+  }
   const {foot,tools}=ui;
   const bar=switcher(choices,choices.indexOf(memory.view),index=>display(choices[index]),'view-mode');
   status=btn('',ui.openExperiment,'path-rate','Изменить условия в лаборатории');

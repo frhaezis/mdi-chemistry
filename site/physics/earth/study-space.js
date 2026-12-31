@@ -107,11 +107,14 @@ export function stage(renderer,viewport,access){
  const camera=new T.PerspectiveCamera(33,1,.04,600);
  const pick=new T.Raycaster(),ndc=new T.Vector2(),point=V(),vector=V(),rotation=new T.Quaternion();
  const offset=new T.Vector2(),target=V(),to=V();
- let zoom=1,goal=1,radius=1,nm=.1,rect,dirty=true,heading,arrival,approach;
+ let zoom=1,goal=1,radius=1,nm=.1,rect,dirty=true,heading,arrival,approach,frame;
+ function fit(){
+  if(frame)radius=Math.max(frame.w/rect.w,frame.h/rect.h)*Math.min(rect.w,rect.h)/2.28
+ }
  const layout=()=>{
   const {left,top,width,height}=viewport.getBoundingClientRect();
   const w=Math.max(width,40),h=Math.max(height,40);
-  rect={left,top,w,h,cx:left+w/2,cy:top+h/2};
+  rect={left,top,w,h,cx:left+w/2,cy:top+h/2};fit();
   dirty=true
  };
  layout();
@@ -230,7 +233,8 @@ export function stage(renderer,viewport,access){
    if(instant||reduced){group.quaternion.copy(q);heading=null}
    dirty=true
   },
-  bounds(r,unit=.1){radius=Math.max(r,.01);nm=unit;dirty=true},
+  bounds(r,unit=.1){frame=null;radius=Math.max(r,.01);nm=unit;dirty=true},
+  frame(w,h,unit=0){frame={w,h};nm=unit;fit();dirty=true},
   get rect(){return rect},get dirty(){return dirty},get zoom(){return goal},
   get field(){return 2.28*radius*nm*innerHeight/Math.min(rect.w,rect.h)/goal},
   get radius(){return radius},redraw(){dirty=true},

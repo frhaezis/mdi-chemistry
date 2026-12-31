@@ -1,4 +1,5 @@
 import {ribosomePart} from '../../shared/cells/ribosomes.js';
+import {topics,isTopic,research} from './wheat/topics.js';
 import {traceOf} from './atom-trace.js';
 import {codonTable,geneticRoles,substitution,parentsFor} from './genetic-code.js';
 import {molecules} from '../../molecular-registry.js';
@@ -21,6 +22,7 @@ export function geneRoute(cell,gene,part){
  return {cell,part,gene}
 }
 export function normalizeStudy(dest,complex){
+ if(dest.cell==='syria'&&isTopic(dest.research))return research(dest.research);
  let {cell,part,path,gene,step,molecule,bond}=dest;
  if(complex&&pathways.has(path)){
   const index=pathways.get(path).steps.findIndex(s=>s.key===complex);
@@ -52,6 +54,7 @@ export function switchCell(context,cell){
  return dest.cell===cell?dest:next
 }
 export function investigationTitle(d){
+ if(isTopic(d.research))return topics[d.research][1];
  return molecules.get(d.molecule)?.label||pathways.get(d.path)?.title||geneTopics[d.gene]?.[0]
 }
 function relevant(context,id){

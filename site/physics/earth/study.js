@@ -21,6 +21,7 @@ export function createStudy(renderer,access){
  let active,chosen,lesson,section,builder,entrance=.44,spot,animated=false;
  const kit={
   ...access,root,panel:$('.lesson'),viewport,tools:$('.study-instruments'),foot:$('.study-caption'),
+  get playing(){return access.active},
   labels:$('.markers'),glass,memory,
   get state(){return active},
   get running(){return access.active},
@@ -40,7 +41,7 @@ export function createStudy(renderer,access){
   const was=panel.scrollTop;
   const target=access.root.activeElement;
   const focus=toolbar.contains(target);
-  toolbar.replaceChildren(levelSwitch(),btn('⌕',()=>access.search(section),'jump-search','Сменить тему'));
+  toolbar.replaceChildren(lesson.toolbar?.()??levelSwitch(),btn('⌕',()=>access.search(section),'jump-search','Сменить тему'));
   for(const node of [kit.panel,kit.tools,kit.foot,kit.labels])node.replaceChildren();
   lesson.build();
   panel.scrollTop=keepPosition?was:0;
@@ -50,7 +51,7 @@ export function createStudy(renderer,access){
     panel.scrollTop=Math.max(0,card.getBoundingClientRect().top-panel.getBoundingClientRect().top-54)
    }
   }
-  if(focus)toolbar.querySelector('[aria-pressed=true]').focus({preventScroll:true});
+  if(focus)toolbar.querySelector('[aria-pressed=true],select')?.focus({preventScroll:true});
   glass.resize()
  }
  function dismiss(){
@@ -60,7 +61,7 @@ export function createStudy(renderer,access){
  }
  function show(anchor,copied){
   root.hidden=false;
-  active=chosen;section=active.molecule?'molecules':active.gene?'gene':'paths';
+  active=chosen;section=active.research?'wheat':active.molecule?'molecules':active.gene?'gene':'paths';
   root.dataset.section=section;
   glass.resize();
   lesson=builder(kit,anchor);
@@ -91,6 +92,11 @@ export function createStudy(renderer,access){
  }
  async function prepare(dest){
   const next=dest;
+  if(next.research){
+   const {prepareExperiment}=await import('./wheat/experiment.js');
+   const view=await prepareExperiment(next.research,access.root);
+   builder=view;chosen=next;return
+  }
   const component=next.molecule?await import('./molecule-view.js'):next.gene?await import('./gene-view.js'):await import('./path-view.js');
   chosen=next;builder=component.createView
  }
@@ -118,6 +124,7 @@ export function createStudy(renderer,access){
  onLevel(()=>refresh(true));
  return {
   prepare,show,hide:dismiss,holidayLens:()=>lesson?.holidayLens?.(),resize:()=>glass.resize(),
+  out:()=>lesson?.out?.(),details:()=>lesson?.details?.(),
   remember:()=>({pose:glass.remember(),entrance,scroll:panel.scrollTop,appearance:lesson?.appearance?.()}),
   get center(){return glass.rect},
   condition:c=>{lesson?.conditions?.(c);glass.redraw()},

@@ -118,6 +118,7 @@ function title(){
 let level=-1,interrupted=null;
 function refresh(){
  wheatVoyage.sync();
+ $('#wheat-lab').hidden=!wheatTrail.active()||p<1.6;
  if(wheatVoyage.active)return;
  const shore=atFork(),[label,action]=title(),stop=routeEnd();
  needle.sync();
@@ -251,6 +252,8 @@ function increment(dir,large=false){
 $('#plus').onclick=()=>step(increment(1,true));$('#minus').onclick=()=>step(increment(-1,true));
 $('#home').onclick=home;
 $('#locations').onclick=()=>{if(!inSpace())return journey.search('places');stopSpin();if(target){cam.lon=target.lon;cam.lat=target.lat}repaint=true;picker.showModal()};
+$('#wheat-sun').onclick=()=>journey.visit({cell:'syria',research:'optics'});
+$('#wheat-lab').onclick=()=>journey.search('wheat');
 $('#info').onclick=async()=>{
  if(wheatVoyage.active){wheatVoyage.explain();return}
  const section=side===1&&p>2?needle.current():null;

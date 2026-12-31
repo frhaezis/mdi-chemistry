@@ -22,7 +22,7 @@ export function mountScope(host){
 </div>
 </header>
 <aside id="compare-bar" hidden><span></span><button id="swap"></button><button aria-label="Завершить сравнение" id="unpair">×</button></aside>
-<div id="rail"><button id="wheat-follow" hidden></button><button id="pair">Сравнить</button><button id="process"></button><button id="closer"></button><button id="organelle-ribosomes" aria-pressed="false" hidden></button></div>
+<div id="rail"><button id="wheat-follow" hidden></button><button id="pair">Сравнить</button><button id="process"></button><button id="investigate" hidden>Исследователь</button><button id="closer"></button><button id="organelle-ribosomes" aria-pressed="false" hidden></button></div>
 <aside id="notebook" hidden aria-label="Сведения и лаборатория"></aside>
 <section id="study" hidden></section>
 <div id="zoom-pair"><button id="plus-cell" aria-label="Приблизить">+</button><button id="minus-cell" aria-label="Отдалить">−</button></div>

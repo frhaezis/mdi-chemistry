@@ -41,12 +41,13 @@ const wheatVoyage=(()=>{
    level=tick;ticks.forEach((v,j)=>v.className=j===tick?'here':j<tick?'on':'')
   }
  }
- function start(id){
+ function start(id,labelCarbon=false){
   if(!wheatTrail.active()||!routeEnd()||route)return;
   route=id;stages=[...(water()?root:air),[-.23,'Мезофилл','В клетках под эпидермой видны хлоропласты и крупные вакуоли.']];
   first=stages[0][0];distance=aim=first;clock=0;wet=true;aperture=1;
   shell.dataset.voyage=id;entries.hidden=true;
-  $('#position').innerHTML='Пшеница мягкая<span>Учебная модель</span>';
+  if(labelCarbon)shell.dataset.isotope='13C';
+  $('#position').innerHTML=labelCarbon?'Пшеница мягкая<span>Метка ¹³CO₂</span>':'Пшеница мягкая<span>Учебная модель</span>';
   $('#position').dataset.key='wheat';
   $('#back span').textContent='К листу';back.setAttribute('aria-label','К листу');
   previousPause=paused;
@@ -57,7 +58,7 @@ const wheatVoyage=(()=>{
  }
  function leave(restore=true){
   if(!route)return;
-  route='';gate.hidden=true;delete shell.dataset.voyage;delete shell.dataset.voyagePhase;
+  route='';gate.hidden=true;delete shell.dataset.voyage;delete shell.dataset.voyagePhase;delete shell.dataset.isotope;
   if($('#waiting').dataset.state==='wheat')$('#waiting').hidden=true;
   toggle(previousPause);grab=null;fingers.clear();pointers.clear();
   repaint=true;
@@ -83,6 +84,7 @@ const wheatVoyage=(()=>{
   $('#aboutTitle').textContent=stage()[1];
   $('#field-level').replaceChildren();$('#fieldbook').replaceChildren();
   const notes=[stage()[2]];
+  if(shell.dataset.isotope)notes.push('Прослеживаем изотоп ¹³C в составе CO₂. После фиксации Рубиско метку можно найти в сахарозе, а позднее в крахмале зерновки.');
   if(distance<0&&!water())notes.push('У злаков две гантелевидные замыкающие клетки работают вместе с боковыми побочными клетками. При закрытии устьица поступление CO₂ и потеря водяного пара снижаются. Вода и CO₂ движутся в обе стороны.');
   else if(distance<4&&water())notes.push('Это одна из возможных траекторий воды. Основная часть поглощённой растением воды испаряется при транспирации. Здесь выбрана малая доля, достигающая фотосистемы II.');
   if(regulating())notes.push(wet?'Синий свет активирует H⁺-АТФазу. Вход K⁺ и воды повышает тургор замыкающих клеток.':'При дефиците воды сигнал АБК вызывает выход анионов и K⁺. Вода уходит, тургор падает.');

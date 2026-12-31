@@ -1,10 +1,12 @@
 import {cells,parts,animal,attachPart} from '../../shared/cells/models.js';
 import {substitution,parentsFor} from './genetic-code.js';
+import {isTopic} from './wheat/topics.js';
 
 // URLs contain stable keys only. They always carry their biological
 // context, even when opened directly on a bond or on a single reaction.
-export function routeFor({cell=animal,part,path,step,gene,molecule,bond,trace,codon,change,parents,sites}){
+export function routeFor({cell=animal,part,path,step,gene,molecule,bond,trace,codon,change,parents,sites,research}){
  let key='cell/'+cell;
+ if(cell==='syria'&&isTopic(research))return key+'/research/'+research;
  if(part)key+='/part/'+part;
  if(path)key+='/path/'+path+(step?'/step/'+step:'');
  if(path&&trace!=null)key+='/trace/'+trace;
@@ -18,6 +20,8 @@ export function routeFor({cell=animal,part,path,step,gene,molecule,bond,trace,co
 }
 export function parseRoute(text){
  const fields=text.split('/'),out={cell:animal};
+ if(fields.length===4&&fields[0]==='cell'&&fields[1]==='syria'&&fields[2]==='research'&&isTopic(fields[3]))
+  return {cell:'syria',research:fields[3]};
  if(fields.length%2||fields.length>14)return null;
  for(let i=0;i<fields.length;i+=2){
   const k=fields[i],v=fields[i+1];

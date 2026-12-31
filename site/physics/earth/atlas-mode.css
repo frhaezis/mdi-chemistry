@@ -161,6 +161,16 @@
 #wheat-entry .tip,#wheat-gate{height:44px;font-size:14px;letter-spacing:.01em;font-weight:450}
 #wheat-entry .tip{gap:4px}
 #wheat-entry .tip svg{width:17px}
+#wheat-lab{position:absolute;left:0;top:56px;font-size:14px;min-height:36px;border:1px solid #d5faff48;border-radius:22px;padding:5px 13px;background:#06162365;backdrop-filter:blur(15px)}
+#wheat-lab[hidden]{display:none}
+#wheat-lab:hover{background:#102334aa}
+@media(max-width:700px){
+ #wheat-lab{top:79px;font-size:12px}
+}
+@media(max-width:359px){
+ #wheat-entry{gap:4px}
+ #wheat-entry .tip{font-size:11px;gap:0}
+}
 #wheat-gate{gap:8px}
 #wheat-gate:before{content:'';height:16px;border-left:1px solid #fff5}
 main[data-voyage] #go{min-width:0}

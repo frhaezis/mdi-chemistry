@@ -229,6 +229,18 @@ journey=(()=>{
   const job=++serial;
   opening=false;
   if($('#waiting').dataset.state==='failure'){$('#waiting').dataset.state='';$('#waiting').hidden=true}
+  // Return from a wheat experiment to the same native plant and its two journeys.
+  if(['plant','co2','carbon13','water','leaf'].includes(dest.wheatSource)){
+   const site=sites.find(o=>o.id==='syria');
+   hideLayers();clearCamera();wake();prefetch=null;fromTrail=false;
+   selectSite(site,true);
+   cam.tween=null;cam.lon=site.lon;cam.lat=site.lat;
+   p=goal=dest.wheatSource==='plant'?2:routeMax();
+   repaint=true;refresh();setPath(mapPath());
+   if(dest.wheatSource==='carbon13')wheatVoyage.start('co2',true);
+   else if(['co2','water'].includes(dest.wheatSource))wheatVoyage.start(dest.wheatSource);
+   return
+  }
   if(dest.organism==='syria')dest={site:'syria'};
   if(dest.organism)return organism(dest.organism,job);
   if(dest.compare){try{await scope?.compare(dest.compare)}catch(error){fail(error)}return}

@@ -101,6 +101,7 @@ function score(row,words){
 function atHost(row,cell){
  const h=cells.get(cell),d=row.dest;
  switch(row.tab){
+  case 'wheat':if(cell==='syria')return d;break;
   case 'parts':if(hasPart(h,d.part))return {cell,part:d.part};break;
   case 'paths':if(pathways.get(d.path).rule(h))return routeToPath(cell,d.path,d.step);break;
   case 'gene':{

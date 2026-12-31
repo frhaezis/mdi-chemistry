@@ -2,8 +2,9 @@ import {catalogItem,findCatalog,absence} from './catalogue-search.js';
 import {organisms,cells,parts,partIndex,attachPart,siteCell,animal} from '../../shared/cells/models.js';
 import {studyIndex,switchCell,investigationTitle} from './study-index.js';
 import {parseRoute} from './route.js';
+import {topics,research} from './wheat/topics.js';
 import {sample,substitution} from './genetic-code.js';
-const tabs={all:'Всё',places:'Организмы',cells:'Клетки',human:'Человек',parts:'Органеллы',paths:'Биохимия',gene:'Генетика',molecules:'Молекулы',space:'Вселенная'};
+const tabs={all:'Всё',places:'Организмы',wheat:'Пшеница',cells:'Клетки',human:'Человек',parts:'Органеллы',paths:'Биохимия',gene:'Генетика',molecules:'Молекулы',space:'Вселенная'};
 const text=(tag,content,cl='')=>{
  const n=document.createElement(tag);n.textContent=content;n.className=cl;return n
 };
@@ -54,6 +55,8 @@ export function directory(sites,visit){
     entry.human?'Клетки человека':'Клетки организмов','',entry.habitat)
   }
   if(compare)return;
+  for(const [key,[num,title,detail,alias]] of Object.entries(topics))
+   add('wheat',key,title,num+' · '+detail,research(key),'Пшеница · долина Евфрата','',alias+' пшеница Сирия');
   for(const [group,...keys] of partIndex)for(const key of keys){
    const dest=attachPart(id,key);
    add('parts',key,parts[key][0],dest.cell===id?host.name:cells.get(dest.cell).name,dest,group)
@@ -141,7 +144,7 @@ export function directory(sites,visit){
     groups.set(row.group,grid);body.append(text('h3',row.group),grid)
    }
    const b=text('button','','dir-item');
-   const here=context.molecule??context.gene??context.path??context.part??context.cell;
+   const here=context.research??context.molecule??context.gene??context.path??context.part??context.cell;
    if(!compare&&row.key===here&&row.dest.cell===context.cell)b.setAttribute('aria-current','location');
    b.dataset.key=row.key;b.dataset.kind=row.tab;
    if(row.image){
@@ -214,7 +217,7 @@ export function directory(sites,visit){
  return {dialog,open(key,c,paired,recent=[]){
   context=c;compare=paired;history=recent;
   field.value='';
-  field.placeholder=compare?'Название клетки':'Ядро нейрона, гликолиз 6, АТФ…';
+  field.placeholder=compare?'Название клетки':key==='wheat'?'Свет, PAM, колос, отбор…':'Ядро нейрона, гликолиз 6, АТФ…';
   $('#dir-title').textContent=compare?'Сравнить с другой клеткой':'Куда перейти';
   nav.replaceChildren();
   for(const [id,title] of Object.entries(tabs)){

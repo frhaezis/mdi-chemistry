@@ -15,7 +15,7 @@ import {frameBudget} from '../../shared/cells/render-budget.js';
 
 const {clamp,lerp}=T.MathUtils;
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
-const studying=d=>!!(d.path||d.gene||d.molecule);
+const studying=d=>!!(d.path||d.gene||d.molecule||d.research);
 const individual=d=>!!d.part&&d.part!=='membrane';
 const hostOf=d=>cells.get(d.cell);
 const material={hemoglobin:['oxygen','Молекула O₂'],proteinwall:['asparagine','Аспарагин'],glycanwall:['glcnac','Аминосахар']};
@@ -56,8 +56,12 @@ export function createMicroscope(host,links){
  const specimen=document.querySelector('main');
  const follow=$('#wheat-follow');
  let guide=null;
+ // Preserve the microscope pose when following a measurement into a
+ // different experiment. The ordinary cell back path stays independent.
+ const researchTrail=[];
+ let returningStudy;
  function followWheat(autoplay){
-  guide={water:specimen.dataset.voyage==='water',elapsed:0,auto:autoplay};
+  guide={water:specimen.dataset.voyage==='water',labelCarbon:specimen.dataset.isotope==='13C',elapsed:0,auto:autoplay};
   running=autoplay;play();navigation()
  }
  function releaseGuide(){
@@ -77,7 +81,7 @@ export function createMicroscope(host,links){
   const label=followLabel();
   follow.hidden=!label;
   if(!label)return;
-  const target=(guide.water?'H₂O':'CO₂')+' · '+label;
+  const target=(guide.water?'H₂O':guide.labelCarbon?'¹³CO₂':'CO₂')+' · '+label;
   if(follow.textContent!==target)follow.textContent=target;
   $('#closer').hidden=true
  }
@@ -363,6 +367,13 @@ export function createMicroscope(host,links){
  function up(retreat=false){
   if(lab?.open){lab.close();return}
   if(!mix.hidden){panel(false);return}
+  if(state.research&&study?.out())return;
+  const last=researchTrail.at(-1);
+  if(last&&(state.research||last.child===routeFor(state))){
+   returningStudy=researchTrail.pop();
+   return links.visit(returningStudy.dest)
+  }
+  if(state.research)return links.exit(false,retreat);
   if(tour)return tour.return();
   if(siteOrigin&&routeFor(state)===siteOrigin.key)return links.visit(siteOrigin.dest);
   if(scene.partner){pair(null);return}
@@ -414,20 +425,22 @@ export function createMicroscope(host,links){
   const h=hostOf(state),part=state.part;
   const selected=part&&parts[part];
   type.value=state.cell;
-  $('#trail-cell span').textContent=h.name;
+  $('#trail-cell span').textContent=state.research?'Мягкая пшеница':h.name;
   type.title=h.name;
   const button=$('#part-type'),topic=$('#topic-type');
-  button.textContent=selected?selected[0]:'Структуры';
+  button.textContent=state.research?'Исследования':selected?selected[0]:'Структуры';
   button.dataset.short=({er:'ЭПС',golgi:'Аппарат Гольджи',thylakoid:'Тилакоиды',filament:'Филамент',vesicle:'Везикула',membrane:'Мембрана',microtubule:'Микротрубочка'})[part]??button.textContent;
-  button.title=selected?selected[0]+' · выбрать другую структуру':'Органеллы и другие структуры';
+  button.title=state.research?'Исследования пшеницы':selected?selected[0]+' · выбрать другую структуру':'Органеллы и другие структуры';
   topic.textContent=studying(state)?study?.title||'Процессы':'Процессы';
-  topic.dataset.short=state.molecule?'Молекулы':state.gene?'Генетика':'Процессы';
-  topic.title='Биохимия, генетика и молекулы';
+  topic.dataset.short=state.research?'Опыт':state.molecule?'Молекулы':state.gene?'Генетика':'Процессы';
+  topic.title=state.research?topic.textContent:'Биохимия, генетика и молекулы';
   for(const [item,current] of [[type,!part&&!studying(state)],[button,!!part&&!studying(state)],[topic,studying(state)]]){
    item.setAttribute('aria-current',current)
   }
   canvas.setAttribute('aria-label',(studying(state)?topic.textContent:selected?selected[0]:h.name)+' в 3D. Тяните для вращения, приближайте колёсиком или разведите два пальца.');
   $('#rail').hidden=studying(state)||!!scene.partner;
+  $('#investigate').hidden=state.cell!=='syria'||!!tour||!!part&&part!=='chloroplast';
+  $('#investigate').textContent=part?'Исследователь':'Свет в листе';
   wallButton.hidden=!envelopes[state.cell]||mode()!=='living'||!!scene.partner||!!tour;
   if(mode()!=='living')layers.hidden=true;
   $('#organelle-ribosomes').hidden=mode()!=='studio'||!['chloroplast','mito'].includes(part);
@@ -563,6 +576,7 @@ export function createMicroscope(host,links){
   anim.onfinish=()=>{snapshot.hidden=true;anim.cancel();snapshot.width=snapshot.height=1}
  }
  async function open(dest,{field=false,silent=false}={}){
+  const restore=returningStudy;returningStudy=null;
   if(dest.cell!=='syria')releaseGuide();
   const request=++serial;
   if(!cells.has(dest.cell))dest={...dest,cell:animal};
@@ -596,7 +610,7 @@ export function createMicroscope(host,links){
     }
    }
    const different=scene.model?.host.id!==dest.cell;
-   const changing=room(dest)!==mode()||different||dest.part!==state.part||dest.molecule!==state.molecule;
+   const changing=room(dest)!==mode()||different||dest.part!==state.part||dest.molecule!==state.molecule||dest.research!==state.research;
    // Keep the experiment in place when only its biological context
    // changes. Never transfer an organelle's physical scale to a new host.
    const lateral=different&&visible&&ready&&!silent&&!field&&!anchor&&!locate&&!tour&&!scene.partner&&mode()===room(dest);
@@ -623,6 +637,19 @@ export function createMicroscope(host,links){
 
    }
    if(request!==serial){replacement?.dispose();return}
+   if(!restore){
+    if(!visible||different||field||silent)researchTrail.length=0;
+    else if((dest.research||state.research)&&routeFor(dest)!==routeFor(state)){
+     const same=researchTrail.findIndex(x=>routeFor(x.dest)===routeFor(dest));
+     if(same>=0)researchTrail.splice(same);
+     else{
+      researchTrail.push({dest:state,child:routeFor(dest),playing:running,
+       study:studying(state)?study.remember():null,studio:mode()==='studio'?studio.remember():null});
+      if(researchTrail.length>20)researchTrail.shift()
+     }
+    }
+   }else running=restore.playing;
+   if(dest.research){lab?.close();explore()}
    if(smoothChange)freeze();
    if(different||field||silent)parentFrames.clear();
    const prev=previousView();
@@ -656,7 +683,7 @@ export function createMicroscope(host,links){
     lab?.close();choose(0);toggleTags(false);tour=locate()
    }else if(mode()==='study'){
     scene.labels.clear();scene.suspend();
-    study.show(anchor,priorStudy);
+    study.show(anchor,restore?.study??priorStudy);
    }else if(individual(state)){
     scene.labels.clear();scene.suspend();
     if(replacement){
@@ -666,7 +693,8 @@ export function createMicroscope(host,links){
      $('#minus').onclick=()=>shift(-.38)
     }else if(!studying(old)||different)studio.reset(true);
     else studio.invalidate();
-    if(priorStudio)studio.matchView(priorStudio);
+    if(restore?.studio)studio.recall(restore.studio);
+    else if(priorStudio)studio.matchView(priorStudio);
     else if(anchor?.returning&&anchor.prior)studio.recall(anchor.prior);
    }else if(state.part==='membrane'){
     if(!flying()||depth>=entry)choose(0,sectionDepth)
@@ -782,8 +810,9 @@ export function createMicroscope(host,links){
  $('#home').onclick=()=>links.exit(true);
  $('#up').onclick=()=>up();
  $('#library').onclick=()=>links.search();
- $('#part-type').onclick=()=>links.search('parts');
- $('#topic-type').onclick=()=>links.search(state.molecule?'molecules':state.gene?'gene':'paths');
+ $('#part-type').onclick=()=>links.search(state.research?'wheat':'parts');
+ $('#topic-type').onclick=()=>links.search(state.research?'wheat':state.molecule?'molecules':state.gene?'gene':'paths');
+ $('#investigate').onclick=()=>links.visit({cell:'syria',research:state.part?'systems':'optics'});
  $('#pair').onclick=$('#swap').onclick=()=>links.search('all',true);
  $('#unpair').onclick=()=>pair(null);
  $('#true-scale').onclick=e=>{
@@ -799,6 +828,7 @@ export function createMicroscope(host,links){
  };
  async function details(tab){
   panel(false);
+  if(state.research)return study.details();
   const {notebook}=await import('./notebook.js');
   lab??=notebook(access);
   lab.toggle(tab)
