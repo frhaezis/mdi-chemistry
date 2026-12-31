@@ -116,6 +116,11 @@ function fieldWidth(panel,cell,changed){
 }
 export function fieldbook(panel,levels,{map,cell,site,go}){
  panel.replaceChildren();
+ if(site==='syria'&&!map){
+  panel.append(element('h3','Две стороны газообмена'),
+   element('p','Через открытые устьица углекислый газ поступает в лист, а водяной пар выходит наружу. При нехватке воды устьица могут закрываться. Лист теряет меньше воды, но получает меньше CO₂.'));
+  return
+ }
  const home=panel.closest('dialog'),links=element('div','','field-links');
  const lesson=element('p','','field-lesson');
  let model=cells.get(cell);

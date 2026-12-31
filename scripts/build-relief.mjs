@@ -1,4 +1,4 @@
-// Run with node scripts/build-relief.mjs [cache directory]. Requires GDAL,
+// Run with node scripts/build-relief.mjs [cache directory] [site id]. Requires GDAL,
 // ImageMagick and curl. GIBS provides an elevation *index*, so decode each
 // original class in metres before resampling or filtering across the slope.
 import {readFileSync,writeFileSync,mkdirSync,existsSync} from 'node:fs';
@@ -34,7 +34,7 @@ function smooth(field,w,h,dx,dy){
  return output
 }
 for(const [,name,latitude,longitude] of locations){
- if(name==='klamath')continue; // This branch uses its own USGS projection.
+ if(name==='klamath'||process.argv[3]&&name!==process.argv[3])continue; // This branch uses its own USGS projection.
  const lat=+latitude,lon=+longitude,dy=height*.001/6378.137*180/Math.PI;
  const dx=dy/Math.cos(lat*Math.PI/180)*(1.1+25/5800);
  const bbox=[lat-dy*.94,lon-dx,lat+dy*.94,lon+dx].map(v=>v.toFixed(7));

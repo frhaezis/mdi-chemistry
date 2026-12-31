@@ -155,3 +155,87 @@
 #directory .dir-shortcut:after{content:'';margin-left:auto;display:block;flex:none;width:6px;height:6px;border:solid currentColor;border-width:1px 1px 0 0;transform:rotate(45deg)}
 #directory .dir-place button:is(:hover,:focus-visible){background-color:#a6c8f11f}
 #directory .dir-place button:focus-visible{outline-offset:-3px}
+
+/* Euphrates. Keep the agricultural stops distinct from the view of the city. */
+#syria-landmark,#wheat-parts span{
+ background:#071715bb;backdrop-filter:blur(12px);border:1px solid #fffbd875;
+ color:#fff9de;border-radius:99px;font-weight:550;font-size:14px;letter-spacing:.01em;
+ text-shadow:0 1px 5px #0008;white-space:nowrap
+}
+#syria-landmark{position:absolute;top:calc(var(--gap) + 60px);right:var(--edge);gap:10px;padding:0 17px;height:44px}
+#syria-landmark svg{width:26px;height:21px;color:#ffe9ac}
+#syria-landmark:is(:hover,:focus-visible),#wheat-parts button:is(:hover,:focus-visible) span{border-color:#ffefb5;background:#16271cf5}
+#wheat-parts{position:absolute;inset:0;pointer-events:none}
+#wheat-parts button{position:absolute;width:44px;height:44px;transform:translate(-50%,-50%);border-radius:100%}
+#wheat-parts button::before{content:"";width:9px;height:9px;background:#fffbd9;border-radius:100%;box-shadow:0 0 0 8px #fffed522,0 0 0 9px #fffde0,0 0 16px 5px #41350c88}
+#wheat-parts button::after{content:"";position:absolute;top:50%;width:clamp(28px,5vw,110px);height:1px;background:#fffde0;box-shadow:0 1px 4px #04160188}
+#wheat-parts span{position:absolute;padding:9px 16px}
+#wheat-parts [data-part=spike]::after{right:calc(50% + 13px)}
+#wheat-parts [data-part=spike] span{right:calc(50% + 13px + clamp(28px,5vw,110px))}
+#wheat-parts [data-part=leaf]::after{left:calc(50% + 13px)}
+#wheat-parts [data-part=leaf] span{left:calc(50% + 13px + clamp(28px,5vw,110px))}
+#wheat-note{width:min(90vw,540px);white-space:normal;text-wrap:balance;color:#fffdf0;font-size:clamp(14px,1.55vw,18px);text-shadow:0 1px 7px #000,0 2px 3px #0009}
+@media (max-aspect-ratio:1/1),(max-width:680px){
+ #syria-landmark{top:calc(var(--gap) + 76px);gap:6px;padding:0 13px;font-size:13px}
+ #wheat-parts button::after{display:none}
+ #wheat-parts [data-part=spike] span{right:auto;top:calc(50% - 65px)}
+ #wheat-parts [data-part=leaf] span{left:auto;top:calc(50% + 22px);transform:translateX(-22%)}
+ #wheat-parts span{padding:9px 12px;font-size:13px}
+ #wheat-note{width:91vw}
+}
+@media(max-height:500px){
+ #wheat-note{width:min(72vw,520px);font-size:13px;line-height:1.26}
+ #syria-landmark{top:calc(var(--gap) + 48px)}
+}
+#euphrates{position:fixed;inset:0;color:#fffbf3;border:0;background:#09121b;overflow:hidden;padding:0;margin:0;
+ width:100%;height:100%;max-width:none;max-height:none;text-shadow:0 2px 12px #03080c88;
+ --pad:clamp(20px,4vw,86px);--edge-y:clamp(18px,4vh,58px)}
+#euphrates::backdrop{background:#09121b}
+.bridge-stage,.bridge-stage::after{position:absolute;inset:0;overflow:hidden}
+.bridge-stage::after{content:"";background:linear-gradient(180deg,#07101ab0,transparent 25%,transparent 55%,#040c16d1 93%,#050e17fa)}
+.bridge-stage img{position:absolute;top:0;left:0;transform-origin:0 0;max-width:none;opacity:0}
+.bridge-stage.loaded img{opacity:1;transition:opacity .42s,transform .93s cubic-bezier(.23,.71,.22,1)}
+.bridge-origin,#bridge-close{position:absolute;top:var(--edge-y)}
+.bridge-origin{left:var(--pad);font-size:16px;line-height:1.6;font-weight:600;letter-spacing:.018em}
+.bridge-origin span{font-size:14px;color:#fff2cb;font-weight:450}
+#bridge-close{right:var(--pad);background:#0b152d70}
+#bridge-close:hover{background:#0b152dbb}
+#euphrates[data-embedded] #bridge-close{left:var(--pad);right:auto}
+#euphrates[data-embedded] .bridge-origin{left:calc(var(--pad) + 56px);right:calc(var(--pad) + 46px)}
+@media(max-width:390px){
+ #euphrates[data-embedded] .bridge-origin{left:calc(var(--pad) + 48px);font-size:14px;line-height:1.35}
+ #euphrates[data-embedded] .bridge-origin span{font-size:12px}
+}
+.bridge-story{position:absolute;left:var(--pad);right:var(--pad);bottom:var(--edge-y);display:grid;grid-template-columns:1fr auto;align-items:end;gap:12px 32px}
+#bridge-title{font:400 clamp(34px,4.7vw,74px)/1.07 Georgia,'Noto Serif',serif;letter-spacing:-.04em;margin:0;grid-column:1}
+.bridge-story p{font-size:clamp(14px,1.37vw,20px);line-height:1.47;max-width:64ch;margin:0;text-wrap:pretty;grid-column:1}
+.bridge-story nav{display:flex;align-items:center;gap:4px;padding:4px;border-radius:99px;background:#0710199c;border:1px solid #ffffff50;backdrop-filter:blur(14px);grid-column:2;grid-row:1/3}
+.bridge-story nav button{border-radius:99px;height:42px;padding:0 18px;font-size:15px;white-space:nowrap}
+.bridge-story nav button:hover{background:#fffffe25}
+.bridge-story nav [aria-pressed=true],.bridge-story nav [aria-pressed=true]:hover{background:#fff0cd;color:#172125;text-shadow:none}
+@media(max-width:970px){
+ .bridge-story{gap:9px 16px}
+ .bridge-story nav button{font-size:14px;padding:0 12px}
+ .bridge-story p{grid-column:1/3}
+ .bridge-story nav{grid-row:1}
+}
+@media(max-aspect-ratio:1/1),(max-width:670px) and (min-height:501px){
+ .bridge-stage{top:clamp(84px,12vh,130px);bottom:clamp(206px,29vh,276px)}
+ .bridge-stage::after{background:linear-gradient(#09121b,transparent 7%,transparent 90%,#09121b)}
+ .bridge-story{display:flex;align-items:start;flex-direction:column;justify-content:space-between;gap:12px;min-height:min(25vh,220px)}
+ .bridge-origin{font-size:15px}.bridge-origin span{font-size:13px}
+ .bridge-story nav{align-self:center;gap:1px}.bridge-story nav button{padding:0 clamp(10px,4vw,20px);font-size:14px}
+ .bridge-story p{font-size:clamp(14px,2vh,18px)}
+}
+@media(max-height:540px){
+ #bridge-title{font-size:27px}
+ .bridge-story{gap:5px 10px}.bridge-story p{font-size:13px;line-height:1.3}
+ .bridge-origin{font-size:14px}.bridge-origin span{font-size:13px}
+ .bridge-story nav button{height:36px;font-size:13px;padding:0 10px}
+ .bridge-stage::after{background:linear-gradient(#07101ab5,transparent 27%,transparent 52%,#030d17e6)}
+}
+@media(max-width:355px){
+ #bridge-title{font-size:28px}.bridge-story nav button{padding:0 10px;font-size:13px}
+ .bridge-story{gap:8px}.bridge-story p{font-size:13px}
+}
+@media(prefers-reduced-motion:reduce){.bridge-stage.loaded img{transition:none}}

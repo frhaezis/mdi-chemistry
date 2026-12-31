@@ -39,8 +39,8 @@ journey=(()=>{
   }
   window.frameElement?.dispatchEvent(new CustomEvent('earth-location',{detail:path}))
  };
- const mapPath=()=>target?(p>=2?'organism/':'site/')+placeId():'';
- const modal=()=>!!menu?.dialog.open;
+ const mapPath=()=>wheatTrail.showing()?'site/syria/bridge':target?(p>=2?'organism/':'site/')+placeId():'';
+ const modal=()=>!!menu?.dialog.open||wheatTrail.showing();
  function clearCamera(){
   cam.tween=null;auto=interrupted=null;target=null;side=p=goal=0;
   stopSpin();cam.dest=cam.zoom=0;
@@ -199,6 +199,7 @@ journey=(()=>{
   }
  }
  async function visit(dest){
+  wheatTrail.dismiss();
   const job=++serial;
   opening=false;
   if($('#waiting').dataset.state==='failure'){$('#waiting').dataset.state='';$('#waiting').hidden=true}
@@ -212,6 +213,7 @@ journey=(()=>{
    const site=sites.find(s=>s.id===key);
    if(site)selectSite(site,true);
    refresh();
+   if(key==='syria'&&dest.bridge)wheatTrail.openBridge();
    if(dest.site==='forest'||dest.site==='ocean'){
     fly(1);
     const follow=()=>{
@@ -256,7 +258,7 @@ journey=(()=>{
   port.hidden=!onEarth();
   if(mode||opening)return;
   setPath(mapPath());
-  if(!target||p<=bridgeStart()){
+  if(!target||p<=bridgeStart()||wheatTrail.active()){
    if(!layer.hidden){layer.hidden=true;scope?.sleep()}
    if(prefetch&&passage()?.cell!==prefetch.cell)prefetch=null;
    return
@@ -272,7 +274,7 @@ journey=(()=>{
   if(['sun','sky'].includes(path))return enter(path);
   const [kind,value]=path.split('/');
   if(kind==='cosmos')return visit({cosmos:path});
-  if(kind==='site')return visit({site:value});
+  if(kind==='site')return visit({site:value,bridge:path==='site/syria/bridge'});
   if(kind==='organism'&&Object.hasOwn(passages,value))return visit({organism:value});
   const {parseRoute}=await import('./route.js');
   const dest=parseRoute(path);

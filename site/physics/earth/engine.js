@@ -69,6 +69,7 @@ function fly(dest){
  goal=mid?1:dest;repaint=true;
 }
 function step(amount){
+ if(wheatTrail.active()&&amount>0&&routeEnd())return;
  if(journey&&amount>0&&routeEnd())return journey.enter();
  if(!target){zoomWorld(amount);return}
  if(goal===0&&p===0&&amount<0){deselect();return}
@@ -87,6 +88,7 @@ const labels=[
  ...needle.sections.map(([depth,name])=>[depth-1,name])
 ];
 function title(){
+ if(wheatTrail.active())return wheatTrail.title();
  if(p>2&&side!==1)return [nearTitle(),auto?'Пауза':interrupted?'Продолжить':passage().title+' ↓'];
  if(journey&&routeEnd())return [side===1?'Мезофилл':side===-1?'Фитопланктон':target.land,journey.label()];
  if(!target)return ['Земля','Вращайте и приближайте'];
@@ -116,6 +118,7 @@ let level=-1,interrupted=null;
 function refresh(){
  const shore=atFork(),[label,action]=title(),stop=routeEnd();
  needle.sync();
+ wheatTrail.update();
  journey?.update();
  if($('h1').textContent!==label){$('h1').textContent=label;document.title=label+' · science_sicktion'}
  const driving=!!auto;
@@ -134,7 +137,8 @@ function refresh(){
   scale.style.width=(size*px)+'px';scale.textContent=size>=1000?(size/1000).toLocaleString('ru')+' км':size+' м'
  }
  let fades=explorer()?[.72,1.84]:[.857];
- if(side===1)fades.push(...labels.slice(1).map(([k])=>k+1));
+ if(wheatTrail.active())fades=[.72,1.30,1.64,1.92,2.52];
+ else if(side===1)fades.push(...labels.slice(1).map(([k])=>k+1));
  else if(shoreRoute())fades.push(1.17,1.53);
  const visible=target?Math.min(...fades.map(x=>S(0,side===1?.017:.058,Math.abs(p-x)))):1;
  $('h1').style.opacity=.1+.9*visible;
@@ -164,7 +168,7 @@ function refresh(){
  const span=go.querySelector('span');
  if(span.textContent!==action)span.textContent=action;
  const icon=go.querySelector('svg');
- icon.style.transform=stop&&!journey?'rotate(180deg)':'';
+ icon.style.transform=stop&&(!journey||wheatTrail.active())?'rotate(180deg)':'';
  const shape=driving?'M9 6v12m6-12v12':interrupted?'M8 5l10 7-10 7z':'m6 10 6 6 6-6';
  const path=icon.querySelector('path');
  if(path.getAttribute('d')!==shape)path.setAttribute('d',shape);
@@ -183,7 +187,7 @@ function refresh(){
    back.setAttribute('aria-label',caption);
  }
  $('#minus').disabled=target?p===0:cam.dest===0;
- $('#plus').disabled=target?(stop&&!journey)||shore:cam.dest===maxZoom;
+ $('#plus').disabled=target?(stop&&(!journey||wheatTrail.active()))||shore:cam.dest===maxZoom;
  screenCanvas.style.cursor=shore?'pointer':grab?'grabbing':'grab';
  for(const [b,n] of [[left,-1],[right,1]]){
   b.disabled=!shore;
@@ -197,6 +201,7 @@ function refresh(){
  }
 }
 function next(){
+ if(wheatTrail.active()&&routeEnd())return fly(2);
  if(journey&&routeEnd())return journey.enter();
  if(!target)return;
  if(auto||interrupted){toggle(!!auto);return}
@@ -333,7 +338,7 @@ function applyPinch(){
  g.pending=false;
  const {x,y,d}=pair(),change=Math.log2(d/g.d);
  if(target){
-  if(g.end&&change>.08&&routeEnd())return journey?.enter();
+  if(g.end&&change>.08&&routeEnd())return wheatTrail.active()?undefined:journey?.enter();
   const branch=side&&g.from>1;
   const min=branch?1:0,max=branch||explorer()?routeMax():1;
   goal=clamp(travel(g.from,change),min,max);
@@ -385,7 +390,7 @@ screenCanvas.onpointermove=e=>{
  const dx=e.clientX-g.x,dy=e.clientY-g.y;
  if(!g.mode){
   if(Math.hypot(dx,dy)<6)return;
-  if(journey&&Math.abs(dy)>Math.abs(dx)*1.45&&((g.space&&!target&&!cam.zoom&&!groundRay(worldView(0,now),g.x,g.y))||routeEnd()&&dy<0)){
+  if(journey&&Math.abs(dy)>Math.abs(dx)*1.45&&((g.space&&!target&&!cam.zoom&&!groundRay(worldView(0,now),g.x,g.y))||routeEnd()&&!wheatTrail.active()&&dy<0)){
     g.mode='swipe';return
   }
   if(g.space&&(!target||Math.abs(dx)>Math.abs(dy)*.8)){
@@ -472,7 +477,7 @@ function frame(t){
   moving=p!==old||turning||holidayOrbit||grab?.mode==="rotate"||grab?.mode==="pinch";
   if(old>0&&p===0&&goal===0&&!interrupted&&!(grab?.mode==='pinch'&&fingers.size===2))deselect();
   if(p<=1&&goal<=1)side=0;
-  const drift=!paused&&p>2&&side!==1&&t-lastPaint>65&&suspension.sample(placeId());
+  const drift=!paused&&t-lastPaint>65&&(wheatTrail.swaying()||p>2&&side!==1&&suspension.sample(placeId()));
   if(moving||wasMoving||repaint||atlasAnimating||drift||(!paused&&t-lastPaint>96&&p<.60&&cam.zoom<2)){
    atlasAnimating=false;
    paint(p,side,now);lastPaint=t;

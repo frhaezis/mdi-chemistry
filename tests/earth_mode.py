@@ -863,8 +863,32 @@ def lesson_login(browser):
     print('Teacher sign-in restores the complete shared molecular route OK',flush=True)
 
 
+def embedded_bridge(browser):
+    page = account(browser, 'teacher', 'teacher-test-90', 390, 844)
+    page.goto(url+'#physics/earth/site/syria/bridge')
+    frame = page.frame_locator('iframe[name=earth]')
+    expect(frame.locator('#euphrates .loaded')).to_be_visible()
+    for w,h in [(390,844), (1280,720)]:
+        page.set_viewport_size(dict(width=w, height=h))
+        frame.locator('[data-view=arches]').tap()
+        screenshot(page, 'deir-bridge-'+str(w))
+        # The host lesson and the reconstruction have independent exits.
+        frame.locator('#bridge-close').tap()
+        expect(page.locator('#earth-close')).to_be_visible()
+        expect(frame.locator('#euphrates')).to_be_hidden()
+        frame.locator('#go').tap()
+        expect(frame.locator('#wheat-parts')).to_be_visible()
+        frame.locator('#home').tap()
+        frame.locator('#locations').tap()
+        frame.locator('#route-syria').tap()
+        frame.locator('#syria-landmark').tap()
+        expect(page).to_have_url(url+'#physics/earth/site/syria/bridge')
+    page.close()
+    print('Embedded bridge and wheat on desktop and phone OK', flush=True)
+
+
 def exercise(browser):
-    protected = ['atlas-mode.js', 'microscope.js', 'fieldbook.js', 'study.js', 'atlas-mode.css',
+    protected = ['wheat.js', 'images/syria-bridge.webp', 'atlas-mode.js', 'microscope.js', 'fieldbook.js', 'study.js', 'atlas-mode.css',
                  'images/leaflet-pamir.webp', 'field-layout.js', 'cosmos/journey.js', 'cosmos/dawn.webp',
                  'solar.js', 'cosmos/view.js', 'reactions.js', 'genetics-study.js', 'images/catalog.webp',
                  'silk.js', 'images/silk-cloud.jpg', 'images/silk-noise.jpg',
@@ -881,6 +905,7 @@ def exercise(browser):
         assert guest.request.get(url+'physics/earth/'+path).status == 401
     guest.close()
     lesson_login(browser)
+    embedded_bridge(browser)
     teacher = account(browser, 'teacher', 'teacher-test-90', 1440, 900)
     post(teacher, 'teacher/students', dict(firstName='Иван', lastName='Тест',
          password='earth-student-1', subjects=['chemistry','biology']))

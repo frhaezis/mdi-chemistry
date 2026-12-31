@@ -32,11 +32,11 @@ export function directory(sites,visit){
   const id=cells.has(context.cell)?context.cell:animal;
   const host=cells.get(id);
   if(!compare){
-   const places={pamir:'Снежный барс',forest:'Секвойя',ocean:'Фитопланктон',magadi:'Галофильная архея',australia:'Светящийся гриб',taiga:'Почвенная бактерия',rapa:'Человек'};
+   const places={pamir:'Снежный барс',forest:'Секвойя',ocean:'Фитопланктон',magadi:'Галофильная архея',australia:'Светящийся гриб',taiga:'Почвенная бактерия',rapa:'Человек',syria:'Мягкая пшеница'};
    for(const [key,name] of Object.entries(places)){
     const site=sites.find(s=>s.id===(['forest','ocean'].includes(key)?'klamath':key));
     const image=({forest:'branch',ocean:'plankton',taiga:'taiga-dew'})[key]??key;
-    add('places',key,name,site.name,{organism:key},'Организмы и места наблюдения',image,site.country+' '+site.where)
+    add('places',key,name,site.name,{organism:key},'Организмы и места наблюдения',image,site.country+' '+site.where+(key==='syria'?' Букрас мост колос флаговый лист':''))
    }
   }
   for(const entry of organisms){
@@ -83,6 +83,13 @@ export function directory(sites,visit){
  // Keep the investigation when the organism can perform the same step.
  function placeCard(row,portrait){
   const card=text('div','','dir-place');
+  if(row.key==='syria'){
+   const button=text('button','Мост через Евфрат','dir-shortcut');
+   button.dataset.place=row.key;
+   button.onclick=()=>choose({site:row.key,bridge:true});
+   card.append(portrait,button);
+   return card
+  }
   const human=row.key==='rapa';
   const next=human?null:switchCell(context,siteCell(row.key));
   const label=human?'Клетки человека':cells.get(next.cell).name;

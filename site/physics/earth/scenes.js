@@ -198,6 +198,7 @@ function landmarkIn(plate){
 }
 const walkStops=4.35;
 const landscapes={
+ syria:[['syria-view',.5,.48,10.36],['syria',.54,.48,0,.5,.5]],
  pamir:[['pamir-view',.511,.583,2.55],['pamir-spur',.515,.489,3.06,.517,.49],
         ['pamir-ridge',.523,.581,3.45,.504,.618],['pamir',.64,.44,0,.677,.27]],
  taiga:[['taiga-view',.493,.501,2.55],['taiga-crown',.492,.504,2.83,.493,.5],
@@ -220,7 +221,7 @@ function surveyImage(i,id=target.id){
  if(id==='rapa')return mapId(id,i===0?'pacific':i-1);
  return mapId(id,i)
 }
-const landfall={pamir:1.91,taiga:1.96,australia:2.08,rapa:2.85,magadi:1.91};
+const landfall={pamir:1.91,taiga:1.96,australia:2.08,rapa:2.85,magadi:1.91,syria:2.48};
 function sceneStops(stack,i){
  const [id,,,n]=stack[i],next=stack[i+1];
  if(!n||!next)return .17;
@@ -448,6 +449,7 @@ function expedition(p,t,site){
  const depth=(p-1)*landStops(site.id),landEntry=landfall[site.id];
  const span=coastWidth()*regions.at(-1)/surveyWidth()*2**depth;
  const k=depth-landEntry;
+ if(site.id==='syria'&&k>1)return wheatTrail.descent(k,landStops(site.id)-landEntry,t);
  const beach=site.id==='rapa'&&k>0;
  const landing=beach?sceneStops(landscapes.rapa,0):0;
  // The viewpoint over the beach completely covers the terrain at

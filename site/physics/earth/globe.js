@@ -131,6 +131,17 @@ function createGlobe(){
 
  }
  let terrain,platform;
+ let crop;
+ draw.wheat=(progress,time)=>{
+  if(soft||crop===false)return false;
+  try{
+   sizeBuffer(W,H);
+   crop??=wheatField(gl,cpu);
+   crop(progress,time);
+   return true
+  }catch(error){console.warn(error);crop=false;return false}
+  finally{gl.bindVertexArray(null);gl.disable(gl.DEPTH_TEST);gl.useProgram(prog)}
+ };
  draw.tongariki=(k,duration)=>{
   if(soft)return false;
   try{

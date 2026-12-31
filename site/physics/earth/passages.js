@@ -4,6 +4,9 @@
 // optical section to a group of live cells. The reconstructed plates are
 // sized for the default group at 16:10, not calibrated microscope images.
 const passages={
+ // A botanical observation ends at a selected organ. It does not open
+ // the sequoia microscope or substitute another species for wheat.
+ syria:{title:'Флаговый лист',terminal:1.55,stages:[]},
  pamir:{cell:'animal',title:'Животная клетка',terminal:1.55,stages:[
   ['pamir',.568,.455,3.98,'Снежный барс'],
   ['pamir-fur',.468,.427,3.85,'Шерсть',.50,.50],
@@ -101,6 +104,7 @@ function nearSpan(){
 // very narrow displays still needs a short rack focus.
 function lastSpan(){return side===1?needle.fieldStops:passage().terminal}
 function fieldRate(){
+ if(!passage()?.cell)return 1;
  const height=journey?.fieldHeight(passage().cell);
  if(!height)return 1;
  const desired=Math.log2(1e6*surveyWidth()*H/coastWidth()/height);
@@ -153,6 +157,7 @@ function nearTitle(){
  return 'Мезофилл'
 }
 function passageView(){
+ if(wheatTrail.active())return wheatTrail.plant(p-2);
  const s=passage().frames,d=advanceToField()+initialFocus();
  landscape(s,d,0,true);
  const column=suspension.sample(placeId());
@@ -161,7 +166,7 @@ function passageView(){
 function passageLimit(){
  if(!target||Math.max(p,goal)<=bridgeStart())return Infinity;
  const id=placeId(),route=passage(),key='near-'+id;
- if(!route)return Infinity;
+ if(!route?.cell)return Infinity;
  requestScene(key);
  const ready=journey?.prepare(route.cell);
  const imagesReady=layers.get(key)==='ready';

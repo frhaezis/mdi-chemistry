@@ -7,6 +7,7 @@
 // for the salt flat rather than the processing ponds, and out to sea from
 // Tongariki. The survey stays in its own CRS until the end of the map.
 const approachTrack={
+ syria:[0,31,0,0],
  pamir:[55,37,1770,4100],taiga:[-9,31,-1910,1533],magadi:[-18,16,-405,-1346],
  australia:[38,39,1683,-1941],rapa:[93,50,70,-170]
 };
