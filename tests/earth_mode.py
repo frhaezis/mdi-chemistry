@@ -867,28 +867,28 @@ def embedded_bridge(browser):
     page = account(browser, 'teacher', 'teacher-test-90', 390, 844)
     page.goto(url+'#physics/earth/site/syria/bridge')
     frame = page.frame_locator('iframe[name=earth]')
-    expect(frame.locator('#euphrates .loaded')).to_be_visible()
+    # An old bridge bookmark and the ordinary places menu both open the
+    # same journey. The parent must not reload the scene at each landmark.
     for w,h in [(390,844), (1280,720)]:
         page.set_viewport_size(dict(width=w, height=h))
-        frame.locator('[data-view=arches]').tap()
-        screenshot(page, 'deir-bridge-'+str(w))
-        # The host lesson and the reconstruction have independent exits.
-        frame.locator('#bridge-close').tap()
+        if w == 1280:
+            frame.locator('#locations').tap()
+            frame.locator('#route-syria').tap()
+        expect(frame.locator('h1')).to_have_text('Дейр-эз-Зор')
+        expect(frame.locator('h1')).to_have_text('Мост через Евфрат')
+        expect(frame.locator('dialog[open]')).to_have_count(0)
         expect(page.locator('#earth-close')).to_be_visible()
-        expect(frame.locator('#euphrates')).to_be_hidden()
-        frame.locator('#go').tap()
+        screenshot(page, 'deir-bridge-'+str(w))
         expect(frame.locator('#wheat-parts')).to_be_visible()
+        expect(page).to_have_url(url+'#physics/earth/site/syria')
         frame.locator('#home').tap()
-        frame.locator('#locations').tap()
-        frame.locator('#route-syria').tap()
-        frame.locator('#syria-landmark').tap()
-        expect(page).to_have_url(url+'#physics/earth/site/syria/bridge')
+        expect(frame.locator('h1')).to_have_text('Земля')
     page.close()
-    print('Embedded bridge and wheat on desktop and phone OK', flush=True)
+    print('Embedded Syria flight on desktop and phone OK', flush=True)
 
 
 def exercise(browser):
-    protected = ['wheat.js', 'images/syria-bridge.webp', 'atlas-mode.js', 'microscope.js', 'fieldbook.js', 'study.js', 'atlas-mode.css',
+    protected = ['wheat.js', 'images/syria-bridge.webp', 'images/syria-journey.webp', 'atlas-mode.js', 'microscope.js', 'fieldbook.js', 'study.js', 'atlas-mode.css',
                  'images/leaflet-pamir.webp', 'field-layout.js', 'cosmos/journey.js', 'cosmos/dawn.webp',
                  'solar.js', 'cosmos/view.js', 'reactions.js', 'genetics-study.js', 'images/catalog.webp',
                  'silk.js', 'images/silk-cloud.jpg', 'images/silk-noise.jpg',

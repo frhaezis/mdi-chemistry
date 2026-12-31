@@ -15,9 +15,9 @@ const sites=[
  {id:'rapa',name:'Остров Пасхи',country:'Чили',subject:'Человек',lat:-27.1259,lon:-109.276,
   where:'Рапа-Нуи',action:'К путешественнику',land:'Человек',
   fact:'На берегу у Аху Тонгарики видны каменные фигуры моаи. Следуйте за человеком в рыжей куртке. В коже кисти проходят мелкие сосуды. В их просвете можно рассмотреть эритроциты, а из каталога перейти к другим клеткам человека.'},
- {id:'syria',name:'Дейр-эз-Зор',country:'Сирия',subject:'Мягкая пшеница',lat:35.10,lon:40.414,
-  where:'Долина Евфрата',action:'К пшенице',land:'Мягкая пшеница',
-  fact:'В долине Евфрата у Букраса каналы подводят воду к полям. Здесь показан учебный посев мягкой пшеницы (<i>Triticum aestivum</i>). Верхний лист под колосом называется флаговым. Сахара, которые образуются в нём при фотосинтезе, поступают в растущие зерновки.'},
+ {id:'syria',name:'Дейр-эз-Зор',country:'Сирия',subject:'Мягкая пшеница',lat:35.345,lon:40.15111,
+  where:'Долина Евфрата',action:'Вдоль Евфрата',land:'Мягкая пшеница',
+  fact:'От подвесного моста в Дейр-эз-Зоре проследим путь воды вниз по Евфрату. У Букраса оросительные каналы отводят часть речной воды к полям мягкой пшеницы (<i>Triticum aestivum</i>).'},
  {id:'klamath',name:'Калифорния',country:'США',subject:'Фитопланктон и секвойя',lat:41.53,lon:-124.084,
   where:'Устье Кламата',action:'К побережью',
   fact:'У устья реки Кламат выберите океан слева или лес справа. Зелёные полосы показывают, как течения распределяют фитопланктон. По цвету воды определить вид микроорганизмов нельзя. В лесу следуйте за освещённой ветвью до плоской хвоинки секвойи вечнозелёной, <i>Sequoia sempervirens</i>. Продолжайте спуск под кожицу хвоинки к мезофиллу и одной из его клеток.'}
@@ -35,14 +35,16 @@ function setupMarkers(){
   const pin=document.createElement('button');
   pin.className='pin';pin.id='pin-'+site.id;pin.innerHTML='<i></i>';
   pin.setAttribute('aria-label',site.name+' · '+site.subject);
-  pin.dataset.site=site.id;pin.onclick=e=>{if(e.detail===0)selectSite(site)};
+  pin.dataset.site=site.id;pin.onclick=e=>{if(e.detail===0)openSite(site)};
   markers.append(pin);
   site.pin=pin;
   addThread(pin);
   const item=document.createElement('button');
   item.id='route-'+site.id;
   item.innerHTML='<div><strong>'+site.name+'</strong><span>'+site.country+'</span></div><em>'+site.subject+'</em><svg viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></svg>';
-  item.onclick=()=>{picker.close();selectSite(site,true)};
+  item.onclick=()=>{
+   picker.close();openSite(site,true)
+  };
   $('#choices').append(item)
  }
  addThread(left);addThread(right)
@@ -50,6 +52,10 @@ function setupMarkers(){
 function stopSpin(){cam.tween=null;cam.vx=cam.vy=0;cam.dest=cam.zoom;cam.anchor=null}
 function deselect(){
  stopSpin();target=null;interrupted=null;repaint=true
+}
+function openSite(site,fromList=false){
+ selectSite(site,fromList);
+ if(site.id==='syria'&&target===site)fly(2)
 }
 function selectSite(site,fromList=false){
  if(!site||!inSpace())return;

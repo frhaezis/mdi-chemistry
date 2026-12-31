@@ -62,10 +62,12 @@ function duration(from,to){
 function fly(dest){
  if(!target||p===dest&&goal===dest)return;
  interrupted=null;
- if(paused&&!reduced)toggle(false);
+ const stillFlight=reduced&&wheatTrail.active()&&dest===2&&p<2;
+ if(paused&&(!reduced||stillFlight))toggle(false);
  // Keep the pace of each scale range when returning to space via the coast.
  const mid=shoreRoute()&&p>1&&dest<1;
  auto={from:p,t:0,duration:duration(p,mid?1:dest),via:mid?dest:null};
+ if(stillFlight)auto.stills=wheatTrail.stills.filter(q=>q>p);
  goal=mid?1:dest;repaint=true;
 }
 function step(amount){
@@ -125,7 +127,7 @@ function refresh(){
  const surveying=!target&&cam.zoom>.92;
  const scaleView=target?routeView(Math.min(p,1),now):worldView(cam.zoom,now);
  const surfaceStops=explorer()&&p>1?(p-1)*landStops(target.id):0;
- const stillSurvey=surfaceStops>0&&surfaceStops<landfall[target?.id]-1.36;
+ const stillSurvey=surfaceStops>0&&surfaceStops<(wheatTrail.active()?wheatTrail.mapEnd:landfall[target?.id]-1.36);
  const onMap=scaleView.zoom>.92&&(p<=1||stillSurvey);
  document.body.classList.toggle('surveying',surveying);
  const scale=$('#scale');
@@ -137,10 +139,10 @@ function refresh(){
   scale.style.width=(size*px)+'px';scale.textContent=size>=1000?(size/1000).toLocaleString('ru')+' км':size+' м'
  }
  let fades=explorer()?[.72,1.84]:[.857];
- if(wheatTrail.active())fades=[.72,1.30,1.64,1.92,2.52];
+ if(wheatTrail.active())fades=wheatTrail.fades;
  else if(side===1)fades.push(...labels.slice(1).map(([k])=>k+1));
  else if(shoreRoute())fades.push(1.17,1.53);
- const visible=target?Math.min(...fades.map(x=>S(0,side===1?.017:.058,Math.abs(p-x)))):1;
+ const visible=target?Math.min(...fades.map(x=>S(0,side===1?.017:wheatTrail.active()?.022:.058,Math.abs(p-x)))):1;
  $('h1').style.opacity=.1+.9*visible;
  go.disabled=shore||!target;
  const landmarks=$('#locations span'),placesLabel=inSpace()?'Все места':'Организмы';
@@ -154,6 +156,11 @@ function refresh(){
    if(pos.dataset.key!=='needle'){
      pos.dataset.key='needle';
      pos.innerHTML='Секвойя вечнозелёная<span>Учебная модель</span>'
+   }
+ }else if(wheatTrail.active()&&wheatTrail.onBridge()){
+   if(pos.dataset.key!=='deir-bridge'){
+     pos.dataset.key='deir-bridge';
+     pos.innerHTML='Дейр-эз-Зор · до 2013 года<span>Реконструкция</span>'
    }
  }else if(target&&p>1&&(explorer()?!stillSurvey:side<0?p>1.12:p>1.26)){
    const place='reconstruction-'+placeId();
@@ -244,7 +251,7 @@ $('#locations').onclick=()=>{if(!inSpace())return journey.search('places');stopS
 $('#info').onclick=async()=>{
  const section=side===1&&p>2?needle.current():null;
  $('#aboutTitle').textContent=section?.[1]||title()[0];
- $('#bio').innerHTML=section?.[2]||target?.fact||'Выберите место на глобусе и приблизьтесь к организму. У устья Кламата можно уйти в лес секвой или в Тихий океан. На острове Пасхи найдите человека в рыжей куртке.';
+ $('#bio').innerHTML=section?.[2]||(wheatTrail.active()?wheatTrail.fact():target?.fact)||'Выберите место на глобусе и приблизьтесь к организму. У устья Кламата можно уйти в лес секвой или в Тихий океан. На острове Пасхи найдите человека в рыжей куртке.';
  const panel=$('#fieldbook'),levels=$('#field-level');
  panel.textContent='Готовим лабораторию…';levels.replaceChildren();
  info.querySelectorAll('details').forEach(d=>d.open=false);
@@ -264,6 +271,7 @@ $('#info').onclick=async()=>{
    img.drawImage(screenCanvas,0,0);
    map={view,image:img.canvas,earthRadius,ray:(x,y)=>groundRay(view,x,y),scale:viewScale(view)/earthRadius}
   }
+  if(wheatTrail.active()&&p>1&&p<2){panel.textContent='';return}
   fieldbook(panel,levels,{map,cell:passage()?.cell,site:placeId(),go:(dest)=>{
    info.close();
    if(dest==='sites')$('#locations').click();
@@ -432,7 +440,7 @@ function release(e){
    const damp=clamp(1-(e.timeStamp-g.time)/104);
    if(!paused&&!reduced&&cam.zoom<1){cam.vx=g.vx*damp;cam.vy=g.vy*damp}
  }else if(g.space&&!g.mode){
-   if(g.site)selectSite(g.site);
+   if(g.site)openSite(g.site);
    else if(target)deselect()
  }else if(!g.mode&&g.inspect)fly(routeMax());
  else if(g.fork&&g.mode==='x'&&Math.abs(dx)>32)choose(Math.sign(dx));
@@ -449,14 +457,19 @@ function frame(t){
  if(journey?.active){journey.frame(t,dt);requestAnimationFrame(frame);return}
  if(!info.open&&!picker.open&&!journey?.modal&&!journey?.opening){
   applyPinch();
-  if(!paused)now+=dt;
+  if(!paused&&(!reduced||!wheatTrail.active()))now+=dt;
   const old=p;
   const turning=updateCamera(dt);
   const holidayOrbit=window.earthHolidayOrbit?.(t);
   const limit=Math.min(sceneLimit(),passageLimit());
   if(turning||p>=limit&&goal>p){ /* Preserve pending input until the camera and textures are ready. */ }
   else if(reduced&&!grab){
-   if(goal<=limit){p=auto?.via??goal;goal=p;auto=null}
+   if(auto?.stills){
+    if(auto.stills[0]<=limit&&(auto.t+=dt)>=1.23){
+     p=auto.stills.shift();auto.t=0;
+     if(!auto.stills.length)auto=null
+    }
+   }else if(goal<=limit){p=auto?.via??goal;goal=p;auto=null}
   }
   else if(auto){
    auto.t+=Math.min(.055,dt);
@@ -477,7 +490,7 @@ function frame(t){
   moving=p!==old||turning||holidayOrbit||grab?.mode==="rotate"||grab?.mode==="pinch";
   if(old>0&&p===0&&goal===0&&!interrupted&&!(grab?.mode==='pinch'&&fingers.size===2))deselect();
   if(p<=1&&goal<=1)side=0;
-  const drift=!paused&&t-lastPaint>65&&(wheatTrail.swaying()||p>2&&side!==1&&suspension.sample(placeId()));
+  const drift=!paused&&t-lastPaint>65&&p>2&&side!==1&&suspension.sample(placeId());
   if(moving||wasMoving||repaint||atlasAnimating||drift||(!paused&&t-lastPaint>96&&p<.60&&cam.zoom<2)){
    atlasAnimating=false;
    paint(p,side,now);lastPaint=t;

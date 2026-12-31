@@ -39,8 +39,8 @@ journey=(()=>{
   }
   window.frameElement?.dispatchEvent(new CustomEvent('earth-location',{detail:path}))
  };
- const mapPath=()=>wheatTrail.showing()?'site/syria/bridge':target?(p>=2?'organism/':'site/')+placeId():'';
- const modal=()=>!!menu?.dialog.open||wheatTrail.showing();
+ const mapPath=()=>target?(p>=2&&!wheatTrail.active()?'organism/':'site/')+placeId():'';
+ const modal=()=>!!menu?.dialog.open;
  function clearCamera(){
   cam.tween=null;auto=interrupted=null;target=null;side=p=goal=0;
   stopSpin();cam.dest=cam.zoom=0;
@@ -199,10 +199,10 @@ journey=(()=>{
   }
  }
  async function visit(dest){
-  wheatTrail.dismiss();
   const job=++serial;
   opening=false;
   if($('#waiting').dataset.state==='failure'){$('#waiting').dataset.state='';$('#waiting').hidden=true}
+  if(dest.organism==='syria')dest={site:'syria'};
   if(dest.organism)return organism(dest.organism,job);
   if(dest.compare){try{await scope?.compare(dest.compare)}catch(error){fail(error)}return}
   if(dest.cosmos)return openCosmos(dest.cosmos,job);
@@ -211,9 +211,8 @@ journey=(()=>{
    hideLayers();clearCamera();wake();prefetch=null;fromTrail=false;
    const key=['forest','ocean'].includes(dest.site)?'klamath':dest.site;
    const site=sites.find(s=>s.id===key);
-   if(site)selectSite(site,true);
+   if(site)openSite(site,true);
    refresh();
-   if(key==='syria'&&dest.bridge)wheatTrail.openBridge();
    if(dest.site==='forest'||dest.site==='ocean'){
     fly(1);
     const follow=()=>{
@@ -274,7 +273,8 @@ journey=(()=>{
   if(['sun','sky'].includes(path))return enter(path);
   const [kind,value]=path.split('/');
   if(kind==='cosmos')return visit({cosmos:path});
-  if(kind==='site')return visit({site:value,bridge:path==='site/syria/bridge'});
+  // Old bridge bookmarks now start the same continuous flight.
+  if(kind==='site')return visit({site:value});
   if(kind==='organism'&&Object.hasOwn(passages,value))return visit({organism:value});
   const {parseRoute}=await import('./route.js');
   const dest=parseRoute(path);

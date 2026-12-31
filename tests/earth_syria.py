@@ -39,25 +39,25 @@ def exercise(browser, url, offline):
     expect(page.locator('#loading')).to_be_hidden()
     page.wait_for_function("layers.get('syria')==='ready'")
     frame('marker')
-    page.tap('#info')
-    page.wait_for_function("!document.querySelector('#fieldbook').textContent.startsWith('Готовим')")
-    page.keyboard.press('Escape')
-    page.tap('#syria-landmark')
-    expect(page.locator('#euphrates .loaded')).to_be_visible()
-    frame('bridge')
-    page.tap('[data-view="arches"]')
-    frame('arches')
-    page.keyboard.press('ArrowRight')
-    expect(page.locator('[data-view="cables"]')).to_have_attribute('aria-pressed', 'true')
-    frame('cables')
-    page.keyboard.press('Escape')
-    expect(page.locator('#euphrates')).to_be_hidden()
+    # One selection must take us through all landmarks, even with reduced
+    # motion enabled. Only use the controls here to pause and inspect.
+    expect(page.locator('#euphrates, #syria-landmark')).to_have_count(0)
+    expect(page.locator('h1')).to_have_text('Мост через Евфрат')
     page.tap('#go')
+    expect(page.locator('#go span')).to_have_text('Продолжить')
+    frame('bridge')
+    page.tap('#info')
+    expect(page.locator('#bio')).to_contain_text('2013')
+    page.keyboard.press('Escape')
+    expect(page.locator('h1')).to_have_text('Мост через Евфрат')
+    page.tap('#go')
+    for title in ['Вниз по Евфрату', 'Орошаемые поля', 'Пшеничное поле', 'Мягкая пшеница']:
+        expect(page.locator('h1')).to_have_text(title)
+        expect(page.locator('dialog[open]')).to_have_count(0)
     expect(page.locator('#wheat-parts')).to_be_visible()
-    expect(page.locator('h1')).to_have_text('Мягкая пшеница')
     frame('crop')
     page.tap('#info')
-    expect(page.locator('#bio')).to_contain_text('мягкой пшеницы (Triticum aestivum)')
+    expect(page.locator('#bio')).to_contain_text('мягкая пшеница (Triticum aestivum)')
     expect(page.locator('#fieldbook')).to_contain_text('устьица')
     page.keyboard.press('Escape')
     for part, title in [('spike', 'Колос'), ('leaf', 'Флаговый лист')]:
@@ -66,10 +66,6 @@ def exercise(browser, url, offline):
         expect(page.locator('#wheat-note')).to_be_visible()
         expect(page.locator('#microscope')).to_be_hidden()
         frame(part)
-        page.tap('#syria-landmark')
-        expect(page.locator('#euphrates .loaded')).to_be_visible()
-        page.tap('#bridge-close')
-        expect(page.locator('h1')).to_have_text(title)
         page.tap('#go')
         expect(page.locator('#wheat-parts')).to_be_visible()
     for width,height in [(390,844),(320,568),(844,390)]:
@@ -79,48 +75,43 @@ def exercise(browser, url, offline):
         for label in page.locator('#wheat-parts span').all():
             r=label.bounding_box()
             assert 0<=r['x'] and r['x']+r['width']<=width,r
-        page.tap('#syria-landmark')
-        expect(page.locator('#euphrates .loaded')).to_be_visible()
-        frame('bridge'+str(width))
-        page.tap('[data-view="arches"]')
-        frame('arches'+str(width))
-        page.tap('#bridge-close')
         page.tap('[data-part="leaf"]')
         expect(page.locator('#wheat-note')).to_be_visible()
         frame('leaf'+str(width))
         page.tap('#go')
         expect(page.locator('#wheat-parts')).to_be_visible()
     page.set_viewport_size(dict(width=1088,height=612))
-    # Reduced motion skips intermediate frames, so also exercise the
-    # terrain, optical transition and moving WebGL crop explicitly.
-    for progress in [1.01,1.20,1.35,1.52,1.74,1.81,1.87,1.9,1.95,1.99]:
-        page.evaluate('d=>{p=goal=d;repaint=true}', progress)
-        page.wait_for_function('!repaint')
-        frame('field'+str(progress))
+    # Move back by hand from the plant and check every photographic stage
+    # in reverse. No modal should interrupt wheel or touch navigation.
+    for title in ['Пшеничное поле', 'Орошаемые поля', 'Вниз по Евфрату',
+                  'Мост через Евфрат', 'Дейр-эз-Зор']:
+        for _ in range(10):
+            page.tap('#minus')
+            if page.locator('h1').inner_text() == title:
+                break
+        expect(page.locator('h1')).to_have_text(title)
     page.tap('#home')
-    expect(page.locator('#syria-landmark')).to_be_hidden()
     expect(page.locator('#wheat-parts')).to_be_hidden()
     expect(page.locator('h1')).to_have_text('Земля')
     page.tap('#locations')
     expect(page.locator('#route-syria em')).to_have_text('Мягкая пшеница')
     page.tap('#route-syria')
     expect(page.locator('h1')).to_have_text('Дейр-эз-Зор')
+    expect(page.locator('#go span')).to_have_text('Пауза')
     page.tap('#find')
-    page.fill('#directory input','Букрас')
-    page.tap('#directory [data-place=syria]')
-    expect(page.locator('#euphrates .loaded')).to_be_visible()
-    if offline:
-        assert page.url.endswith('/site/syria/bridge')
-    page.tap('#bridge-close')
-    page.tap('#find')
-    page.fill('#directory input','мягкая пшеница')
-    expect(page.locator('#directory [data-key=syria] strong')).to_have_text('Мягкая пшеница')
+    for query in ['Букрас', 'Дейр-эз-Зор', 'мягкая пшеница', 'подвесной мост']:
+        page.fill('#directory input',query)
+        expect(page.locator('#directory [data-key=syria] strong')).to_have_text('Мягкая пшеница')
+        expect(page.locator('#directory [data-place=syria]')).to_have_count(0)
     page.tap('#directory [data-key=syria]')
+    expect(page.locator('h1')).to_have_text('Дейр-эз-Зор')
     expect(page.locator('#wheat-parts')).to_be_visible()
+    if offline:
+        assert page.url.endswith('/site/syria')
     page.tap('#home')
     expect(page.locator('h1')).to_have_text('Земля')
     assert not errors, errors
-    print('Bridge, plant, two organs, responsive navigation and return to orbit OK', flush=True)
+    print('Continuous Syria flight, pause, two organs, reverse navigation and search OK', flush=True)
 if __name__ == '__main__':
     root = Path(__file__).resolve().parents[1]
     standalone = Path(sys.argv[1]).resolve() if len(sys.argv)>1 else None
