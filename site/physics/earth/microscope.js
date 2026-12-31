@@ -1,9 +1,11 @@
+import {isMesophyll} from '../../shared/cells/cell-paths.js';
 import {lensRect,updateWindow} from './scope-window.js';
 import * as T from '../../engine/three.module.min.js';
-import {cells,parts,animal,siteOf,attachPart,hasPart,defaultPart,geneticParts,cellPaths,pathwaysForPart} from '../../shared/cells/models.js';
+import {cells,parts,animal,siteOf,attachPart,hasPart,correspondingPart,defaultPart,geneticParts,cellPaths,pathwaysForPart} from '../../shared/cells/models.js';
 import {routeFor} from './route.js';
 import {mountScope} from './microscope-ui.js';
-import {gate,entry,maxDepth} from './surface-flight.js';
+import {envelopes} from '../../shared/cells/envelopes.js';
+import {gate,entry,sectionDepth,maxDepth} from './surface-flight.js';
 import {clock} from '../../shared/cells/optics.js';
 import {advanceTransport} from './bilayer.js';
 import {measureEnvelope} from './scope-pick.js';
@@ -39,7 +41,9 @@ export function createMicroscope(host,links){
  const performanceBudget=frameBudget();
  let submitted=0,resolution=1,detail=0,gestureUntil=0,resizePending=true;
  const scene=observation(root,renderer,openPart);
- const buttons=[...root.querySelectorAll('#cell-controls nav button')];
+ const buttons=[...root.querySelectorAll('#cell-controls nav button:not(#envelope)')];
+ const layers=$('#wall-layers'),wallButton=$('#envelope');
+ let wallTags=true;
  const mix=$('#composition'),slice=$('#cell-plane'),type=$('#cell-type'),count=$('#count');
  const returnLight=$('#path-location');
  const center=new T.Vector2(),scroll={pending:0,x:0,y:0};
@@ -71,12 +75,34 @@ export function createMicroscope(host,links){
   mix.hidden=!on;$('#mix').setAttribute('aria-expanded',on)
  }
  function depthLimit(){return scene.partner?gate:view<0?6.5:maxDepth(state.cell)}
+ const atWall=()=>mode()==='living'&&flying()&&depth>=6.16&&depth<7.38&&!!envelopes[state.cell];
+ function drawLayers(){
+  if(!atWall()||!wallTags||tour){layers.hidden=true;return}
+  if(layers.dataset.host!==state.cell){
+   layers.dataset.host=state.cell;
+   const layersNM=[...envelopes[state.cell].layers,['Плазмалемма',0,'#a2e8ff']];
+   layers.replaceChildren(...layersNM.map(([label,height,color])=>{
+    const span=document.createElement('span');
+    span.textContent=label;span.dataset.height=height;
+    span.style.setProperty('--ink',color);
+    return span
+   }))
+  }
+  layers.hidden=false;
+  for(const tag of layers.children){
+   const y=scene.model.flight.layerY(Number(tag.dataset.height));
+   tag.hidden=!(y>.1&&y<.83);
+   if(!tag.hidden)tag.style.top=(y*100).toFixed(2)+'%'
+  }
+ }
  function slider(){
   range.max=depthLimit();
   range.setAttribute('aria-label',view<0?'Увеличение среза':'Погружение в клетку');
   range.value=depth;
   $('#cut-label').hidden=view!==-1;
-  buttons.forEach((b,i)=>b.setAttribute('aria-current',view===-i));
+  const section=atWall();
+  buttons.forEach((b,i)=>b.setAttribute('aria-current',!section&&view===-i));
+  wallButton.setAttribute('aria-current',section);
   const near=depth>gate&&depth<entry&&!view;
   $('#flight-help').hidden=!near;
   if(near)$('#flight-help').textContent=depth>6.2?'Продолжайте приближать, чтобы войти в цитоплазму':'Тяните для поворота · Для сдвига используйте Shift или два пальца';
@@ -85,8 +111,11 @@ export function createMicroscope(host,links){
    $('#flight-help').hidden=false;
    $('#flight-help').textContent='Выберите клетку в поле или продолжайте приближать'
   }
-  $('#tags').disabled=near;
-  range.setAttribute('aria-valuetext',depth<-.4?'Группа клеток':near?'Мембрана':flying()?'Цитоплазма':view?'Срез':'Клетка')
+  if(section)$('#flight-help').textContent=(isMesophyll(state.cell)||state.cell==='australia')?
+   'Внутренний участок стенки · Приблизьте канал для входа в клетку':'Приблизьте канал, чтобы войти в цитоплазму';
+  $('#tags').disabled=near&&!section;
+  $('#tags').setAttribute('aria-pressed',section?wallTags:tags);
+  range.setAttribute('aria-valuetext',depth<-.4?'Группа клеток':section?'Стенка и мембрана':near?'Мембрана':flying()?'Цитоплазма':view?'Срез':'Клетка')
  }
  function dive(value){
   const was=depth;
@@ -276,6 +305,7 @@ export function createMicroscope(host,links){
   links.visit(attachPart(state.cell,id))
  }
  function toggleTags(force){
+  if(atWall()&&force==null){wallTags=!wallTags;slider();dirty=true;return}
   tags=force??!tags;
   $('#tags').setAttribute('aria-pressed',tags);dirty=true
  }
@@ -320,13 +350,16 @@ export function createMicroscope(host,links){
   }
   canvas.setAttribute('aria-label',(studying(state)?topic.textContent:selected?selected[0]:h.name)+' в 3D. Тяните для вращения, приближайте колёсиком или разведите два пальца.');
   $('#rail').hidden=studying(state)||!!scene.partner;
+  wallButton.hidden=!envelopes[state.cell]||mode()!=='living'||!!scene.partner||!!tour;
+  if(mode()!=='living')layers.hidden=true;
+  $('#organelle-ribosomes').hidden=mode()!=='studio'||!['chloroplast','mito'].includes(part);
   $('#tags').hidden=!!scene.partner;
   $('#true-scale').hidden=!scene.partner;
   $('#pair').hidden=mode()!=='living'||!!part;
   const deeper=$('#closer');
   const main=defaultPart(h);
   deeper.hidden=individual(state)&&!['nucleus','er'].includes(part);
-  deeper.textContent=part==='er'?'Рибосома':part==='nucleus'?'Хроматин':depth<-.4?'К одной клетке':part==='membrane'?'В цитоплазму':parts[main][0];
+  deeper.textContent=part==='er'?'Рибосома 80S':part==='nucleus'?'Хроматин':depth<-.4?'К одной клетке':part==='membrane'?'В цитоплазму':parts[main][0];
   const target=goal(layerOf(state));
   const processName=({respiration:'Дыхательная цепь',light:'Световые реакции',transport:'Транспорт',hydrolysis:'Гидролиз',
    secretion:'Секреция',translation:'Синтез белка',peroxide:'Каталаза',atp:'Обмен АТФ',lipolysis:'Липолиз'})[target.path];
@@ -555,7 +588,7 @@ export function createMicroscope(host,links){
     if(priorStudio)studio.matchView(priorStudio);
     else if(anchor?.returning&&anchor.prior)studio.recall(anchor.prior);
    }else if(state.part==='membrane'){
-    if(!flying()||depth>=entry)choose(0,6.83)
+    if(!flying()||depth>=entry)choose(0,sectionDepth)
    }else if(old.part==='membrane'||!different&&!field&&!studying(old)&&!old.part){
     if(ready&&!silent&&!different)defaultPose(field)
    }
@@ -613,7 +646,7 @@ export function createMicroscope(host,links){
   a=ease(a,yaw);b=ease(b,pitch);
   if(running){clock.value+=dt;advanceTransport(dt,environment.gradient)}
   submitted=performance.now();scene.detail=detail;
-  scene.draw({a,b,depth,view,center,tags,highlight:tour?.region});track();
+  scene.draw({a,b,depth,view,center,tags,highlight:tour?.region});drawLayers();track();
   tour?.draw(scene.labels.sites,running?dt:0,environment,scene.labels.suppressed);
   dirty=false;fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0)
  }
@@ -659,8 +692,8 @@ export function createMicroscope(host,links){
   type.append(group)
  }
  type.onchange=()=>{
-  const cell=type.value,part=state.part;
-  const next=part&&hasPart(cells.get(cell),part)?{cell,part}:{cell};
+  const cell=type.value,part=correspondingPart(cells.get(cell),state.part);
+  const next=part?{cell,part}:{cell};
   links.visit(tour?tour.move(cell):studying(state)?study.changeCell(next):next)
  };
  $('#home').onclick=()=>links.exit(true);
@@ -699,6 +732,7 @@ export function createMicroscope(host,links){
  $('#plus-cell').onclick=()=>shift(.73);
  $('#minus-cell').onclick=()=>shift(-.73);
  buttons.forEach((b,i)=>b.onclick=()=>choose(-i));
+ wallButton.onclick=()=>{scene.model.flight.release();choose(0,sectionDepth)};
  slice.oninput=dirtyNow;
  range.oninput=()=>{scroll.pending=0;dive(range.valueAsNumber)};
  count.oninput=()=>{

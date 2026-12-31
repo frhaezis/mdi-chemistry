@@ -1,3 +1,4 @@
+import {isMesophyll} from '../../shared/cells/cell-paths.js';
 import {fieldGeometry} from '../../shared/cells/cell-detail.js';
 import * as T from '../../engine/three.module.min.js';
 
@@ -103,7 +104,7 @@ export function fieldCopies(world,h,neighbours){
   if(o.userData.chromatin)return;
   if(o.userData.fieldGeometry)return o.userData.fieldGeometry;
   if(o.userData.plastid)return sparseSurface(o,2);
-  if(kind==='thylakoid'||kind==='vacuole'&&h.id==='forest')return sparseSurface(o,4);
+  if(kind==='thylakoid'||kind==='vacuole'&&isMesophyll(h.id))return sparseSurface(o,4);
   if(kind==='nucleoid'||kind==='plasmid')return sparseSurface(o,2,4);
   if(kind==='lipid'&&h.id==='adipocyte')return o.userData.part?sparseSurface(o,3):null;
   if(kind==='mito'||kind==='golgi'||kind==='centrosome'){

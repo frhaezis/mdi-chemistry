@@ -41,6 +41,75 @@ def check_joins(page):
     }""")
 
 
+def check_voyage(page):
+    """Run both routes from the same leaf, with reduced motion."""
+    get = page.locator
+    stage = get('#voyage-stages')
+    caption = get('#voyage-caption')
+
+    def microscope(path, trace):
+        page.tap('#voyage-detail')
+        scope = get('#microscope')
+        expect(scope).to_be_visible()
+        expect(scope.locator('#cell-type')).to_have_value('syria')
+        state = page.evaluate('journey.microscope.context()')
+        assert state['path'] == path and state['step'] == 0 and state['trace'] == trace, state
+        for _ in range(6):
+            scope.locator('#up').tap()
+            page.wait_for_function('!journey.opening')
+            if not scope.is_visible():
+                break
+        expect(scope).to_be_hidden()
+        expect(get('#voyage-play')).to_have_attribute('data-action', 'play')
+
+    expect(get('#wheat-entry')).to_be_visible()
+    page.tap('#wheat-co2')
+    expect(caption).to_have_text('Поверхность листа')
+    page.tap('#voyage-forward')
+    page.tap('#wheat-dry')
+    expect(get('#voyage-forward')).to_be_disabled()
+    stage.select_option('0')
+    expect(caption).to_have_text('Устьице')
+    page.tap('#wheat-open')
+    page.tap('#voyage-forward')
+    expect(caption).to_have_text('Подустьичная полость')
+    stage.select_option('4.57')
+    page.tap('#voyage-forward')
+    expect(caption).to_have_text('Рубиско')
+    expect(get('#voyage-range')).to_have_value('5')
+    microscope('calvin', 27)
+    expect(caption).to_have_text('Рубиско')
+    stage.select_option('10')
+    expect(get('#voyage-play')).to_be_disabled()
+    page.tap('#wheat-starch')
+    expect(caption).to_have_text('Крахмал')
+    page.tap('#voyage-before')
+    page.tap('#wheat-export')
+    expect(caption).to_have_text('Экспорт углерода')
+    page.tap('main #back')
+    expect(get('#wheat-entry')).to_be_visible()
+    page.tap('#wheat-water')
+    expect(caption).to_have_text('Вода в почве')
+    for value, name in [('-2.48', 'Эндодерма'), ('-2', 'Сосуд ксилемы'), ('-0.55', 'Жилка листа'),
+                        ('0', 'Мезофилл'), ('1.98', 'Аквапорин'), ('4.57', 'Фотосистема II')]:
+        stage.select_option(value)
+        expect(caption).to_have_text(name)
+    microscope('light', 0)
+    expect(caption).to_have_text('Фотосистема II')
+    stage.select_option('6.68')
+    expect(caption).to_have_text('Образование НАДФН')
+    page.tap('#voyage-forward')
+    expect(caption).to_have_text('АТФ-синтаза')
+    stage.select_option('8')
+    expect(caption).to_have_text('Рубиско')
+    expect(get('#voyage-range')).to_have_value('8')
+    stage.select_option('10')
+    page.tap('#wheat-export')
+    expect(caption).to_have_text('Экспорт углерода')
+    page.tap('main #back')
+    expect(get('#wheat-entry')).to_be_visible()
+
+
 def exercise(browser, url, offline, reduced):
     errors = []
     page = browser.new_page(viewport=dict(width=390, height=844) if reduced else dict(width=1280, height=720),
@@ -136,9 +205,11 @@ def exercise(browser, url, offline, reduced):
             expect(page.locator('#directory [data-place=syria]')).to_have_count(0)
         page.tap('#directory [data-key=syria]')
         at_leaf()
+        check_voyage(page)
+        at_leaf()
         if offline:
             assert page.url.endswith('/site/syria')
-        page.tap('#home')
+        page.tap('main #home')
         expect(heading).to_have_text('Земля')
     assert not errors, errors
     page.close()
@@ -157,7 +228,7 @@ if __name__ == '__main__':
                                        args=['--no-sandbox','--enable-unsafe-swiftshader'])
                 exercise(br, url, standalone, reduced=False)
                 exercise(br, url, standalone, reduced=True)
-                print('Syria to flag leaf, photo joins, pause, return, reduced motion and search OK', flush=True)
+                print('Syria, flag leaf, CO₂ and H₂O routes, microscope, both fates, return and search OK', flush=True)
                 br.close()
         finally:
             server.shutdown()

@@ -2,6 +2,7 @@ import * as T from '../../engine/three.module.min.js';
 import {btn,el,clamp} from './study-space.js';
 import {box,row,sub,text,hint,select,range,mark,switcher,head} from './study-tools.js';
 import {colorCSS} from './molecular-space.js';
+import {ribosomePart} from '../../shared/cells/ribosomes.js';
 import {cells} from '../../shared/cells/models.js';
 import {level} from '../../shared/cells/education.js';
 import {geneTopics,geneRoute} from './study-index.js';
@@ -208,7 +209,7 @@ export function createView(ui){
    const restore=btn((same?'Исходная ':'Вернуть ')+base,()=>example(memory.pos,base));
    restore.disabled=same;tools.append(restore)
   }
-  if(tr)panel.append(btn('Открыть рибосому',()=>ui.visit({cell,part:cells.get(cell).pro?'smallribosome':'ribosome'}),'lesson-link'));
+  if(tr)panel.append(btn('Открыть рибосому',()=>ui.visit({cell,part:ribosomePart(cells.get(cell))}),'lesson-link'));
   highlight()
  }
  function advance(x,y){

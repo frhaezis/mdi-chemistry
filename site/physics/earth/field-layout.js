@@ -31,7 +31,11 @@ const basal=[
 ];
 // Rotate a tissue as a unit on tall screens. Free organisms can be
 // rearranged, but a septum or a lamina must stay next to the same cell.
-const preparations={animal:basal,forest:leaf,australia:hyphae};
+const wheat=[
+ [-2.04,-.26,-.33,.16,.91,.26,.12],[2.01,.34,-.53,-.07,.95,-.38,.19],
+ [-.37,2.25,-.36,-.12,.92,-.27,.28],[.39,-2.16,-.51,-.14,.91,.34,-.19]
+];
+const preparations={animal:basal,forest:leaf,syria:wheat,australia:hyphae};
 const configurations={taiga:rods,magadi:rods,salinarum:rods,ocean:plankton};
 export const fixedPreparation=host=>Object.hasOwn(preparations,host);
 

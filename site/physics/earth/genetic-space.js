@@ -194,7 +194,8 @@ export function ribosomeSpace(ui,parent,experiment,select){
  noise.needsUpdate=true;
  const uni={elapsed:{value:0},grain:{value:noise},plane:{value:100},section:{value:0},slice:{value:false},
     pixels:{value:1},shell:{value:.79},lining:{value:.93}};
- const a=atelier(model,uni);ribosome(a,cells.get(ui.state.cell).pro);a.finish();parent.add(model);
+ const host=cells.get(ui.state.cell);
+ const a=atelier(model,uni);ribosome(a,!!host.pro);a.finish();parent.add(model);
  const dx=.28;
  function paint(t){
   const readout=experiment.product(),{message,product,start,stop,codons}=readout;
@@ -263,7 +264,7 @@ export function ribosomeSpace(ui,parent,experiment,select){
     kit.ball(point,.068,colorOf(acid),{key:acid,amino:i})
    }
   }
-  pins.mark('head',V(-1.01,.57,0),start?'Рибосома':'Нет старта');
+  pins.mark('head',V(-1.01,.57,0),start?(host.pro?'Рибосома 70S':'Рибосома 80S'):'Нет старта');
   pins.mark('left',V(-1.22,-.27,.1),'5′');
   pins.mark('right',V(1.22,-.27,.1),'3′');
   pins.mark('message',V(0,-.851,.18),codons[index]+(release?' · стоп':start?' · '+molecules.get(product[index]).label:''));

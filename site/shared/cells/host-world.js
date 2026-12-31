@@ -1,3 +1,5 @@
+import {isMesophyll} from './cell-paths.js';
+import {wallSection} from './wall-section.js';
 import {person} from './people.js';
 import {timeSlice} from './assembly.js';
 import * as T from '../../engine/three.module.min.js';
@@ -16,7 +18,7 @@ function illuminate(scene){
 export async function buildHost(id,inside,scene,cell,grain,whenVisible){
   const exterior=new T.Group();
   inside.userData.grain=grain;
-  const create=person.has(id)?(await import('./human.js')).humanCell:id==='forest'?(await import('./mesophyll.js')).mesophyll:
+  const create=person.has(id)?(await import('./human.js')).humanCell:isMesophyll(id)?(await import('./mesophyll.js')).mesophyll:
     id==='australia'?(await import('./hypha.js')).hypha:(await import('./microbes.js')).microbe;
   if(whenVisible)await whenVisible();
   const pause=timeSlice(whenVisible);
@@ -45,22 +47,26 @@ export async function buildHost(id,inside,scene,cell,grain,whenVisible){
     }
   });
   const geometry=model.skin;
+  const section=model.wallSurface&&wallSection(id,geometry,model.wallSurface);
+  if(section)cell.add(section.mesh);
   const n=geometry.getAttribute('position').count;
   const baked=new Float32Array(2*n).fill(1);
   geometry.setAttribute('baked',new T.BufferAttribute(baked,2));
   if(!geometry.hasAttribute('normal'))geometry.computeVertexNormals();
   const {radius,width=radius*.52,parts}=model;
-  return {geometry,radius,width,parts,exterior,condition:model.condition,color:person.get(id)?.color,
+  return {geometry,radius,width,parts,exterior,section:section?.mesh,condition:model.condition,color:person.get(id)?.color,
     update(camera,t,depth,height){
       camera.updateMatrixWorld();
       inside.userData.camera=camera;
       inside.userData.height=height;
       inside.userData.cutDepth=depth;
       plane.constant=depth?camera.position.z-depth:radius*3;
+      section?.update(cell.quaternion,plane.constant,!!depth);
       model.update(t);
     },
     fade(f){
       exterior.visible=f<1;
+      if(section&&f>0)section.mesh.visible=false;
       for(const [m,state] of outer){
         if(m.opacity!==state.last)state.base=m.opacity;
         state.last=m.opacity=state.base*(1-f);

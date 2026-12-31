@@ -34,11 +34,21 @@ const fragment=`
   varying vec3 P,N,V,C;
   uniform float section,plane,shell,lining,opacity,layer,span,unitScale;
   uniform bool slice;
+  #ifdef PLASTID_RIBOSOMES
+    uniform bool highlightRibosomes;
+  #endif
   uniform highp sampler3D grain;
   float noise3(vec3 p){return texture(grain,p/64.).r-.5;}
   void main(){
     float z=V.z-plane;
     if(slice&&z<section)discard;
+    #ifdef PLASTID_RIBOSOMES
+      if(highlightRibosomes){
+        float light=.87+.33*max(0.,dot(normalize(N),normalize(vec3(-.6,.7,.5))));
+        gl_FragColor=vec4(C*light+.10,1.);
+        return;
+      }
+    #endif
     float alpha=opacity*(layer<.5?1.:layer<1.5?shell:lining);
     if(alpha<.001)discard;
     vec3 n=normalize(N)*(gl_FrontFacing?1.:-1.);

@@ -1,8 +1,9 @@
+import {ribosomePart} from '../../shared/cells/ribosomes.js';
 import {traceOf} from './atom-trace.js';
 import {codonTable,geneticRoles,substitution,parentsFor} from './genetic-code.js';
 import {molecules} from '../../molecular-registry.js';
-import {pathways,routeToPath,participants,relatedTo} from './pathways.js';
-import {cells,animal,geneticParts,hasPart} from '../../shared/cells/models.js';
+import {pathways,routeToPath,participants,relatedTo,specimenFor} from './pathways.js';
+import {cells,animal,geneticParts,hasPart,correspondingPart} from '../../shared/cells/models.js';
 export const geneTopics={
  dna:['Двойная спираль','Комплементарность, пары оснований и направление цепей','ДНК нуклеотид азотистые основания'],
  replication:['Репликация','Копирование ДНК по матрице','полимераза удвоение'],
@@ -16,7 +17,7 @@ export function geneRoute(cell,gene,part){
  if(!cells.has(cell)||cell==='erythrocyte'||gene==='inheritance'&&cells.get(cell).pro)cell=animal;
  const h=cells.get(cell);
  const relevant=gene==='translation'?['ribosome','smallribosome','er']:geneticParts;
- if(!relevant.includes(part)||!hasPart(h,part))part=gene==='inheritance'?undefined:gene==='translation'?(h.pro?'smallribosome':'ribosome'):h.pro?'nucleoid':'nucleus';
+ if(!relevant.includes(part)||!hasPart(h,part))part=gene==='inheritance'?undefined:gene==='translation'?ribosomePart(h):h.pro?'nucleoid':'nucleus';
  return {cell,part,gene}
 }
 export function normalizeStudy(dest,complex){
@@ -43,7 +44,7 @@ export function normalizeStudy(dest,complex){
 // cell wins if it cannot perform the process.
 export function switchCell(context,cell){
  const h=cells.get(cell);
- const part=context.part&&hasPart(h,context.part)?context.part:undefined;
+ const part=correspondingPart(h,context.part);
  const next=part?{cell,part}:{cell};
  if(!context.path&&!context.gene&&!context.molecule)return next;
  if(context.path&&!pathways.get(context.path)?.rule(h))return next;
@@ -62,6 +63,8 @@ function relevant(context,id){
   if(best>=0)return {cell,part,path,step:best,molecule:id}
  }
  if(gene&&geneticRoles(id).includes(gene))return {cell,part,gene,codon:context.codon,change:context.change,molecule:id};
+ const specimen=specimenFor(id,cell);
+ if(specimen)return {...specimen.dest,molecule:id};
  const targets=relatedTo(id);
  const pathHere=targets.find(a=>pathways.get(a.path).rule(cells.get(cell))&&routeToPath(cell,a.path,a.index).part===part);
  return pathHere?{...routeToPath(cell,pathHere.path,pathHere.index),molecule:id}:{cell,part,molecule:id}

@@ -1,3 +1,4 @@
+import {isMesophyll} from '../../shared/cells/cell-paths.js';
 import * as T from '../../engine/three.module.min.js';
 import {V,tau,ink,ease,mix,el,btn} from './study-space.js';
 import {placeMarker,mark} from './study-tools.js';
@@ -159,7 +160,7 @@ function dock(ink,f){
 }
 
 export function exocytosis(ui,parent,path,step,jump){
- const {glass}=ui,motor=step.key==='motor',signal=step.key==='calcium',plant=ui.state.cell==='forest';
+ const {glass}=ui,motor=step.key==='motor',signal=step.key==='calcium',plant=isMesophyll(ui.state.cell);
  const lipids=ink(parent,300,1),moving=ink(parent,120,2);
  const form=membranes(parent,lipids,motor,signal);
  if(motor)track(parent,plant);

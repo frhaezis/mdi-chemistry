@@ -8,27 +8,35 @@ const {sin,cos,PI}=Math,turn=PI*2;
 const {smoothstep}=T.MathUtils;
 const dimensions=V(15,7.45,7.05),nuclearSite=V(10.73,2.1,.2);
 
-// A rounded, slightly lobed cell in the orientation of the needle section.
+// The needle and the more strongly lobed wheat leaf share a cortical
+// layout. Use the same surface for shell normals, plastids and traffic.
 // Distances here and in the common renderer are micrometres.
-function position(direction){
+function position(direction,wheat){
   const {x,y,z}=direction;
   const radius=(Math.abs(x)**2.7+Math.abs(y)**2.7+Math.abs(z)**2.7)**(-1/2.7);
   const p=direction.clone().multiplyScalar(radius).multiply(dimensions);
+  if(wheat){
+    // Transverse lobes increase exposure to the intercellular air space.
+    // Taper their amplitude near the poles to keep the nucleus in the cortex.
+    const a=1.1*p.x+.32*z,f=.12*(1-x*x);
+    p.y*=1+f*cos(a+1.3*y);
+    p.z*=1+f*cos(a-.9*z);
+  }
   const relief=.024*sin(7*x+1.5*z)*cos(3*y)+.018*cos(13*x-6*y+z)+.013*sin(9*z-2*x);
   p.y+=.36*sin(5*x+z)-.28*x;
   p.z+=.24*sin(5*x-y);
   return p.multiplyScalar(1+relief);
 }
-function surface(axis){
-  const point=position(axis);
+function sample(axis,wheat){
+  const point=position(axis,wheat);
   const x=V().crossVectors(Math.abs(axis.z)>.94?V(0,1,0):V(0,0,1),axis).normalize();
   const y=V().crossVectors(axis,x);
-  const D=t=>position(axis.clone().addScaledVector(t,.0001)).sub(position(axis.clone().addScaledVector(t,-.0001)));
+  const D=t=>position(axis.clone().addScaledVector(t,.0001),wheat).sub(position(axis.clone().addScaledVector(t,-.0001),wheat));
   const normal=D(x).cross(D(y)).normalize();
   return {point,normal};
 }
 
-async function shells(pause){
+async function shells(surface,pause){
   // Compute the position and tangent frame once for all four surfaces.
   const sphere=new T.SphereGeometry(1,124,80);
   const layers=[sphere,sphere.clone(),sphere.clone(),sphere.clone()];
@@ -210,22 +218,22 @@ function instances(scene,geo,material,n,order=0){
   return mesh;
 }
 
-function cortex(axis,depth){
+function cortex(surface,axis,depth){
   const {point,normal}=surface(axis);
   return point.addScaledVector(normal,-depth);
 }
 function direction(a,b){
   return V(cos(a)*cos(b),sin(a)*cos(b),sin(b));
 }
-function perimeter(b,depth,wave=0){
+function perimeter(surface,b,depth,wave=0){
   const points=Array.from({length:112},(_,i)=>{
     const a=turn*i/112;
     const angle=b+wave*(sin(4*a+5*b)+.52*cos(7*a-4*b)+.33*sin(11*a+b));
-    return cortex(direction(a,angle),depth);
+    return cortex(surface,direction(a,angle),depth);
   });
   return new T.CatmullRomCurve3(points,true);
 }
-function plastids(scene,rng,reserved,parts){
+function plastids(surface,scene,rng,reserved,parts){
   const sites=[];
   function candidate(a,b){
     const axis=direction(a,b);
@@ -247,7 +255,7 @@ function plastids(scene,rng,reserved,parts){
   }
   // Start with a sparse ring in the same section as the optical micrograph.
   // Additional chloroplasts occupy the two faces at higher population.
-  const path=perimeter(0,1.23);
+  const path=perimeter(surface,0,1.23);
   for(let i=0;i<15;i++){
     const axis=path.getPointAt(i/15);
     candidate(Math.atan2(axis.y/dimensions.y,axis.x/dimensions.x),.12*(rng()-.5));
@@ -327,7 +335,7 @@ function plastids(scene,rng,reserved,parts){
 
 // Short-range streaming around the circumference. Each packet has its own
 // phase along an actin cable, so stopping the clock also freezes transport.
-function streaming(scene,rng,parts){
+function streaming(surface,scene,rng,parts){
   const tracks=[];
   const particles=instances(scene,new T.SphereGeometry(1,12,8),
     new T.MeshPhongMaterial({color:0xffffff,specular:0xffffff}),176);
@@ -337,7 +345,7 @@ function streaming(scene,rng,parts){
   scene.add(cables);
   const material=new T.MeshPhongMaterial({color:0x9bd5c3,transparent:true,opacity:.43,depthWrite:false});
   for(let i=0;i<10;i++){
-    const curve=perimeter((i-4.5)*.255,.22+.08*rng(),.108);
+    const curve=perimeter(surface,(i-4.5)*.255,.22+.08*rng(),.108);
     tracks.push(curve);
     layer(cables,new T.TubeGeometry(curve,175,.014,4,true),material,1);
   }
@@ -378,7 +386,7 @@ function streaming(scene,rng,parts){
   };
 }
 
-async function cytosol(scene,rng,parts,kit,reserved,pause){
+async function cytosol(surface,scene,rng,parts,kit,reserved,pause){
   const nucleus=kit.nucleus();
   nucleus.scale.setScalar(2.42);
   nucleus.position.copy(nuclearSite);
@@ -434,7 +442,7 @@ async function cytosol(scene,rng,parts,kit,reserved,pause){
     ribosomes.push(p.x,p.y,p.z);
   }
   kit.free(scene,ribosomes);
-  parts.push({label:'Рибосомы',part:'ribosome',set:f=>kit.ribosomes(f)});
+  parts.push({label:'Рибосомы 80S',part:'ribosome',set:f=>kit.ribosomes(f)});
   const matrix=new T.Matrix4();
   return t=>{
     for(const {p,tangent,q,obj,phase} of bodies){
@@ -456,20 +464,21 @@ async function cytosol(scene,rng,parts,kit,reserved,pause){
 
 export async function mesophyll(id,inside,exterior,pause=timeSlice()){
   const kit=await eukaryote('er',pause);
-  const rng=sequence(3329),reserved=[],parts=[];
-  const [skin,outer,inner,vacuole]=await shells(pause);
+  const wheat=id==='syria',surface=axis=>sample(axis,wheat);
+  const rng=sequence(wheat?5423:3329),reserved=[],parts=[];
+  const [skin,outer,inner,vacuole]=await shells(surface,pause);
   layer(exterior,outer,glaze(0xdee990,.57,true),7);
   layer(exterior,inner,glaze(0x9fda93,.36,true),6);
   const tonoplast=glaze(0x68d4ce,.89);
   layer(inside,vacuole,tonoplast,1).userData.part='vacuole';
   await pause();
-  const chloroplasts=plastids(inside,rng,reserved,parts);
+  const chloroplasts=plastids(surface,inside,rng,reserved,parts);
   parts.push({label:'Тонопласт',part:'vacuole',fixed:.89,set:f=>tonoplast.opacity=f});
   await pause();
-  const organelles=await cytosol(inside,rng,parts,kit,reserved,pause);
+  const organelles=await cytosol(surface,inside,rng,parts,kit,reserved,pause);
   await pause();
-  const stream=streaming(inside,rng,parts);
-  return {skin,radius:15.8,width:7.5,parts,update(t){
+  const stream=streaming(surface,inside,rng,parts);
+  return {skin,wallSurface:outer,radius:15.8,width:7.5,parts,update(t){
     chloroplasts(t);
     organelles(t);
     stream(t);

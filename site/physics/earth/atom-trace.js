@@ -40,6 +40,7 @@ export function continuations(state){
  const {key,i}=link.product,from=pathways.get(path);
  const result=[];
  for(const target of associations.get(key)??[]){
+  if(!target.path)continue;
   const p=pathways.get(target.path);
   const reaction=p.steps[target.index];
   if(reaction.key===from.steps[step].key)continue;

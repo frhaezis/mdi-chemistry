@@ -5,6 +5,7 @@ export function mountScope(host){
 <canvas id="living" aria-label="Объёмная модель. Тяните для вращения, приближайте колёсиком или разведите два пальца."></canvas>
 <canvas id="transition" hidden></canvas>
 <div id="pins"></div>
+<div id="wall-layers" hidden></div>
 <header>
 <div class="backline">
 <button id="home" aria-label="К Земле" title="К Земле"><svg viewBox="0 0 28 28"><circle cx="14" cy="14" r="10.8"/><ellipse cx="14" cy="14" rx="4.7" ry="10.8"/><path d="M4 10h20M4 18h20"/></svg></button>
@@ -21,7 +22,7 @@ export function mountScope(host){
 </div>
 </header>
 <aside id="compare-bar" hidden><span></span><button id="swap"></button><button aria-label="Завершить сравнение" id="unpair">×</button></aside>
-<div id="rail"><button id="pair">Сравнить</button><button id="process"></button><button id="closer"></button></div>
+<div id="rail"><button id="pair">Сравнить</button><button id="process"></button><button id="closer"></button><button id="organelle-ribosomes" aria-pressed="false" hidden></button></div>
 <aside id="notebook" hidden aria-label="Сведения и лаборатория"></aside>
 <section id="study" hidden></section>
 <div id="zoom-pair"><button id="plus-cell" aria-label="Приблизить">+</button><button id="minus-cell" aria-label="Отдалить">−</button></div>
@@ -55,7 +56,7 @@ export function mountScope(host){
 <label id="cut-label" hidden>Сечение<input id="cell-plane" type="range" min="-350" max="350" value="-64" aria-label="Положение сечения клетки"></label>
 <div class="cell-actions">
 <button id="mix" aria-expanded="false" aria-controls="composition">Состав</button>
-<nav aria-label="Вид клетки"><button>Клетка</button><button id="cross" title="Сечение клетки">Срез</button></nav>
+<nav aria-label="Вид клетки"><button>Клетка</button><button id="cross" title="Сечение клетки">Срез</button><button id="envelope" title="Стенка и мембрана в разрезе" hidden>Стенка</button></nav>
 <button id="true-scale" aria-pressed="false" title="Одинаковое число микрометров в каждом кадре" hidden>Общий масштаб</button>
 <button id="tags" aria-pressed="false">Подписи</button></div>
 </footer>

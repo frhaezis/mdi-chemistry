@@ -42,6 +42,7 @@ journey=(()=>{
  const mapPath=()=>target?(p>=2&&!wheatTrail.active()?'organism/':'site/')+placeId():'';
  const modal=()=>!!menu?.dialog.open;
  function clearCamera(){
+  if(wheatVoyage.active)wheatVoyage.leave(false);
   cam.tween=null;auto=interrupted=null;target=null;side=p=goal=0;
   stopSpin();cam.dest=cam.zoom=0;
   repaint=true
@@ -55,6 +56,10 @@ journey=(()=>{
   $('#waiting').hidden=true
  }
  function exit(home=false,retreat=false,organism){
+  if(!home&&wheatVoyage.active&&(!organism||organism==='syria')){
+   serial++;hideLayers();prefetch=null;fromTrail=false;
+   wake();wheatVoyage.resume();setPath(mapPath());return
+  }
   if(!home&&organism&&(placeId()!==organism||p<1.6))return visit({organism});
   serial++;
   const through=mode==='bio'&&fromTrail&&target&&p===routeMax()&&!home&&scope.context().cell===passage()?.cell;
@@ -68,7 +73,7 @@ journey=(()=>{
     auto=interrupted=null
    }else fly(bridgeStart())
   }
-  else if(target&&p>bridgeStart()){
+  else if(target&&p>bridgeStart()&&!wheatTrail.active()){
    // A lateral jump may have changed the organism. Never dissolve
    // a different cell into the last frame of the original tissue.
    auto=interrupted=null;p=goal=bridgeStart()
@@ -224,6 +229,7 @@ journey=(()=>{
    }
    return
   }
+  if(wheatVoyage.active)wheatVoyage.pause(true);
   const quick=mode!=='bio';
   if(quick){
    opening=true;

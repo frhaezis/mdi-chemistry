@@ -384,7 +384,7 @@ export async function community(place,data,mitos,stack,golgi,pause){
     ['mito-v2','Митохондрии',v=>mitos.forEach(({group},i)=>group.visible=i<Math.round(v*mitos.length)),null,.36],
     ['cytoskeleton','Цитоскелет',v=>netU.shell.value=v,null,.12],
     ['vesicle','Везикулы',v=>{vesicles(v);netU.lining.value=v?1:0;traffic=v},null,.025],
-    ['ribosome','Рибосомы',v=>{ribosomeLevel=v;free.count=Math.round(sites.length/3*v);er.scatter.count=Math.round(totalR*Math.sqrt(v));u.lining.value=1},null,.045],
+    ['ribosome','Рибосомы 80S',v=>{ribosomeLevel=v;free.count=Math.round(sites.length/3*v);er.scatter.count=Math.round(totalR*Math.sqrt(v));u.lining.value=1},null,.045],
     ['proteasome','Протеасомы',proteasomes,null,.03],
     ['','Белки цитозоля',proteins,null,.02],
     ...types.map(([key])=>[key,specimens[key][0],v=>bodies[key].forEach((g,i)=>g.visible=i<Math.round(v*bodies[key].length)),null,.096])

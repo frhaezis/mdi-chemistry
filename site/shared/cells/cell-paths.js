@@ -14,11 +14,18 @@ export const hosts=[
   'lipid channel receptor',euk.replace('vacuole','lysosome')+' centriole glycolysis','mito'],
  ['forest','Клетка мезофилла','Sequoia sempervirens','Мезофилл хвои','Приближаемся к целой клетке из межклетника. За стенкой лежит плазматическая мембрана, внутри — тонкий слой цитоплазмы вокруг вакуоли.',
   'cellulose channel lipid',euk+' chloro granum calvin starch','chloro'],
+ ['syria','Мезофилл пшеницы','Triticum aestivum','Флаговый лист','Из воздушного межклетника CO₂ диффундирует через влажную стенку и плазмалемму. Вода приходит со стороны жилки. Хлоропласты лежат в тонком слое цитоплазмы вдоль лопастей клетки.',
+  'cellulose channel lipid',euk+' chloro granum calvin starch','chloro'],
  ['ocean','Цианобактерия','Synechococcus','Среди диатомей','В толще воды дрейфуют крупные диатомовые водоросли и мельчайшие цианобактерии. Приблизимся к одной из них.',
   'outer wall lipid channel',gene+' thylakoid carbon calvin pump','thylakoid'],
  ['salinarum','Галобактерия','Halobacterium salinarum','Сравнительная модель','Это ещё один вид солелюбивых архей. Его бактериородопсин перекачивает H⁺ наружу за счёт энергии света. У археи из озера Магади такой протонный насос не обнаружен.',
   'sLayer light chloride sensor archaellum '+surface,'dna fork rna ribo poly fold plasmid salt gas enzyme','light']
 ].map(([id,name,latin,habitat,story,surface,inside,main])=>({id,name,latin,habitat,story,surface:surface.split(' '),inside:inside.split(' '),main,pro:['taiga','magadi','salinarum','ocean'].includes(id),archaea:['magadi','salinarum'].includes(id)}));
+// A leaf mesophyll specimen has its own outline, wall and source tissue,
+// while sharing the chloroplast and the reactions inside it.
+const mesophyllIds=new Set(hosts.filter(h=>h.inside.includes('chloro')).map(h=>h.id));
+export const isMesophyll=id=>mesophyllIds.has(id);
+
 // Each row identifies the structure, a close-up and the process to observe there.
 export const topics={
  wall:['Пептидогликан','Поперечные связи','Сахарные цепи соединены короткими пептидными мостиками. У сенной палочки слой толстый, у цианобактерии он лежит между мембранами.'],

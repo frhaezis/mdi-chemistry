@@ -1,3 +1,4 @@
+import {isMesophyll} from '../../shared/cells/cell-paths.js';
 import * as T from '../../engine/three.module.min.js';
 import {btn,el,dispose} from './study-space.js';
 import {row,sub,head,hint,text,box,switcher,select,range} from './study-tools.js';
@@ -167,7 +168,7 @@ export function createView(ui,anchor){
   if(grade===0)panel.append(text(path.intro));
   if(secretory&&en()){
    panel.append(text(({
-    motor:cell==='forest'?'Миозин переносит пузырёк вдоль нити актина.':'Кинезин шагает по микротрубочке и тянет за собой пузырёк с белками.',
+    motor:isMesophyll(cell)?'Миозин переносит пузырёк вдоль нити актина.':'Кинезин шагает по микротрубочке и тянет за собой пузырёк с белками.',
     fusion:'Rab помогает доставить пузырёк к нужному участку. Белки SNARE сближают мембраны. Через открывшуюся пору груз выходит наружу.',
     calcium:cell==='beta'?'Вход ионов кальция запускает слияние секреторной гранулы с мембраной. Золотистые частицы внутри гранулы обозначают инсулин.':'В регулируемой секреции повышение концентрации Ca²⁺ в цитоплазме может запустить слияние. Здесь показан пример с поступлением Ca²⁺ из внешней среды.'
    })[step.key]));

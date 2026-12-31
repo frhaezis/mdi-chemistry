@@ -56,6 +56,7 @@ function pruneScenes(){
    delete images[name]
   }
   if(key==='needle')needle.release();
+  if(key==='syria')wheatXylem.release();
   if(key==='forest')for(const name in atlas)delete atlas[name];
   if(key==='forest'||key==='syria')lensBuffers.length=0
   layers.delete(key);journeys.delete(key);sceneFiles.delete(key)

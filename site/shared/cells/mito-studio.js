@@ -5,6 +5,7 @@ import {hemeLens} from './heme-lens.js';
 import {energyCloud} from './energy-cloud.js';
 import {leaflets} from './leaflet.js';
 import {processFor} from './processes.js';
+import {ribosomeAt,subunitText} from './ribosomes.js';
 import {specimens} from './specimens.js';
 import {hostProfile,surfaceDepth} from './morphology.js';
 import {nuclearProjection,nuclearDepth} from './nuclear-view.js';
@@ -261,6 +262,7 @@ function backdrop(scene,noise){
 function matrixDetails(group,points,uniforms,random,limits){
   const site=new T.Vector3(),axis=new T.Vector3(),item=new T.Object3D();
   const geometry=new T.IcosahedronGeometry(1,1);
+  uniforms.highlightRibosomes={value:false};
   const perLoop=48,total=3*perLoop+440*2;
   const anchors=new Float32Array(4*total);
   geometry.setAttribute('anchor',new T.InstancedBufferAttribute(anchors,4));
@@ -275,13 +277,14 @@ function matrixDetails(group,points,uniforms,random,limits){
           attribute vec3 dnaCentre;
         #endif
         varying vec3 normalView,tint;
-        varying float depth;
+        varying float depth,subunit;
         void main(){
           #ifdef USE_INSTANCING
             vec3 centre=anchor.xyz;
             vec3 pos=(instanceMatrix*vec4(position,1.)).xyz;
             vec3 n=mat3(instanceMatrix)*normal;
             bool dna=anchor.w<0.;
+            subunit=dna?0.:1.+mod(float(gl_InstanceID),2.);
             float limit=abs(anchor.w);
             tint=instanceColor;
           #else
@@ -289,6 +292,7 @@ function matrixDetails(group,points,uniforms,random,limits){
             vec3 pos=position;
             vec3 n=normal;
             bool dna=true;
+            subunit=0.;
             float limit=.003;
             tint=vec3(1.,.72,.38);
           #endif
@@ -307,14 +311,20 @@ function matrixDetails(group,points,uniforms,random,limits){
         }`,
       fragmentShader:`
         varying vec3 normalView,tint;
-        varying float depth;
+        varying float depth,subunit;
         uniform float lining,plane,section;
-        uniform bool slice;
+        uniform bool slice,highlightRibosomes;
         void main(){
           float z=depth-plane;
-          if(lining<=0.||(slice&&z<section))discard;
+          if(slice&&z<section)discard;
           vec3 n=normalize(normalView);
           float key=max(0.,dot(n,normalize(vec3(-.6,.7,.5))));
+          if(highlightRibosomes&&subunit>0.){
+            vec3 c=subunit<1.5?vec3(.94,.58,.49):vec3(.50,.83,.85);
+            gl_FragColor=vec4(c*(.87+.33*key)+.10,1.);
+            return;
+          }
+          if(lining<=0.||highlightRibosomes)discard;
           vec3 c=tint*(.48+key*.69)+vec3(.31,.22,.11)*pow(key,8.);
           c=mix(c,vec3(.17,.085,.12),.76*smoothstep(-.25,.42,z));
           gl_FragColor=vec4(c,smoothstep(0.,.54,lining));
@@ -362,6 +372,7 @@ function matrixDetails(group,points,uniforms,random,limits){
       lobe(.006,site.clone().addScaledVector(axis,-.0055),.59,.35,.27,travel);
     }
   }
+  mesh.userData.ribosomes=true;
   mesh.renderOrder=1.5;
   group.add(mesh);
 }
@@ -495,6 +506,22 @@ export async function createStudio(renderer,scaleBar,id,root=document,grain,lens
   const [{releaseSurfaces,scene,group,camera,noise,uniforms,film,scatter,context,domains,animate,axes}]=
     await Promise.all([specimenModel(id,grain,profile),loadSurfaces()]);
   const adaptive=studioDetail(group);
+  const pairs=group.children.find(o=>o.userData.ribosomes);
+  const pairOrder=pairs?.renderOrder;
+  const type=pairs&&ribosomeAt(model?.host,id==='mito-v2'?'mito':id);
+  const illuminate=$('#organelle-ribosomes');
+  let highlighted=false;
+  // The overlay uses the real subunit instances and cutting plane. Only
+  // occlusion changes. Membrane opacity, scale and pose remain untouched.
+  function showRibosomes(on){
+    if(!pairs||!type||!illuminate)return;
+    highlighted=on;
+    pairs.renderOrder=on?20:pairOrder;
+    pairs.material.depthTest=pairs.material.depthWrite=!on;
+    pairs.material.uniforms.highlightRibosomes.value=on;
+    illuminate.setAttribute('aria-pressed',String(on));
+    dirty=true
+  }
   const coat=profile&&!nucleus?group.children.find(o=>er?o.geometry?.name==='reticulum':o.isMesh&&!o.isInstancedMesh):null;
   const resolveBound=er&&coat?boundRibosomes(scene,scatter,coat,uniforms):null;
   const surface=coat?.geometry.attributes.position;
@@ -880,6 +907,11 @@ export async function createStudio(renderer,scaleBar,id,root=document,grain,lens
     specimen:info?id:null,turntable:!!info&&!animate,
     // All studios share controls. Only the selected scene binds handlers.
     activate(){
+      if(illuminate&&type){
+        illuminate.textContent=(id==='chloroplast'?'Рибосомы':'Миторибосомы')+(type.size?' '+type.size:'');
+        illuminate.title='Подсветить обе субъединицы через оболочку';
+        illuminate.onclick=()=>showRibosomes(!highlighted)
+      }
       $('#translation').hidden=!translation;
       phase.oninput=()=>{
         uniforms.elapsed.value=phase.valueAsNumber/100;
@@ -904,6 +936,7 @@ export async function createStudio(renderer,scaleBar,id,root=document,grain,lens
       section.oninput=()=>{reveal=null;movePlane()};
       inner.oninput=layers;
       outer.oninput=()=>{if(heme)manualGlobin=true;layers()};
+      showRibosomes(false);
       view(nucleus?'slice':'whole');
     },
     dispose(){
@@ -916,6 +949,7 @@ export async function createStudio(renderer,scaleBar,id,root=document,grain,lens
     },
     invalidate(){verticalFit=0;dirty=true},
     reset(newHost=false){
+      showRibosomes(false);
       uniforms.elapsed.value=0;pendingTime=0;
       if(newHost)defaultUnit();
       view(nucleus?'slice':'whole')
@@ -1030,6 +1064,7 @@ export async function createStudio(renderer,scaleBar,id,root=document,grain,lens
         }
       }
       if(resolveBound)caption=resolveBound(camera,lensRect,spanNM()/magnification,boundFocus)??caption;
+      if(highlighted)caption=type.where+' · '+subunitText(type);
       if(caption&&help.textContent!==caption)help.textContent=caption;
       const pixelsPerUnit=h*camera.projectionMatrix.elements[5]*Math.max(group.scale.x,group.scale.y,group.scale.z)/(2*distance);
       adaptive.select(pixelsPerUnit,pressure);

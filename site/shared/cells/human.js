@@ -311,7 +311,7 @@ export async function humanCell(id,inside,exterior,pause=timeSlice()){
  if(ribo.length){
   const cluster=kit.free(inside,ribo);cluster.userData.part='ribosome'
  }
- parts.push({label:'Рибосомы',part:'ribosome',set:kit.ribosomes});
+ parts.push({label:'Рибосомы 80S',part:'ribosome',set:kit.ribosomes});
  if(id==='keratinocyte'||id==='fibroblast'||id==='neuron'){
   const cables=new T.Group();inside.add(cables);
   const protein=resin(id==='keratinocyte'?0xe6b8a7:0x82c4c6,.49);

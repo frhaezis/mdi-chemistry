@@ -1,3 +1,4 @@
+import {isMesophyll} from './cell-paths.js';
 import {visibleSurfaces} from './visible-surfaces.js';
 import * as T from '../../engine/three.module.min.js';
 import {buildHost,hostControls} from './host-world.js';
@@ -300,7 +301,7 @@ export async function blenderWorld(id=null,whenVisible){
     const defines={};
     if(name==='skin'){
       defines.PATCH=1;
-      if(id==='forest')defines.MESOPHYLL=1;
+      if(isMesophyll(id))defines.MESOPHYLL=1;
       Object.assign(shared,{leaflet:{value:null},traffic:{value:null},extent:{value:0},site:{value:new T.Vector3()},
         tangent:{value:new T.Vector3()},bitangent:{value:new T.Vector3()},period:{value:new T.Vector2(1,1)}});
     }
@@ -340,7 +341,7 @@ export async function blenderWorld(id=null,whenVisible){
     world.field?.sync();
   }
   const releaseInside=visibleSurfaces(inside),releaseSkin=visibleSurfaces(scene);
-  const world={scene,cell,skin,inside,radius,width,exterior:host?.exterior,condition:host?.condition,animate,suspend:()=>target.setSize(1,1),
+  const world={scene,cell,skin,inside,radius,width,exterior:host?.exterior,section:host?.section,condition:host?.condition,animate,suspend:()=>target.setSize(1,1),
     dispose(){
       releaseInside();releaseSkin();
       inside.userData.globins?.dispose();

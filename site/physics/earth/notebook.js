@@ -1,5 +1,7 @@
 import {el,btn} from './study-space.js';
 import {sub,head,box,text,row,range,select,switcher,hint} from './study-tools.js';
+import {ribosomeAt,ribosomePart,subunitText,svedberg} from '../../shared/cells/ribosomes.js';
+import {envelopes} from '../../shared/cells/envelopes.js';
 import {cells,parts,geneticParts,defaultPart,siteOf,pathwaysForPart,hasPart,wallOf} from '../../shared/cells/models.js';
 import {geneTopics,geneRoute} from './study-index.js';
 import {level,levelSwitch,onLevel,sources,conditions,normalized,occupancy} from '../../shared/cells/education.js';
@@ -10,10 +12,10 @@ import {selfTest} from './study-questions.js';
 import {relevantPath,speed,rates,prediction,mobileParts} from './experiment.js';
 import {lessons,phases} from './genetics-study.js';
 import {sample,variant,cross} from './genetic-code.js';
-import {routeToPath,pathways,region,relatedTo} from './pathways.js';
+import {routeToPath,pathways,region,relatedTo,specimenFor} from './pathways.js';
 import {equation} from './reactions.js';
 import {molecules} from '../../molecular-registry.js';
-import {topics,stories} from '../../shared/cells/cell-paths.js';
+import {topics,stories,isMesophyll} from '../../shared/cells/cell-paths.js';
 import {bondText,diameterPM,cluster} from './molecular-space.js';
 
 function references(...items){
@@ -36,7 +38,7 @@ function guide(host,go){
   const [,name,body]=topics[key];
   const part=({flag:'flagellum',wall:wallOf[cell],sLayer:wallOf[cell],chitin:'fungalwall',cellulose:'plantwall',
    dna:'nucleoid',rough:'er',smooth:'er',ribo:host.pro?'smallribosome':'ribosome',poly:host.pro?'smallribosome':'ribosome',
-   carbon:'carboxysome',perox:'peroxisome',rail:cell==='forest'?'actin':'microtubule',motor:cell==='forest'?'actin':'microtubule',chloro:'chloroplast',lipid:'membrane',cargo:'vesicle'})[key]??key;
+   carbon:'carboxysome',perox:'peroxisome',rail:isMesophyll(cell)?'actin':'microtubule',motor:isMesophyll(cell)?'actin':'microtubule',chloro:'chloroplast',lipid:'membrane',cargo:'vesicle'})[key]??key;
   const path=({granum:'light',carbon:'calvin',light:'rhodopsin',chloride:'halorhodopsin',channel:'transport',
    salt:'halorhodopsin',apex:'secretion',glucose:'glycolysis',pump:cell==='ocean'?'light':'rhodopsin',
    motor:'atp',flag:'flagmotor',archaellum:'atp',fold:'atp',poly:'translation',ribo:'translation',rough:'translation',
@@ -70,7 +72,9 @@ function information(content,state,go){
   if(level()>0)content.append(hint('Выбран один вариант строения и заряда. Для сахаров может быть показана открытая форма. Размер шаров зависит от способа изображения.'));
   content.append(sub('С участием вещества'));
   const related=relatedTo(m.id);
-  if(!related.length)content.append(go('К молекулам','molecules'));
+  const specimen=specimenFor(m.id,cell);
+  if(specimen)content.append(go(specimen.label,specimen.dest));
+  if(!related.length&&!specimen)content.append(go('К молекулам','molecules'));
   for(const item of related){
    const target=routeToPath(cell,item.path,item.index);
    content.append(go(pathways.get(item.path).title+(target.cell===cell?'':' · '+cells.get(target.cell).name),target))
@@ -79,6 +83,7 @@ function information(content,state,go){
  }
  if(gene){
   content.append(text(lessons[gene][level()]));
+  if(gene==='translation')content.append(hint('Рибосома '+subunitText(ribosomeAt(host))));
   if(gene!=='inheritance')content.append(hint('Условный фрагмент ДНК. Геометрия макромолекул, расстояния между ними и время синтеза упрощены.'));
   content.append(row(go('Устройство ДНК',geneRoute(cell,'dna')),go('Сборка белка',geneRoute(cell,'translation'))),references('gene'));return
  }
@@ -87,9 +92,10 @@ function information(content,state,go){
   content.append(sub(region(step,cell,part)[0]),text([process.intro,process.exam,process.advanced][level()]),box(sub(step.enzyme),text(equation(step,level()===2,part)),hint(step.note)));
   if(level()===0)content.append(hint('На базовом уровне проследите, где идёт процесс и какие вещества участвуют. Названия всех ферментов запоминать не требуется.'));
   if(level()===2&&step.times>1)content.append(hint('За один проход по этой схеме реакция повторяется '+step.times+' раз. Коэффициенты в строке относятся к одному превращению.'));
+  if(process.key==='translation')content.append(hint('Рибосома '+subunitText(ribosomeAt(host))));
   if(['respiration','light'].includes(process.key)){
    content.append(hint('На схеме комплексы разведены, чтобы проследить перенос. Бирюзовые точки обозначают электроны, розовые — протоны. Размеры и число меток условны.'));
-   content.append(references(process.key,cell==='forest'&&process.key==='light'?'grana':''))
+   content.append(references(process.key,isMesophyll(cell)&&process.key==='light'?'grana':''))
   }else content.append(references(process.key,process.key==='calvin'?'regeneration':process.key==='regeneration'?'calvin':host.archaea?cell:'metabolism'));
   return
  }
@@ -113,9 +119,9 @@ function information(content,state,go){
    membrane:'Липиды образуют два слоя. Полярные головки обращены к воде, углеводородные хвосты — друг к другу. В этой модели при положительной движущей силе частицы чаще входят через каналы. При равновесии обмен продолжается. Цвета различают группы частиц.'
   };
   if(part==='vacuole'){
-   content.append(hint(cell==='forest'?'Крупная центральная вакуоль огибает ядро. Давление сока на содержимое клетки и клеточную стенку участвует в поддержании тургора.':'В гифе несколько вакуолей разного размера. В них накапливаются ионы и расщепляются макромолекулы.'),
+   content.append(hint(isMesophyll(cell)?'Крупная центральная вакуоль огибает ядро. Давление сока на содержимое клетки и клеточную стенку участвует в поддержании тургора.':'В гифе несколько вакуолей разного размера. В них накапливаются ионы и расщепляются макромолекулы.'),
     text('Голубые метки проходят в вакуоль, персиковые выходят в цитозоль. Размер меток воды и белков увеличен.'),
-    go(cell==='forest'?'Сравнить с вакуолью гриба':'Сравнить с вакуолью листа',{cell:cell==='forest'?'australia':'forest',part}))
+    go(isMesophyll(cell)?'Сравнить с вакуолью гриба':'Сравнить с вакуолью листа',{cell:isMesophyll(cell)?'australia':'forest',part}))
   }
   if(part==='lipid'){
    content.append(hint('Розовые липазы работают на поверхности капли. Голубые точки обозначают воду, жёлтые цепи — остатки жирных кислот, бирюзовые точки — основу из глицерина. Для видимости молекулы и ферменты увеличены.'),
@@ -130,6 +136,18 @@ function information(content,state,go){
    content.append(hint('Структура связанной формы взята из PDB 1HHO. Ленты проходят через атомы Cα цепей глобина. Золотистый атом железа в геме обратимо связывает O₂. Оба атома кислорода показаны красным. Траектории условны.'),go('Свободная молекула O₂',{cell,part,molecule:'oxygen'}),references('hemoglobin'));
   }
   if(details[part])content.append(hint(details[part]));
+  if(part===ribosomePart(host)||part==='er'){
+   content.append(sub('Рибосома '+subunitText(ribosomeAt(host))),hint(svedberg));
+   if(host.archaea)content.append(text('У архей и бактерий рибосомы относятся к типу 70S. Состав белков и факторы трансляции у архей отличаются. Форма субъединиц в модели условная.'));
+   if(part==='er')content.append(text('Рибосома расположена на цитозольной стороне ЭПС. В просвет через канал Sec61 попадает растущая белковая цепь.'));
+   if(!host.pro)content.append(row(go('В матриксе митохондрии',{cell,part:'mito'}),
+    ...isMesophyll(cell)?[go('70S в хлоропласте',{cell,part:'chloroplast'})]:[]))
+  }
+  if(part==='mito'||part==='chloroplast'){
+   const type=ribosomeAt(host,part);
+   content.append(sub(type.where),text(subunitText(type)),hint('Включите подсветку рибосом. Видны пары субъединиц, в том числе за мембраной. Число частиц и траектории условны.'),
+    go('Сравнить с 80S в цитозоле',{cell,part:'ribosome'}))
+  }
   if(['mito','chloroplast','thylakoid'].includes(part)){
    content.append(text('Приближайте выбранный белок до открытия его этапа на схеме. Форма комплексов и плотность их расположения показаны упрощённо.'));
    if(level()>0&&part==='mito')content.append(hint('Между головками двух АТФ-синтаз одной пары около 28 нм. На пологих участках кристы видны комплексы дыхательной цепи.'));
@@ -137,13 +155,18 @@ function information(content,state,go){
    if(level()>0&&part==='thylakoid')content.append(hint('Для наглядности белки разделены между сторонами тилакоида. В природе распределение фотосистем и антенн сложнее.'));
    if(part!=='mito')content.append(go(part==='chloroplast'?'Сравнить с цианобактерией':'Сравнить с хлоропластом листа',part==='chloroplast'?{cell:'ocean',part:'thylakoid'}:{cell:'forest',part:'chloroplast'}))
   }
+  const wall=envelopes[cell];
+  if(wall&&(part==='membrane'||part===wall.part)){
+   content.append(sub('Стенка и мембрана'),text(wall.description),
+    hint('Снаружи — верх среза, со стороны цитоплазмы — низ. Толщина слоёв в модели приближённая.'),
+    part==='membrane'?go('Фрагмент стенки крупным планом',{cell,part:wall.part}):go('К срезу у мембраны',{cell,part:'membrane'}))
+  }
   if(part.endsWith('wall')){
-   const options=Object.values(wallOf);
-   const links=[...new Set(options)].filter(k=>k!==part);
+   const links=Object.keys(wallOf).filter(id=>id!==cell);
    if(part==='plantwall'||part==='fungalwall')content.append(go('Сравнить фрагменты цепей',routeToPath(cell,'sugars',part==='plantwall'?0:1)));
    if(part==='glycanwall'||part==='fungalwall')content.append(go('N-ацетилглюкозамин',{cell,part,molecule:'glcnac'}));
    if(part==='proteinwall')content.append(hint('Многие углеводные цепи крепятся к белку через атом азота в боковой группе аспарагина.'),go('Аспарагин',{cell,part,molecule:'asparagine'}));
-   content.append(sub('Сравнить стенки'),row(...links.map(k=>go(parts[k][0],{cell:Object.keys(wallOf).find(c=>wallOf[c]===k),part:k}))))
+   content.append(sub('Сравнить стенки'),row(...links.map(id=>go(cells.get(id).name,{cell:id,part:'membrane'}))))
   }
   if(part==='flagellum'||part==='archaellum'){
    content.append(go(part==='flagellum'?'Сравнить с археллумом':'Сравнить со жгутиком',
@@ -154,6 +177,7 @@ function information(content,state,go){
   if(['ribosome','smallribosome','er'].includes(part))content.append(go('Как читается мРНК',geneRoute(cell,'translation',part)));
   if(process&&process.rule(host)&&pathwaysForPart[part])content.append(go(process.title,routeToPath(cell,process.key,part==='plantwall'?1:0,part),true));
   if(host.archaea&&part==='membrane'){
+   content.append(go('Археол · липидное ядро',{cell,part,molecule:'archaeol'}));
    const pump=pathways.get(cell==='magadi'?'halorhodopsin':'rhodopsin');
    content.append(go(pump.title,routeToPath(cell,pump.key)))
   }
@@ -165,9 +189,13 @@ function information(content,state,go){
  if(host.human&&level()>0)content.append(text(host.advanced));
  if(!host.human)content.append(hint(host.pro?'Прокариот. Основная хромосома лежит в нуклеоиде.':'Эукариот. У этой клетки есть ядро, отделённое двойной мембраной.'));
  if(host.id==='erythrocyte')content.append(hint('Зрелый эритроцит человека лишён ядра, митохондрий и рибосом. Это специализация клетки млекопитающего.'));
+ const ribo=ribosomePart(host);
+ if(ribo)content.append(go(parts[ribo][0]+' в цитозоле',{cell,part:ribo}));
+ if(envelopes[cell])content.append(go('Стенка и мембрана в разрезе',{cell,part:'membrane'}));
  const id=defaultPart(host);
  content.append(row(go(parts[id][0],{cell,part:id}),go(process.title,routeToPath(cell,process.key))));
  if(cell!=='erythrocyte')content.append(go('Генетика',geneRoute(cell,'dna')));
+ if(cell==='australia')content.append(go('Свечение гриба · люциферин',{cell,molecule:'fungal-luciferin'}));
  if(host.archaea)content.append(go('Сравнить двух архей',{compare:cell==='magadi'?'salinarum':'magadi'}));
  if(!host.human)content.append(guide(host,go));
  content.append(go(cell==='salinarum'?'К озеру Магади':'Место наблюдения',{organism:siteOf(cell)}),hint('В поле зрения показано несколько модельных клеток одного типа. Первоначальная плотность снижена для обзора. Миниатюрные объекты и детали движения обобщены.'),references(cell,'metabolism','gene'))

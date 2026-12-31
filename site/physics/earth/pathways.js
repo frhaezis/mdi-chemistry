@@ -1,3 +1,4 @@
+import {isMesophyll} from '../../shared/cells/cell-paths.js';
 import {reactions,chemical} from './reactions.js';
 import {cells,hasPart,animal,pathwaysForPart} from '../../shared/cells/models.js';
 
@@ -7,7 +8,7 @@ export const pathways=new Map();
 const euk=h=>!h.pro&&h.id!=='erythrocyte';
 const mammal=h=>h.human||h.id===animal;
 const tissue=h=>mammal(h)&&euk(h);
-const green=h=>['forest','ocean'].includes(h.id);
+const green=h=>isMesophyll(h.id)||h.id==='ocean';
 const energy=h=>!h.archaea;
 const living=h=>h.id!=='erythrocyte';
 const always=()=>true;
@@ -198,7 +199,7 @@ path('flagmotor','Мотор жгутика',4,h=>h.id==='taiga','taiga','pmf','
  'Поток протонов через неподвижные белки статора приводит во вращение ротор. Прямого расщепления АТФ для этого шага не требуется.',
  'Энергию даёт разность электрохимических потенциалов H⁺. Вклад вносят напряжение на мембране и разность pH. Режим с обращённым градиентом здесь не рассматривается.',
  'transport respiration atp');
-path('cellulose','Синтез целлюлозы',2,h=>h.id==='forest','forest',activity,'udpg','udps cesa',
+path('cellulose','Синтез целлюлозы',2,h=>isMesophyll(h.id),'forest',activity,'udpg','udps cesa',
  'Растительная клетка собирает из звеньев глюкозы прочные волокна, которые поддерживают её стенку.',
  'Цепочки целлюлозы содержат β-1,4-связи. У гликогена тоже звенья глюкозы, однако в основной цепи связи α-1,4.',
  'УДФ-глюкоза образуется в цитозоле. Мембранный комплекс синтаз переносит глюкозные остатки в полимер. Несколько параллельных цепей объединяются в микрофибриллу.',
@@ -221,13 +222,13 @@ const where={
  thylakoid:['Мембрана тилакоида','chloroplast'],stroma:['Строма хлоропласта','chloroplast'],
  peroxisome:['Пероксисома','peroxisome'],surface:['Плазматическая мембрана','membrane'],
  digest:['Просвет лизосомы','lysosome'],drop:['Липидная капля','lipid'],dna:['Ядро','nucleus'],
- ribosome:['Рибосома','ribosome'],rail:['Микротрубочка','microtubule']
+ ribosome:['Рибосома 80S','ribosome'],rail:['Микротрубочка','microtubule']
 };
 export function region(step,cell,origin){
  const h=cells.get(cell);
  const place=step.place;
  if(origin==='vacuole'&&['osmosis','channel'].includes(step.key)&&h&&hasPart(h,origin))return ['Тонопласт',origin];
- if(place==='rail'&&cell==='forest')return ['Актиновая нить','actin'];
+ if(place==='rail'&&isMesophyll(cell))return ['Актиновая нить','actin'];
  if(h?.pro){
   if(place==='dna')return ['Нуклеоид','nucleoid'];
   if(place==='ribosome')return ['Рибосома 70S','smallribosome'];
@@ -263,7 +264,23 @@ export function budget(path){
  }
  return {left,right,regenerated}
 }
-export const associations=new Map();
+// A cell envelope may contain the molecule without consuming it in
+// any of the reactions in this atlas. Keep these links out of atom maps.
+export const associations=new Map([
+ ['archaeol',[
+  {cell:'magadi',part:'membrane',label:'Липидное ядро мембраны'},
+  {cell:'salinarum',part:'membrane',label:'Липидное ядро мембраны'}
+ ]],
+ ['fungal-luciferin',[{cell:'australia',label:'Свечение гриба'}]]
+]);
+export function specimenFor(id,cell){
+ const specimens=associations.get(id)?.filter(a=>a.cell);
+ const item=specimens?.find(a=>a.cell===cell)??specimens?.[0];
+ if(item){
+  const {label,...dest}=item;
+  return {label:label+' · '+cells.get(dest.cell).name,dest}
+ }
+}
 for(const p of pathways.values())p.steps.forEach((s,index)=>{
  for(const id of participants(s)){
   if(!associations.has(id))associations.set(id,[]);
@@ -273,7 +290,7 @@ for(const p of pathways.values())p.steps.forEach((s,index)=>{
 export function relatedTo(id,omit=''){
  const unique=new Map();
  for(const target of associations.get(id)??[]){
-  if(target.path!==omit&&!unique.has(target.path))unique.set(target.path,target)
+  if(target.path&&target.path!==omit&&!unique.has(target.path))unique.set(target.path,target)
  }
  return [...unique.values()]
 }

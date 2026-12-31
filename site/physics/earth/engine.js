@@ -69,7 +69,8 @@ function fly(dest){
  goal=mid?1:dest;repaint=true;
 }
 function step(amount){
- if(wheatTrail.active()&&amount>0&&routeEnd())return;
+ if(wheatVoyage.active)return wheatVoyage.step(amount);
+ if(wheatTrail.active()&&amount>0&&routeEnd())return wheatVoyage.start('co2');
  if(journey&&amount>0&&routeEnd())return journey.enter();
  if(!target){zoomWorld(amount);return}
  if(goal===0&&p===0&&amount<0){deselect();return}
@@ -116,6 +117,8 @@ function title(){
 }
 let level=-1,interrupted=null;
 function refresh(){
+ wheatVoyage.sync();
+ if(wheatVoyage.active)return;
  const shore=atFork(),[label,action]=title(),stop=routeEnd();
  needle.sync();
  journey?.update();
@@ -191,7 +194,7 @@ function refresh(){
    back.setAttribute('aria-label',caption);
  }
  $('#minus').disabled=target?p===0:cam.dest===0;
- $('#plus').disabled=target?(stop&&(!journey||wheatTrail.active()))||shore:cam.dest===maxZoom;
+ $('#plus').disabled=target?(stop&&!journey&&!wheatTrail.active())||shore:cam.dest===maxZoom;
  screenCanvas.style.cursor=shore?'pointer':grab?'grabbing':'grab';
  for(const [b,n] of [[left,-1],[right,1]]){
   b.disabled=!shore;
@@ -205,6 +208,7 @@ function refresh(){
  }
 }
 function next(){
+ if(wheatVoyage.active)return wheatVoyage.pause(!paused);
  if(wheatTrail.active()&&routeEnd())return fly(2);
  if(journey&&routeEnd())return journey.enter();
  if(!target)return;
@@ -215,11 +219,13 @@ function next(){
  else if(!atFork())fly(p<1?1:p<2&&side!==0?2:1)
 }
 function home(){
+ if(wheatVoyage.active)wheatVoyage.leave();
  if(!target){zoomWorld(-maxZoom);return}
  if(inSpace()||p===0){auto=null;goal=p=0;deselect()}
  else fly(0)
 }
 function prev(){
+ if(wheatVoyage.active)return wheatVoyage.leave();
  if(p>2)fly(2);
  else if(p>1&&shoreRoute())fly(1);
  else home()
@@ -246,6 +252,7 @@ $('#plus').onclick=()=>step(increment(1,true));$('#minus').onclick=()=>step(incr
 $('#home').onclick=home;
 $('#locations').onclick=()=>{if(!inSpace())return journey.search('places');stopSpin();if(target){cam.lon=target.lon;cam.lat=target.lat}repaint=true;picker.showModal()};
 $('#info').onclick=async()=>{
+ if(wheatVoyage.active){wheatVoyage.explain();return}
  const section=side===1&&p>2?needle.current():null;
  $('#aboutTitle').textContent=section?.[1]||title()[0];
  $('#bio').innerHTML=section?.[2]||(wheatTrail.active()?wheatTrail.fact():target?.fact)||'Выберите место на глобусе и приблизьтесь к организму. У устья Кламата можно уйти в лес секвой или в Тихий океан. На острове Пасхи найдите человека в рыжей куртке.';
@@ -294,6 +301,7 @@ full.onclick=async()=>{try{if(document.fullscreenElement)await document.exitFull
 document.addEventListener('fullscreenchange',()=>{full.classList.toggle('on',!!document.fullscreenElement);full.setAttribute('aria-label',document.fullscreenElement?'Выйти из полноэкранного режима':'На весь экран')});
 window.addEventListener('keydown',e=>{
  if(journey?.active||journey?.modal||e.altKey||e.ctrlKey||e.metaKey||info.open||picker.open)return;
+ if(wheatVoyage.active&&(wheatVoyage.key(e)||e.target.matches('select,input')))return;
  switch(e.key){
  case 'i':case 'ш':$('#info').click();break;
  case 'ArrowLeft':if(inSpace())cycle(-1);else choose(-1);break;
@@ -343,7 +351,7 @@ function applyPinch(){
  g.pending=false;
  const {x,y,d}=pair(),change=Math.log2(d/g.d);
  if(target){
-  if(g.end&&change>.08&&routeEnd())return wheatTrail.active()?undefined:journey?.enter();
+  if(g.end&&change>.08&&routeEnd())return wheatTrail.active()?wheatVoyage.start('co2'):journey?.enter();
   const branch=side&&g.from>1;
   const min=branch?1:0,max=branch||explorer()?routeMax():1;
   goal=clamp(travel(g.from,change),min,max);
@@ -357,6 +365,7 @@ function applyPinch(){
 }
 function begin(e){
  if(e.button!==0||picker.open||info.open)return;
+ if(wheatVoyage.active)return wheatVoyage.drag(e);
  const item=e.target.closest('[data-site]');
  const inspect=e.target.id==='inspect-cell';
  if(!inspect&&!item&&e.target!==screenCanvas)return;
@@ -400,7 +409,10 @@ screenCanvas.onpointermove=e=>{
   }
   if(g.space&&(!target||Math.abs(dx)>Math.abs(dy)*.8)){
     g.mode='rotate';deselect();
-  }else g.mode=Math.abs(dx)>Math.abs(dy)?'x':'z';
+  }else{
+   if(wheatTrail.active()&&routeEnd()&&-dy>Math.abs(dx))return wheatVoyage.start('co2');
+   g.mode=Math.abs(dx)>Math.abs(dy)?'x':'z'
+  }
  }
  if(g.mode==='swipe')return;
  if(g.mode==='rotate'){
@@ -453,6 +465,7 @@ function frame(t){
  const dt=last?Math.min(.10,(t-last)*.001):0;last=t;
  if(journey?.active){journey.frame(t,dt);requestAnimationFrame(frame);return}
  if(!info.open&&!picker.open&&!journey?.modal&&!journey?.opening){
+  if(wheatVoyage.active){wheatVoyage.frame(dt);requestAnimationFrame(frame);return}
   applyPinch();
   if(!paused)now+=dt;
   const old=p;

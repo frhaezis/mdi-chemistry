@@ -2,6 +2,7 @@ import * as T from '../../engine/three.module.min.js';
 import {V,tau,ink,mix,ease,el,btn} from './study-space.js';
 import {placeMarker,mark} from './study-tools.js';
 import {activity,crossingDirection} from '../../shared/cells/education.js';
+import {isMesophyll} from '../../shared/cells/cell-paths.js';
 import {complexShape} from '../../shared/cells/energy-machinery.js';
 
 const systems={
@@ -249,7 +250,7 @@ export function membraneSystem(ui,parent,path,step,jump){
   }
   for(const [id,name,x] of sites)label(name,V(x,(synth(id)?-3.31:1.53)+mid(x,0),.74),id);
   if(green)label('PQ',V(-2.77,-1.47,.56),'plastoq');
-  const sides=redox?['Межмембранное пространство','Матрикс']:green?['Просвет тилакоида',ui.state.cell==='forest'?'Строма':'Цитозоль']:ui.state.part==='vacuole'?['Цитозоль','Просвет вакуоли']:['Внешняя среда','Цитоплазма'];
+  const sides=redox?['Межмембранное пространство','Матрикс']:green?['Просвет тилакоида',isMesophyll(ui.state.cell)?'Строма':'Цитозоль']:ui.state.part==='vacuole'?['Цитозоль','Просвет вакуоли']:['Внешняя среда','Цитоплазма'];
   label(sides[0],V(0,3.8,0));label(sides[1],V(0,-3.76,0));
  }
  function label(){

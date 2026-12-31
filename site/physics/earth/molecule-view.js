@@ -2,7 +2,7 @@ import {markerForMolecule} from './atom-trace.js';
 import {chainExamples} from './polymer-ends.js';
 import * as T from '../../engine/three.module.min.js';
 import {molecules,ionSign} from '../../molecular-registry.js';
-import {pathways,relatedTo,routeToPath} from './pathways.js';
+import {pathways,relatedTo,routeToPath,specimenFor} from './pathways.js';
 import {cells} from '../../shared/cells/models.js';
 import {geneTopics,geneRoute} from './study-index.js';
 import {codonsFor,geneticRoles} from './genetic-code.js';
@@ -256,6 +256,8 @@ export function createView(ui){
    }
    if(steps.length)ui.panel.append(sub('Такая же связь в цепи'),row(...steps))
   }
+  const specimen=specimenFor(m.id,cell);
+  if(specimen)ui.panel.append(sub('В клетке'),btn(specimen.label,()=>ui.visit(specimen.dest),'lesson-link'));
   const joins=relatedTo(m.id,path);
   if(!joins.length)return;
   ui.panel.append(sub('В других процессах'));

@@ -124,6 +124,25 @@ function markers(container,visit){
    if(high>0)add('membrane',.1,projection.fromBufferAttribute(a,u).applyMatrix4(world.skin.matrixWorld))
    if(low<0&&wallOf[host.id])add(wallOf[host.id],.04,projection.fromBufferAttribute(a,w).applyMatrix4(world.skin.matrixWorld))
   }
+  // Anchor the two pins to actual points on the exposed ring. An offset
+  // cut can miss the cell or reveal only the outer part of its wall.
+  if(mode<0&&world.section?.visible&&tagged){
+   const {geometry,matrixWorld}=world.section;
+   const {position,across}=geometry.attributes;
+   const n=geometry.drawRange.count;
+   for(const [part,side] of [['membrane',1],[wallOf[host.id],-1]]){
+    let best=-1,score=Infinity;
+    for(let i=0;i<n;i+=Math.max(1,Math.floor(n/600))){
+     const f=across.getX(i);
+     if(side>0?f>.05:f<.5)continue;
+     projection.fromBufferAttribute(position,i).applyMatrix4(matrixWorld).project(camera);
+     if(Math.abs(projection.x)>.92||Math.abs(projection.y)>.73)continue;
+     const dist=Math.hypot(projection.x-side*.48,projection.y+side*.16);
+     if(dist<score){score=dist;best=i}
+    }
+    if(best>=0)add(part,.012,projection.fromBufferAttribute(position,best).applyMatrix4(matrixWorld))
+   }
+  }
   container.hidden=!tagged&&!highlight;
   if(container.hidden)return;
   if(highlight==='cytosol'){
@@ -137,6 +156,7 @@ function markers(container,visit){
   const used=new Set(),boxes=[];
   const rank=host.pro?['nucleoid','flagellum','archaellum','plasmid','thylakoid','carboxysome','membrane',wallOf[host.id]]:
    ['nucleus','chloroplast','mito','golgi','cilium','lipid','membrane',wallOf[host.id],'actin','centrosome','lysosome','peroxisome'];
+  if(mode<0&&world.section?.visible)rank.unshift(wallOf[host.id],'membrane');
   const score=p=>p.part===highlight?-1:rank.includes(p.part)?rank.indexOf(p.part):20;
   const width=lensRect.width<600?108:138,margin=lensRect.width<600?11:35;
   const top=lensRect.y?8:lensRect.height<540?59:lensRect.width<640?125:94;

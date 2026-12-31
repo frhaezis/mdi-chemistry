@@ -38,7 +38,7 @@ export function directory(sites,visit){
     const image=({forest:'branch',ocean:'plankton',taiga:'taiga-dew'})[key]??key;
     if(key==='syria'){
      add('places',key,name,'Дейр-эз-Зор · Евфрат',{site:key},'Организмы и места наблюдения',image,
-      'Сирия Букрас подвесной мост долина Евфрата колос флаговый лист Triticum aestivum')
+      'Сирия Букрас подвесной мост долина Евфрата колос флаговый лист пшеницы Triticum aestivum')
     }else add('places',key,name,site.name,{organism:key},'Организмы и места наблюдения',image,site.country+' '+site.where)
    }
   }
@@ -177,9 +177,10 @@ export function directory(sites,visit){
   }
   body.scrollTop=0
  }
- const thumbs=organisms.map(s=>s.id).concat(partIndex.flatMap(g=>g.slice(1)));
+ // The fixed image atlas has one mesophyll thumbnail for both leaves.
+ const thumbs=organisms.filter(s=>s.id!=='syria').map(s=>s.id).concat(partIndex.flatMap(g=>g.slice(1)));
  function thumbPosition(kind,id){
-  const n=thumbs.indexOf(id);
+  const n=thumbs.indexOf(id==='syria'?'forest':id);
   return n%8*100/7+'% '+Math.floor(n/8)*100/(Math.ceil(thumbs.length/8)-1)+'%'
  }
  function setTab(key){

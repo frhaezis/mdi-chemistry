@@ -1,12 +1,15 @@
+import {isMesophyll} from '../../shared/cells/cell-paths.js';
 import {lensRect} from './scope-window.js';
 import * as T from '../../engine/three.module.min.js';
 import {membraneWorld,period,channels,profileFor,overhead} from './bilayer.js';
+import {wallPatch} from './wall-patch.js';
+import {envelopes} from '../../shared/cells/envelopes.js';
 import {loadSurfaces} from '../../shared/cells/cell-detail.js';
 import {immersion,cut,patchFocus,opaqueFilm} from '../../shared/cells/optics.js';
 
 // One zoom axis through the whole cell, the surface texture, the matching
 // 3D leaflets, the transverse section, then into the actual cytoplasm.
-export const gate=2.65,entry=8.85;
+export const gate=2.65,entry=8.85,sectionDepth=6.83;
 const deepest=12.4;
 // In the red cell the next target is a 6 nm tetramer. Keep the surrounding
 // cytosol visible for two more stops on the zoom axis. The lens continues
@@ -30,7 +33,7 @@ function preparePlate(profile){
 }
 export function warmSurface(id){
   loadSurfaces();
-  preparePlate(profileFor(id))
+  if(!envelopes[id])preparePlate(profileFor(id))
 }
 const {clamp,smoothstep:smooth,lerp:mix}=T.MathUtils;
 const v=(...args)=>new T.Vector3(...args);
@@ -50,7 +53,7 @@ export function surfaceFlight(renderer,world,lens,ruler,id){
   let attached=null;
   let active=false,membrane,span=1,angle=0,spin=0,bearing=0,lean=0;
   let shellDistance=0,top,transit;
-  const profile=profileFor(id),plate=preparePlate(profile);
+  const profile=profileFor(id),wall=envelopes[id],plate=wall?null:preparePlate(profile);
   function mount(){
     let cache=patches.get(renderer);
     if(!cache){
@@ -62,6 +65,12 @@ export function surfaceFlight(renderer,world,lens,ruler,id){
     ({membrane,top,transit}=cache);
     if(cache.profile!==profile){
       membrane.setHost(profile);
+      cache.patch?.dispose();
+      cache.patch=wallPatch(id);
+      if(cache.patch)membrane.scene.add(cache.patch.group);
+      top.position.z=wall?wall.surface+10:18;
+      top.far=wall?11:14.75;
+      top.updateProjectionMatrix();
       cache.profile=profile;
       cache.surface?.dispose();
       cache.surface=null
@@ -72,7 +81,7 @@ export function surfaceFlight(renderer,world,lens,ruler,id){
   function leaflet(){
     const cache=patches.get(renderer);
     if(!cache.surface){
-      if(plate.ready||plate.image.complete&&plate.image.naturalWidth===1024){
+      if(plate&&(plate.ready||plate.image.complete&&plate.image.naturalWidth===1024)){
         const tex=new T.Texture(plate.image);
         tex.wrapS=tex.wrapT=T.RepeatWrapping;
         tex.needsUpdate=true;
@@ -81,12 +90,19 @@ export function surfaceFlight(renderer,world,lens,ruler,id){
         // A missing or still-loading plate cannot interrupt the journey.
         // Fall back to the equivalent orthographic pass, including seams.
         membrane.setHost(profile);
+        patchFocus.value.set(0,0);
         cut.value=100;
         for(const obj of membrane.strands)obj.visible=false;
         const target=new T.WebGLRenderTarget(1024,1024,{generateMipmaps:true,
           minFilter:T.LinearMipmapLinearFilter,wrapS:T.RepeatWrapping,wrapT:T.RepeatWrapping});
         const previous=renderer.getRenderTarget();
-        renderer.setRenderTarget(target);renderer.render(membrane.scene,overhead());
+        const above=overhead();
+        if(wall){
+          above.position.z=wall.surface+16;above.far=above.position.z+10;
+          above.updateProjectionMatrix();
+          cache.patch.restore()
+        }
+        renderer.setRenderTarget(target);renderer.render(membrane.scene,above);
         renderer.setRenderTarget(previous);
         cache.surface=target
       }
@@ -218,7 +234,7 @@ export function surfaceFlight(renderer,world,lens,ruler,id){
     cam.setViewOffset(lensRect.width,lensRect.height,lensRect.width*innerOffset.x,lensRect.height*innerOffset.y,lensRect.width,lensRect.height);
     world.animate(cam,0,renderer.domElement.height);
     // In the mesophyll most plastids lie across the central vacuole.
-    let focus=distance*(id==='forest'?1.56:1);
+    let focus=distance*(isMesophyll(id)?1.56:1);
     if(attached){
       const {width:w,height:h}=lensRect;
       const x=attached.u*w,y=attached.v*h;
@@ -277,8 +293,19 @@ export function surfaceFlight(renderer,world,lens,ruler,id){
     const finish=13.6*Math.max(1,.8/camera.aspect);
     const fraction=clamp((z-gate)/(surfaceStop-gate),0,1);
     span=start*Math.pow(finish/start,fraction);
+    // Resolve the envelope at a wider field than the protein. Only after
+    // the whole section has been visible do we dive into the selected pore.
+    const section=smooth(z,5.52,6.45),through=smooth(z,6.84,7.64);
+    if(wall){
+      // Keep the outside of the wall below the two rows of touch
+      // controls. The inset for the notebook already clears the toolbar.
+      const phone=innerWidth<=804&&innerHeight>540&&!lensRect.y;
+      const topRoom=phone?(wall.layers[0][1]-wall.focus)/Math.max(.17,.5-175/lensRect.height):0;
+      const wide=Math.max(topRoom,wall.span*Math.max(1,.57/camera.aspect));
+      span=start*Math.pow(wide/start,clamp((z-gate)/(5.64-gate),0,1))*Math.pow(finish/wide,through)
+    }
     const extent=span*Math.max(1,camera.aspect);
-    const blend=Math.max(1-smooth(extent,32,49),smooth(z,5.55,5.95));
+    const blend=wall?smooth(z,5.24,5.68):Math.max(1-smooth(extent,32,49),smooth(z,5.55,5.95));
     immersion.value=smooth(z,gate,4.38);
     if(blend<1){
       leaflet();
@@ -297,21 +324,23 @@ export function surfaceFlight(renderer,world,lens,ruler,id){
       uniforms.extent.value=extent;
       lens.draw(0,world.scene,camera,surface,(1-immersion.value)*4);
     }
-    const baseAngle=.92*face+(Math.PI/2-.92)*sideView+.84*inner;
+    const baseAngle=wall?1.49*section+.08*smooth(z,6.45,7.06)+.84*inner:
+      .92*face+(Math.PI/2-.92)*sideView+.84*inner;
     angle=mix(clamp(baseAngle+lean,-1.3,3.05),Math.PI*.5,descent);
     if(blend>0){
       const x=wrap(origin.x+travel.x,period.x),y=wrap(origin.y+travel.y,period.y);
       membrane.centerOn(x,y);
       patchFocus.value.set(x,y);
-      const focus=2.1-.33*face-1.6*sideView-2.17*inner-descent*12;
+      const channel=2.1-.33*face-1.6*sideView-2.17*inner-descent*12;
+      const focus=wall?mix(mix(wall.surface*.72,wall.focus,section),channel,through):channel;
       const tilt=Math.abs(Math.cos(angle));
       cut.value=mix(1.3,100,smooth(tilt,.29,.80)**3);
       for(const obj of membrane.strands)obj.visible=true;
       camera.clearViewOffset();
       camera.zoom=1;
-      camera.fov=mix(12,42,face);
+      camera.fov=wall?mix(12,32,section)+10*through:mix(12,42,face);
       const distance=span/(2*Math.tan(camera.fov*Math.PI/360));
-      camera.far=distance+23;
+      camera.far=distance+(wall?54:23);
       camera.updateProjectionMatrix();
 
       const c=Math.cos(bearing),s=Math.sin(bearing),r=distance*Math.sin(angle);
@@ -319,6 +348,7 @@ export function surfaceFlight(renderer,world,lens,ruler,id){
       camera.up.set(-s*Math.cos(angle),c*Math.cos(angle),Math.sin(angle));
       camera.lookAt(x,y,focus);
       membrane.cull(camera,world.inside.userData.detail,renderer.domElement.height);
+      if(wall)patches.get(renderer).patch.cull(camera,world.inside.userData.detail);
       lens.draw(1,membrane.scene,camera,distance,5);
 
     }
@@ -327,7 +357,12 @@ export function surfaceFlight(renderer,world,lens,ruler,id){
     ruler(span,1,2,descent);
     lens.finish(blend*(1-descent),descent);
   }
-  return {draw,pan,release,rotate,magnify,diveCamera,point(x,y){
+  function layerY(height){
+    if(!wall||!active||Math.abs(angle-Math.PI/2)>.7)return;
+    const {x,y}=patchFocus.value;
+    return (1-v(x,y,height).project(camera).y)*.5
+  }
+  return {draw,pan,release,rotate,magnify,diveCamera,layerY,point(x,y){
     pick.set(2*x/lensRect.width-1,1-2*y/lensRect.height);
   }};
 }

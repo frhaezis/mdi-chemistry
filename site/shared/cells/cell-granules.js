@@ -5,6 +5,7 @@ import * as T from '../../engine/three.module.min.js';
 // shape imposed by a flattened nucleus. Keep the original depth and motion
 // uniforms, and use the mesh when the viewer gets close or takes a section.
 export function granuleDetail(obj){
+ if(obj.userData.ribosomes)return; // Keep overlay and section shaders during gestures.
  const full=obj.geometry,material=obj.material;
  const pore=!!material.defines?.PORE;
  if(!pore&&(!obj.instanceColor||!material.uniforms.life))return;

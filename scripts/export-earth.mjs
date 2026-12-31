@@ -67,6 +67,10 @@ function translate(file){
  return src
 }
 let doc=read(base+'/scene.html').replace('<html lang="ru">','<html lang="ru" data-earth-file>')
+ // The standalone atlas opens the regular Earth. Projection-only helpers
+ // require the live event and must not become dangling file:// requests.
+ .replace("<script>if(new URLSearchParams(location.search).has('newyear'))document.documentElement.classList.add('holiday-projection')</script>",'')
+ .replace(/<script src="\.\.\/\.\.\/newyear2027\/(?:capitals|earth-route)\.js"><\/script>/g,'')
  .replace(/<link rel="(?:preload|stylesheet)"[^>]*>\n/g,'');
 doc=doc.replace(/<script src="([\w-]+\.js)"[^>]*><\/script>/g,(_,name)=>{
  const code=translate(base+'/'+name).replace(/<\/script/gi,'<\\/script');

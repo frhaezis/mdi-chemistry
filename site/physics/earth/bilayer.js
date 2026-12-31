@@ -1,5 +1,6 @@
 import * as T from '../../engine/three.module.min.js';
 import {pigment,sequence,cut,patchFocus} from '../../shared/cells/optics.js';
+import {envelopes} from '../../shared/cells/envelopes.js';
 import {levelsFor} from '../../shared/cells/cell-detail.js';
 import {visibleSurfaces} from '../../shared/cells/visible-surfaces.js';
 import folded from './channel-mesh.js';
@@ -116,9 +117,9 @@ function transport(direction,tile){
   const tint=direction>0?0xffbe5c:0x52f7ed;
   return new T.ShaderMaterial({
     defines:tile?{PATCH:1}:{},
-    uniforms:{t:transportTime,exchange:exchangeTime,cut,patchFocus,signZ:{value:direction},tint:{value:new T.Color(tint).convertLinearToSRGB()}},
+    uniforms:{t:transportTime,exchange:exchangeTime,cut,patchFocus,endZ:{value:9},outerPore:{value:0},signZ:{value:direction},tint:{value:new T.Color(tint).convertLinearToSRGB()}},
     vertexShader:`
-      uniform float t,exchange,signZ,cut;
+      uniform float t,exchange,signZ,cut,endZ,outerPore;
       uniform vec2 patchFocus;
       varying vec3 N,V;
       void main(){
@@ -133,12 +134,15 @@ function transport(direction,tile){
         // gradient. Positive net flux goes from +Z to the cytosol for
         // either local pore orientation.
         float motion=.36*sin(.95*exchange+9.*seed)+.17*sin(1.87*exchange+7.*seed);
-        float phase=fract(motion-signZ*t*(.224+.027*seed)+seed+.23+id*.20+.046*sin(id*3.7+seed));
-        float z=signZ*(phase-.5)*18.;
+        float run=endZ+9.;
+        float pitch=18./run;
+        float phase=fract((motion-signZ*t*(.224+.027*seed)+id*.20+.046*sin(id*3.7+seed))*pitch+seed+.23);
+        float z=(signZ>0.?phase:1.-phase)*run-9.;
         float wake=smoothstep(3.2,8.5,abs(z));
+        if(outerPore>0.)wake*=smoothstep(2.2,5.,abs(z-outerPore));
         float a=seed*19.+id*9.41+.34*sin((t+exchange)*3.);
         vec2 drift=(.046+2.25*wake)*vec2(cos(a),sin(a));
-        float radius=(.26+.018*cos(id*2.7))*(1.-smoothstep(7.,9.,abs(z)));
+        float radius=(.26+.018*cos(id*2.7))*smoothstep(0.,2.,min(z+9.,endZ-z));
         vec3 p=vec3(drift,z)+radius*position;
         vec4 mv=modelViewMatrix*vec4(p,1.);
         gl_Position=projectionMatrix*mv;
@@ -169,7 +173,7 @@ function proteins(sheet,tile,sites){
   for(const [x,y,index] of sites){
     const group=new T.Group();
     group.position.set(x,y,0);
-    const ions=new T.InstancedMesh(tiny,null,5);
+    const ions=new T.InstancedMesh(tiny,null,tile?11:5);
     ions.boundingSphere=new T.Sphere(v(),9.7);
     ions.visible=!tile;
     group.add(ions);
@@ -212,6 +216,7 @@ const styles={
   taiga:    [0x69b6b3,0x4c879e,.27,2],
   salinarum:[0xdb8a9e,0xb25474,.45,1],
   magadi:   [0xe29d78,0xb9757a,.38,4],
+  syria:    [0xafd292,0x569b89,.54,3],
   forest:   [0x97be92,0x599a93,.54,3],
   australia:[0xd6ac91,0x9c7d91,.72,4],
   ocean:    [0x6ab7ce,0x5586ac,.42,5]
@@ -519,8 +524,14 @@ export function membraneWorld(tile=false){
       if(obj.material===sugar)obj.count=Math.round(obj.instanceMatrix.count*density)
     }
     streams.forEach((ions,i)=>{
+      const end=(envelopes[id]?.surface??6)+3;
+      ions.material.uniforms.endZ.value=end;
+      ions.material.uniforms.outerPore.value=id==='ocean'?22:0;
+      ions.count=Math.round((end+9)/3.6);
+      ions.boundingSphere.radius=end+.7;
       ions.visible=false;
       const cloud=current.children[i];
+      cloud.count=ions.count;
       cloud.material=ions.material;
       cloud.position.copy(ions.parent.position);
       cloud.rotation.copy(ions.parent.rotation);

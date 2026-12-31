@@ -303,7 +303,7 @@ export async function hypha(id,inside,exterior,pause=timeSlice()){
     free.push(...site(.018).toArray());
   }
   kit.free(inside,free);
-  parts.push({label:'Рибосомы',part:'ribosome',set:f=>kit.ribosomes(f)});
+  parts.push({label:'Рибосомы 80S',part:'ribosome',set:f=>kit.ribosomes(f)});
   const peroxides=group(inside),perox=balls(peroxides,36,material(0xc5df9b,.67),2);
   const enzymes=balls(peroxides,36*23,material(0x7d9d59),0);
   for(let i=0;i<36;i++){
@@ -397,7 +397,7 @@ export async function hypha(id,inside,exterior,pause=timeSlice()){
     transit.count=Math.round(48*f);stock.count=Math.round(195*f);flow.count=Math.round(28*f);
     secretions.children[0].count=3*flow.count;
   }});
-  return {skin,radius:7.61,width:2.37,parts,update(t){
+  return {skin,wallSurface:wall,radius:7.61,width:2.37,parts,update(t){
     for(const run of cycles)run(t);
     kit.update(t);
   }};

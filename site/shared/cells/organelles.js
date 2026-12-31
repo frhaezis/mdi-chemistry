@@ -160,23 +160,50 @@ function proteasome(a){
 }
 
 // Same discs, lamellae, envelope axes and unit conversion as in mesophyll.
-function chloroplast(a){
+function chloroplast(a,group){
  a.blob(V(),V(1,.625,.42),0xa2d88d,1,.022,5);
  a.blob(V(),V(.985,.61,.406),0x6bb467,1,.017,4);
  a.mesh(thylakoids(false).scale(.5,.5,.5),0x73ac4e,2,1).userData.leaflet=true;
+ const reserves=[];
  for(let i=0;i<3;i++){
   const t=2.1*i;
-  a.blob(V(.34*Math.cos(t),.18*Math.sin(t),i===1?-.216:.216),V(.11,.07,.047),0xffedb5,2,.05,2)
+  const centre=V(.34*Math.cos(t),.18*Math.sin(t),i===1?-.216:.216);
+  reserves.push([centre,V(.11,.07,.047)]);
+  a.blob(centre,reserves[i][1],0xffedb5,2,.05,2)
  }
  for(let i=0;i<44;i++){
   const theta=a.range(0,tau),r=a.range(.53,.86);
-  a.bead(V(.87*r*Math.cos(theta),.55*r*Math.sin(theta),a.range(.13,.185)*(i%2?1:-1)),
-    a.range(.01,.027),0xf1ba57,2,null,2)
+  const centre=V(.87*r*Math.cos(theta),.55*r*Math.sin(theta),a.range(.13,.185)*(i%2?1:-1)),size=a.range(.01,.027);
+  reserves.push([centre,V(size,size,size)]);
+  a.bead(centre,size,0xf1ba57,2,null,2)
  }
+ // In this model 1 unit = 2 µm. A 23 nm plastid ribosome has the same
+ // dimensions as the two-lobed 70S model of the cyanobacterium. Place
+ // whole pairs clear of the thylakoid stacks and storage granules.
+ const mat=a.paint(0xffffff,2,1,0);
+ mat.side=T.FrontSide;
+ mat.defines={PLASTID_RIBOSOMES:1};
+ mat.uniforms.highlightRibosomes={value:false};
+ const pairs=new T.InstancedMesh(new T.IcosahedronGeometry(1,1),mat,440*2);
+ pairs.userData.ribosomes=true;
+ pairs.renderOrder=2;
+ const centres=[],m=new T.Matrix4(),d=V();
+ const large=new T.Color(.94,.58,.49),small=new T.Color(.50,.83,.85);
  for(let i=0;i<440;i++){
   const p=a.ball(.92).multiply(V(1,.61,.406));
-  if(Math.abs(p.z)>.17)a.bead(p,.008,0xbfe195,2,null,2,.003)
+  if(Math.abs(p.z)<.17||centres.some(c=>c.distanceToSquared(p)<.00015))continue;
+  if(reserves.some(([c,s])=>{
+   d.subVectors(p,c);
+   return (d.x/(s.x+.007))**2+(d.y/(s.y+.007))**2+(d.z/(s.z+.007))**2<1
+  }))continue;
+  const k=2*centres.length,axis=a.direction();
+  centres.push(p);
+  pairs.setMatrixAt(k,m.makeScale(.004,.004,.004).setPosition(d.copy(p).addScaledVector(axis,.00225)));
+  pairs.setMatrixAt(k+1,m.makeScale(.003,.003,.003).setPosition(d.copy(p).addScaledVector(axis,-.00225)));
+  pairs.setColorAt(k,large);pairs.setColorAt(k+1,small)
  }
+ pairs.count=2*centres.length;
+ group.add(pairs)
 }
 function nucleoid(a){
  // Closed DNA contour, plectonemic domains and bound proteins. There
@@ -245,9 +272,9 @@ function thylakoid(a){
   }
  }
 }
-const makers={carboxysome,nucleoid,vacuole,thylakoid,smallribosome:a=>ribosome(a,true),chloroplast,filament,lamina,nucleolus:a=>nucleolus(a,V(),.98,true),pore,chromatin,chromosome,
+const makers={carboxysome,nucleoid,vacuole,thylakoid,smallribosome:a=>ribosome(a,true),filament,lamina,nucleolus:a=>nucleolus(a,V(),.98,true),pore,chromatin,chromosome,
   centrosome,centriole,cytoskeleton,microtubule,actin,cilium,lysosome,peroxisome,
-  endosome,multivesicular,autophagosome,vesicle,lipid,ribosome,proteasome};
+  endosome,multivesicular,autophagosome,vesicle,lipid,ribosome:a=>ribosome(a,false),proteasome};
 export function buildSpecimen(id,group,uniforms,profile){
   const art=atelier(group,uniforms);
   if(['plasmid','flagellum','archaellum'].includes(id)||id.endsWith('wall')){
@@ -255,7 +282,7 @@ export function buildSpecimen(id,group,uniforms,profile){
     art.finish();
     return {cycle}
   }
-  const data=makers[id](art,profile);
+  const data=id==='chloroplast'?chloroplast(art,group):makers[id](art,profile);
   art.finish();
   if(id==='carboxysome'||id==='vacuole')return {cycle:data};
   if(id==='lipid')return {cycle:lipolysis};

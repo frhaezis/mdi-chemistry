@@ -616,7 +616,7 @@ def laboratory(page):
     def change(q,value):
         find(q).first.evaluate("(el,n)=>{el.value=n;el.dispatchEvent(new Event('input'))}",value)
 
-    expect(find('#cell-type option')).to_have_count(27)
+    expect(find('#cell-type option')).to_have_count(28)
     expect(find('#depth')).to_have_value('0')
     find('#pair').click()
     frame.click('#directory [data-tab=human]')

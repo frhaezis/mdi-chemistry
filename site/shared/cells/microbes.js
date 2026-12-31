@@ -284,7 +284,7 @@ function cytoplasm(c){
     subunits.instanceMatrix.needsUpdate=scatter.instanceMatrix.needsUpdate=chains.instanceMatrix.needsUpdate=true;
   });
   subunits.userData.part='smallribosome';
-  parts.push({label:'Рибосомы и полисомы',part:'smallribosome',set(f){
+  parts.push({label:'Рибосомы 70S и полисомы',part:'smallribosome',set(f){
     trackCount=Math.round(rows*f);
     tracks.forEach((track,i)=>track.visible=i<trackCount);
     subunits.count=2*(4*trackCount+Math.round(n*f));
@@ -490,7 +490,7 @@ export async function microbe(id,inside,exterior,pause=timeSlice()){
   function update(t){for(const fn of animate)fn(t)}
   for(const part of parts)part.set(part.fixed??.45);
   update(0);
-  return {skin,radius:length,width:r,parts,update,condition({pmf,activity}){
+  return {skin,wallSurface:shell.geometry,radius:length,width:r,parts,update,condition({pmf,activity}){
     context.drive=(context.archaea?activity:pmf)??1
   }};
 }

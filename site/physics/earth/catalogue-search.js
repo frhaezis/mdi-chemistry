@@ -1,4 +1,5 @@
 import {molecules} from '../../molecular-registry.js';
+import {ribosomePart,ribosomeAt} from '../../shared/cells/ribosomes.js';
 import {cells,hasPart} from '../../shared/cells/models.js';
 import {pathways,routeToPath} from './pathways.js';
 import {geneRoute} from './study-index.js';
@@ -8,11 +9,12 @@ import {codonTable} from './genetic-code.js';
 // must rank above the many reactions and structures mentioning it.
 const aliases={
  carboxysome:'рубиско цианобактерия карбоангидраза кальвина фиксация углерода',
- smallribosome:'рибосома бактерии археи 70s',nucleoid:'нуклеоид днк',thylakoid:'тилакоид фотосинтез',
- mito:'кристы атф митохондрии',er:'эпс эпр шероховатая гранулярная гладкая ретикулум',
- golgi:'гольджи диктиосома',centrosome:'клеточный центр',chromosome:'центромера',ribosome:'полисома рнк',
- pore:'поровый комплекс',membrane:'липидный бислой плазмалемма фосфолипиды каналы',
- glycanwall:'стенка бактерии муреин пептидогликан',proteinwall:'стенка археи белковая решетка s слой',
+ smallribosome:'рибосома бактерии археи прокариоты полисома 70s 50s 30s',nucleoid:'нуклеоид днк',thylakoid:'тилакоид фотосинтез',
+ chloroplast:'пластидная рибосома хлоропласта строма 70s 50s 30s',
+ mito:'кристы атф митохондрии миторибосома митохондриальная рибосома 55s 28s 39s',er:'эпс эпр шероховатая гранулярная гладкая ретикулум',
+ golgi:'гольджи диктиосома',centrosome:'клеточный центр',chromosome:'центромера',ribosome:'полисома рнк рибосома эукариоты 80s 60s 40s',
+ pore:'поровый комплекс',membrane:'липидный бислой плазмалемма фосфолипиды каналы оболочка',
+ glycanwall:'стенка бактерии цианобактерии муреин пептидогликан',proteinwall:'стенка археи белковая решетка s слой',
  plantwall:'клеточная стенка растения целлюлоза пектин',fungalwall:'клеточная стенка гриба хитин глюкан',
  plasmid:'кольцевая днк',flagellum:'жгутик бактерии мотор вращение',archaellum:'архелла архееллум жгутик археи мотор',
  vesicle:'транспортный пузырек везикулы',cilium:'реснички',lipid:'жир капля',
@@ -28,7 +30,7 @@ const aliases={
 const names={animal:'барс животная',forest:'секвойя растение мезофилл',australia:'гриб гифа',ocean:'цианобактерия фитопланктон',
  magadi:'магади',salinarum:'галобактерия',taiga:'бацилла',beta:'бета β',rod:'сетчатка',plasma:'плазмоцит'};
 export function normalize(s){
- return s.toLowerCase().replaceAll('ё','е').replace(/[₀-₉]/g,n=>n.charCodeAt(0)-8320)
+ return s.toLowerCase().replaceAll('ё','е').replace(/\b(28|30|39|40|50|55|60|70|80)\s*[sс](?![a-zа-я])/g,'$1s').replace(/[₀-₉]/g,n=>n.charCodeAt(0)-8320)
   .replace(/[^a-zа-я0-9α-ω]+/gi,' ').trim()
 }
 // Support Cyrillic letters in familiar formulae such as Н₂О and СО₂.
@@ -51,7 +53,7 @@ for(const h of cells.values()){
  }
 }
 const hostPhrases=[['сенн','палочк','taiga'],['гладк','миоцит','smooth-muscle'],['плазматическ','клетк','plasma'],['β','клетк','beta'],['палочк','сетчатк','rod'],['архе','магад','magadi'],['бел','адипоцит','adipocyte']];
-function parseHost(words){
+function parseHost(words,context){
  const stems=words.map(stem);
  for(const [a,b,id] of hostPhrases){
   if(stems.includes(a)&&stems.includes(b))return {id,filter:words.filter((w,i)=>![a,b].includes(stems[i]))}
@@ -62,10 +64,15 @@ function parseHost(words){
   const filter=words.filter((w,j)=>j!==i&&!['клетк','человек','человеческ'].includes(stems[j]));
   if(filter.length)return {id,filter}
  }
+ // General group names come after a named tissue or species.
+ const h=cells.get(context);
+ for(const [root,id] of [['архе',h?.archaea?context:'magadi'],['человек',h?.human&&context!=='erythrocyte'?context:'keratinocyte']]){
+  if(stems.includes(root)&&words.length>1)return {id,filter:words.filter(w=>stem(w)!==root)}
+ }
 }
 const primary={light:['фотосинтез'],transcription:['рнк','мрнк'],dna:['днк','днк ядре'],er:['эпс','эпр'],
   respiration:['дыхание','дыхательная цепь'],membrane:['бислой','мембрана'],centrosome:['клеточный центр'],mito:['митохондрии'],
-  ribosome:['рибосомы'],flagellum:['жгутик'],archaellum:['архелла'],pump:['натрий калиевый насос'],
+  ribosome:['рибосомы','80s','60s','40s'],smallribosome:['70s','50s','30s'],flagellum:['жгутик'],archaellum:['архелла'],pump:['натрий калиевый насос'],
   translation:['генетический код','трансляция']};
 export function catalogItem(tab,key,title,subtitle,dest,group,image='',alias=''){
  const query=normalize([title,subtitle,alias,aliases[key]??'',key].join(' '));
@@ -111,11 +118,16 @@ export function findCatalog(items,input,tab='all',context={},compare=false){
  if(!words.length)return rows;
  const active=words.filter(w=>!ignore.has(w));
  const phrase=words.join(' ');
- const requested=!compare&&active.length>1&&!rows.some(r=>r.direct[0]===phrase)&&parseHost(active);
+ // A place alias such as «Triticum aestivum» names the whole journey.
+ // Only treat a species name as a qualifier when more is being requested.
+ const requested=!compare&&active.length>1&&!rows.some(r=>r.direct[0]===phrase||
+  r.tab==='places'&&r.query.includes(phrase))&&parseHost(active,context.cell);
  const narrowed=Boolean(requested&&requested.filter.length);
  const filter=narrowed?requested.filter:active.length?active:words;
  const cell=narrowed?requested.id:context.cell;
  const ranked=[];
+ const askMammal=filter.some(t=>['55s','28s','39s'].includes(t));
+ const genericRibosome=filter.length===1&&stem(filter[0])==='рибосом';
  const candidate=filter[filter.length-1].toUpperCase().replace(/[АУЦГ]/g,b=>rna[b]);
  if(['all','gene'].includes(tab)&&!compare&&Object.hasOwn(codonTable,candidate)&&
     (filter.length===1||filter.length===2&&filter[0]==='кодон')){
@@ -138,6 +150,13 @@ export function findCatalog(items,input,tab='all',context={},compare=false){
    const label=row.subtitle.startsWith(previous)?row.subtitle.slice(previous.length):row.subtitle;
    result={...row,dest,subtitle:cells.get(cell).name+(row.tab==='parts'?'':' · '+label)}
   }
+  if(row.tab==='parts'){
+   if(genericRibosome&&row.key===ribosomePart(cells.get(cell)))rank+=35;
+   if(askMammal&&row.key==='mito'&&ribosomeAt(cells.get(result.dest.cell),'mito')?.size!=='55S'){
+    if(narrowed)continue;
+    result={...result,dest:{cell:'animal',part:'mito'},subtitle:cells.get('animal').name}
+   }
+  }
   if(numbered){
    const path=pathways.get(row.dest.path);
    const dest=routeToPath(result.dest.cell,path.key,step-1);
@@ -157,14 +176,18 @@ export function absence(input){
  if(!request?.filter.length)return {text:none};
  const h=cells.get(request.id);
  const q=request.filter.join(' ');
- if(h.id==='erythrocyte'&&/ядр|митохонд|рибосом|хромосом|днк|дыхательн|трансляци|репликаци|транскрипци/.test(q)){
+ if(h.id==='erythrocyte'&&/ядр|митохонд|рибосом|\d+s|хромосом|днк|дыхательн|трансляци|репликаци|транскрипци/.test(q)){
   return {text:'Зрелый эритроцит человека утратил ядро, митохондрии и рибосомы. АТФ он получает с помощью гликолиза.',examples:['Гликолиз эритроцита','Ядро лимфоцита','Гемоглобин']}
+ }
+ if(h.pro&&/80s|60s|40s/.test(q))return {text:'У этого прокариота рибосомы 70S. Их субъединицы — 30S и 50S.',examples:['Рибосома 70S '+h.name,'Рибосома 80S']};
+ if((h.human||h.id==='animal')&&/стенк|муреин|пептидогликан/.test(q)){
+  return {text:'У животных клеточной стенки нет. Клетку ограничивает плазматическая мембрана.',examples:['Мембрана '+h.name,'Стенка растения','Стенка гриба']}
  }
  if(h.pro&&/ядр|митохонд|хлоропласт|гольджи|эндоплазм|эпс/.test(q)){
   return {text:h.name+' относится к прокариотам. ДНК находится в нуклеоиде. Здесь нет ядра, митохондрий и хлоропластов.',examples:['Нуклеоид '+h.name,h.id==='ocean'?'Тилакоиды':'Рибосома 70S','Ядро нейрона']}
  }
- if(!['forest','ocean'].includes(h.id)&&/хлоропласт|фотосинтез|тилакоид/.test(q)){
-  return {text:'Фотосинтез с выделением кислорода здесь можно рассмотреть у клетки хвои и у цианобактерии. В хлоропластах он идёт только у первой из них.',examples:['Хлоропласт','Фотосинтез цианобактерии']}
+ if(!pathways.get('light').rule(h)&&/хлоропласт|фотосинтез|тилакоид/.test(q)){
+  return {text:'У пшеницы и секвойи фотосинтез идёт в хлоропластах. У цианобактерии есть собственные тилакоиды.',examples:['Хлоропласт пшеницы','Фотосинтез цианобактерии']}
  }
  return {text:none}
 }
