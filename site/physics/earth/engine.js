@@ -62,12 +62,10 @@ function duration(from,to){
 function fly(dest){
  if(!target||p===dest&&goal===dest)return;
  interrupted=null;
- const stillFlight=reduced&&wheatTrail.active()&&dest===2&&p<2;
- if(paused&&(!reduced||stillFlight))toggle(false);
+ if(paused&&!reduced)toggle(false);
  // Keep the pace of each scale range when returning to space via the coast.
  const mid=shoreRoute()&&p>1&&dest<1;
  auto={from:p,t:0,duration:duration(p,mid?1:dest),via:mid?dest:null};
- if(stillFlight)auto.stills=wheatTrail.stills.filter(q=>q>p);
  goal=mid?1:dest;repaint=true;
 }
 function step(amount){
@@ -120,7 +118,6 @@ let level=-1,interrupted=null;
 function refresh(){
  const shore=atFork(),[label,action]=title(),stop=routeEnd();
  needle.sync();
- wheatTrail.update();
  journey?.update();
  if($('h1').textContent!==label){$('h1').textContent=label;document.title=label+' · science_sicktion'}
  const driving=!!auto;
@@ -212,7 +209,7 @@ function next(){
  if(journey&&routeEnd())return journey.enter();
  if(!target)return;
  if(auto||interrupted){toggle(!!auto);return}
- if(p>=2&&side!==1)fly(routeMax());
+ if((wheatTrail.active()||p>=2)&&side!==1)fly(routeMax());
  else if(explorer())fly(2);
  else if(side===1&&p>=2)fly(toTissue()?needle.tissue:needle.end);
  else if(!atFork())fly(p<1?1:p<2&&side!==0?2:1)
@@ -457,19 +454,14 @@ function frame(t){
  if(journey?.active){journey.frame(t,dt);requestAnimationFrame(frame);return}
  if(!info.open&&!picker.open&&!journey?.modal&&!journey?.opening){
   applyPinch();
-  if(!paused&&(!reduced||!wheatTrail.active()))now+=dt;
+  if(!paused)now+=dt;
   const old=p;
   const turning=updateCamera(dt);
   const holidayOrbit=window.earthHolidayOrbit?.(t);
   const limit=Math.min(sceneLimit(),passageLimit());
   if(turning||p>=limit&&goal>p){ /* Preserve pending input until the camera and textures are ready. */ }
   else if(reduced&&!grab){
-   if(auto?.stills){
-    if(auto.stills[0]<=limit&&(auto.t+=dt)>=1.23){
-     p=auto.stills.shift();auto.t=0;
-     if(!auto.stills.length)auto=null
-    }
-   }else if(goal<=limit){p=auto?.via??goal;goal=p;auto=null}
+   if(goal<=limit){p=auto?.via??goal;goal=p;auto=null}
   }
   else if(auto){
    auto.t+=Math.min(.055,dt);

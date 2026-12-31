@@ -13,9 +13,38 @@ class QuietHandler(SimpleHTTPRequestHandler):
         pass
 
 
-def exercise(browser, url, offline):
+def check_joins(page):
+    # Compare rendered pixels where the map, river and plant meet.
+    # Advancing the clock steadily alone cannot rule out a cut or a blank.
+    page.evaluate("""() => {
+        const previous=p, ctx=surface(96,96,{willReadFrequently:true});
+        function capture(depth){
+            p=depth;
+            paint(p,side,now);
+            ctx.clearRect(0,0,96,96);
+            ctx.drawImage(screenCanvas,0,0,96,96);
+            const data=ctx.getImageData(0,0,96,96).data;
+            if(!data.some((v,i)=>i%4!==3 && v>45)) throw Error('Empty image at '+p);
+            if(data.some((v,i)=>i%4===3 && v<235)) throw Error('Uncovered edge at '+p);
+            return data
+        }
+        try {
+            const stops=[0,Math.log2(12000/850),4.96,6.92,8.36,8.45,wheatTrail.length];
+            for(const d of stops){
+                const join=1+d/wheatTrail.length;
+                const a=capture(join-.00001), b=capture(join+.00001);
+                let delta=0;
+                for(let i=0;i<a.length;i++) delta+=Math.abs(a[i]-b[i]);
+                if(delta/a.length>5) throw Error('Discontinuous image at '+join)
+            }
+        } finally {p=previous;repaint=true}
+    }""")
+
+
+def exercise(browser, url, offline, reduced):
     errors = []
-    page = browser.new_page(viewport=dict(width=1280, height=720), reduced_motion='reduce', has_touch=True)
+    page = browser.new_page(viewport=dict(width=390, height=844) if reduced else dict(width=1280, height=720),
+                            reduced_motion='reduce' if reduced else 'no-preference', has_touch=True)
     page.on('pageerror', lambda e: errors.append(str(e)))
     page.on('console', lambda m: errors.append(m.text[:550]) if m.type in ('error','warning') and
             'WebGL' not in m.text and 'GPU stall' not in m.text else None)
@@ -35,83 +64,86 @@ def exercise(browser, url, offline):
         if 'EARTH_SHOTS' in os.environ:
             page.screenshot(path=str(Path(os.environ['EARTH_SHOTS'])/(name+'.jpg')), quality=93)
 
-    expect(page.locator('h1')).to_have_text('Дейр-эз-Зор')
     expect(page.locator('#loading')).to_be_hidden()
-    page.wait_for_function("layers.get('syria')==='ready'")
-    frame('marker')
-    # One selection must take us through all landmarks, even with reduced
-    # motion enabled. Only use the controls here to pause and inspect.
-    expect(page.locator('#euphrates, #syria-landmark')).to_have_count(0)
-    expect(page.locator('h1')).to_have_text('Мост через Евфрат')
-    page.tap('#go')
-    expect(page.locator('#go span')).to_have_text('Продолжить')
-    frame('bridge')
-    page.tap('#info')
-    expect(page.locator('#bio')).to_contain_text('2013')
-    page.keyboard.press('Escape')
-    expect(page.locator('h1')).to_have_text('Мост через Евфрат')
-    page.tap('#go')
-    for title in ['Вниз по Евфрату', 'Орошаемые поля', 'Пшеничное поле', 'Мягкая пшеница']:
-        expect(page.locator('h1')).to_have_text(title)
+    expect(page.locator('#euphrates, #syria-landmark, #wheat-parts, #wheat-note')).to_have_count(0)
+    heading = page.locator('h1')
+
+    def at_leaf():
+        page.wait_for_function('p===3 && goal===3', timeout=20000 if reduced else 90000)
+        expect(heading).to_have_text('Флаговый лист')
         expect(page.locator('dialog[open]')).to_have_count(0)
-    expect(page.locator('#wheat-parts')).to_be_visible()
-    frame('crop')
+        expect(page.locator('#microscope')).to_be_hidden()
+
+    if not reduced:
+        expect(heading).to_have_text('Дейр-эз-Зор')
+        frame('marker')
+        # Observe the real animation from the initial descent to the leaf.
+        page.evaluate("""() => {
+            window.flight=[];
+            function sample(){
+                flight.push(p);
+                if(p<3) requestAnimationFrame(sample)
+            }
+            sample()
+        }""")
+        expect(heading).to_have_text('Мост через Евфрат', timeout=90000)
+        page.tap('#go')
+        expect(page.locator('#go span')).to_have_text('Продолжить')
+        stopped = page.evaluate('p')
+        frame('bridge')
+        page.tap('#info')
+        expect(page.locator('#bio')).to_contain_text('2013')
+        page.keyboard.press('Escape')
+        assert page.evaluate('p') == stopped
+        page.tap('#go')
+        at_leaf()
+        page.wait_for_function('flight.at(-1)===3')
+        steps = page.evaluate('flight')
+        assert steps[0] < 1 and all(0 <= b-a < .1 for a,b in zip(steps, steps[1:]))
+        frame('leaf')
+    else:
+        at_leaf()
+        frame('leaf-mobile')
+    check_joins(page)
     page.tap('#info')
-    expect(page.locator('#bio')).to_contain_text('мягкая пшеница (Triticum aestivum)')
+    expect(page.locator('#bio')).to_contain_text('Triticum aestivum')
     expect(page.locator('#fieldbook')).to_contain_text('устьица')
     page.keyboard.press('Escape')
-    for part, title in [('spike', 'Колос'), ('leaf', 'Флаговый лист')]:
-        page.tap('#wheat-parts [data-part='+part+']')
-        expect(page.locator('h1')).to_have_text(title)
-        expect(page.locator('#wheat-note')).to_be_visible()
-        expect(page.locator('#microscope')).to_be_hidden()
-        frame(part)
-        page.tap('#go')
-        expect(page.locator('#wheat-parts')).to_be_visible()
-    for width,height in [(390,844),(320,568),(844,390)]:
-        page.set_viewport_size(dict(width=width,height=height))
-        page.wait_for_function('width=>W===width',arg=width)
-        frame('crop'+str(width))
-        for label in page.locator('#wheat-parts span').all():
-            r=label.bounding_box()
-            assert 0<=r['x'] and r['x']+r['width']<=width,r
-        page.tap('[data-part="leaf"]')
-        expect(page.locator('#wheat-note')).to_be_visible()
-        frame('leaf'+str(width))
-        page.tap('#go')
-        expect(page.locator('#wheat-parts')).to_be_visible()
-    page.set_viewport_size(dict(width=1088,height=612))
-    # Move back by hand from the plant and check every photographic stage
-    # in reverse. No modal should interrupt wheel or touch navigation.
-    for title in ['Пшеничное поле', 'Орошаемые поля', 'Вниз по Евфрату',
-                  'Мост через Евфрат', 'Дейр-эз-Зор']:
-        for _ in range(10):
-            page.tap('#minus')
-            if page.locator('h1').inner_text() == title:
-                break
-        expect(page.locator('h1')).to_have_text(title)
-    page.tap('#home')
-    expect(page.locator('#wheat-parts')).to_be_hidden()
-    expect(page.locator('h1')).to_have_text('Земля')
-    page.tap('#locations')
-    expect(page.locator('#route-syria em')).to_have_text('Мягкая пшеница')
-    page.tap('#route-syria')
-    expect(page.locator('h1')).to_have_text('Дейр-эз-Зор')
-    expect(page.locator('#go span')).to_have_text('Пауза')
-    page.tap('#find')
-    for query in ['Букрас', 'Дейр-эз-Зор', 'мягкая пшеница', 'подвесной мост']:
-        page.fill('#directory input',query)
-        expect(page.locator('#directory [data-key=syria] strong')).to_have_text('Мягкая пшеница')
-        expect(page.locator('#directory [data-place=syria]')).to_have_count(0)
-    page.tap('#directory [data-key=syria]')
-    expect(page.locator('h1')).to_have_text('Дейр-эз-Зор')
-    expect(page.locator('#wheat-parts')).to_be_visible()
-    if offline:
-        assert page.url.endswith('/site/syria')
-    page.tap('#home')
-    expect(page.locator('h1')).to_have_text('Земля')
+    page.tap('#go')
+    page.wait_for_function('p===2 && goal===2')
+    expect(heading).to_have_text('Мягкая пшеница')
+    frame('plant-mobile' if reduced else 'plant')
+    page.tap('#go')
+    at_leaf()
+    if reduced:
+        # Manual zoom remains reversible even when automatic motion is off.
+        page.tap('#minus')
+        page.wait_for_function('p<3 && goal===p')
+        page.tap('#plus')
+        at_leaf()
+        page.tap('#home')
+        expect(heading).to_have_text('Земля')
+        page.tap('#locations')
+        expect(page.locator('#route-syria em')).to_have_text('Мягкая пшеница')
+        page.tap('#route-syria')
+        at_leaf()
+        page.tap('#home')
+        expect(heading).to_have_text('Земля')
+        page.tap('#find')
+        for query in ['Букрас', 'Дейр-эз-Зор', 'мягкая пшеница', 'подвесной мост']:
+            page.fill('#directory input', query)
+            expect(page.locator('#directory [data-key=syria] strong')).to_have_text('Мягкая пшеница')
+            expect(page.locator('#directory [data-place=syria]')).to_have_count(0)
+        page.tap('#directory [data-key=syria]')
+        at_leaf()
+        if offline:
+            assert page.url.endswith('/site/syria')
+        page.tap('#home')
+        expect(heading).to_have_text('Земля')
     assert not errors, errors
-    print('Continuous Syria flight, pause, two organs, reverse navigation and search OK', flush=True)
+    page.close()
+
+
 if __name__ == '__main__':
     root = Path(__file__).resolve().parents[1]
     standalone = Path(sys.argv[1]).resolve() if len(sys.argv)>1 else None
@@ -123,7 +155,9 @@ if __name__ == '__main__':
             with sync_playwright() as pw:
                 br = pw.chromium.launch(executable_path=os.getenv('CHROMIUM','/usr/bin/chromium'),
                                        args=['--no-sandbox','--enable-unsafe-swiftshader'])
-                exercise(br,url,standalone)
+                exercise(br, url, standalone, reduced=False)
+                exercise(br, url, standalone, reduced=True)
+                print('Syria to flag leaf, photo joins, pause, return, reduced motion and search OK', flush=True)
                 br.close()
         finally:
             server.shutdown()

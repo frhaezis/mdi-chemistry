@@ -4,9 +4,9 @@
 // optical section to a group of live cells. The reconstructed plates are
 // sized for the default group at 16:10, not calibrated microscope images.
 const passages={
- // A botanical observation ends at a selected organ. It does not open
+ // The wheat walk ends at the flag leaf. It does not open
  // the sequoia microscope or substitute another species for wheat.
- syria:{title:'Флаговый лист',terminal:1.55,stages:[]},
+ syria:{title:'Флаговый лист',terminal:2.86,stages:[]},
  pamir:{cell:'animal',title:'Животная клетка',terminal:1.55,stages:[
   ['pamir',.568,.455,3.98,'Снежный барс'],
   ['pamir-fur',.468,.427,3.85,'Шерсть',.50,.50],
@@ -157,7 +157,7 @@ function nearTitle(){
  return 'Мезофилл'
 }
 function passageView(){
- if(wheatTrail.active())return wheatTrail.plant(p-2);
+ if(wheatTrail.active())return wheatTrail.descent(wheatTrail.length+nearSpan()*(p-2));
  const s=passage().frames,d=advanceToField()+initialFocus();
  landscape(s,d,0,true);
  const column=suspension.sample(placeId());

@@ -155,31 +155,3 @@
 #directory .dir-shortcut:after{content:'';margin-left:auto;display:block;flex:none;width:6px;height:6px;border:solid currentColor;border-width:1px 1px 0 0;transform:rotate(45deg)}
 #directory .dir-place button:is(:hover,:focus-visible){background-color:#a6c8f11f}
 #directory .dir-place button:focus-visible{outline-offset:-3px}
-
-/* Only the two botanical choices need controls along the Euphrates. */
-#wheat-parts span{
- background:#071715bb;backdrop-filter:blur(12px);border:1px solid #fffbd875;
- color:#fff9de;border-radius:99px;font-weight:550;font-size:14px;letter-spacing:.01em;
- text-shadow:0 1px 5px #0008;white-space:nowrap
-}
-#wheat-parts button:is(:hover,:focus-visible) span{border-color:#ffefb5;background:#16271cf5}
-#wheat-parts{position:absolute;inset:0;pointer-events:none}
-#wheat-parts button{position:absolute;width:44px;height:44px;transform:translate(-50%,-50%);border-radius:100%}
-#wheat-parts button::before{content:"";width:9px;height:9px;background:#fffbd9;border-radius:100%;box-shadow:0 0 0 8px #fffed522,0 0 0 9px #fffde0,0 0 16px 5px #41350c88}
-#wheat-parts button::after{content:"";position:absolute;top:50%;width:clamp(28px,5vw,110px);height:1px;background:#fffde0;box-shadow:0 1px 4px #04160188}
-#wheat-parts span{position:absolute;padding:9px 16px}
-#wheat-parts [data-part=spike]::after{right:calc(50% + 13px)}
-#wheat-parts [data-part=spike] span{right:calc(50% + 13px + clamp(28px,5vw,110px))}
-#wheat-parts [data-part=leaf]::after{left:calc(50% + 13px)}
-#wheat-parts [data-part=leaf] span{left:calc(50% + 13px + clamp(28px,5vw,110px))}
-#wheat-note{width:min(90vw,540px);white-space:normal;text-wrap:balance;color:#fffdf0;font-size:clamp(14px,1.55vw,18px);text-shadow:0 1px 7px #000,0 2px 3px #0009}
-@media (max-aspect-ratio:1/1),(max-width:680px){
- #wheat-parts button::after{display:none}
- #wheat-parts [data-part=spike] span{right:auto;top:calc(50% - 65px)}
- #wheat-parts [data-part=leaf] span{left:auto;top:calc(50% + 22px);transform:translateX(-22%)}
- #wheat-parts span{padding:9px 12px;font-size:13px}
- #wheat-note{width:91vw}
-}
-@media(max-height:500px){
- #wheat-note{width:min(72vw,520px);font-size:13px;line-height:1.26}
-}

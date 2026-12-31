@@ -56,10 +56,8 @@ function pruneScenes(){
    delete images[name]
   }
   if(key==='needle')needle.release();
-  if(key==='forest'){
-   for(const name in atlas)delete atlas[name];
-   lensBuffers.length=0
-  }
+  if(key==='forest')for(const name in atlas)delete atlas[name];
+  if(key==='forest'||key==='syria')lensBuffers.length=0
   layers.delete(key);journeys.delete(key);sceneFiles.delete(key)
  }
 }

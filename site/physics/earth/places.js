@@ -55,7 +55,7 @@ function deselect(){
 }
 function openSite(site,fromList=false){
  selectSite(site,fromList);
- if(site.id==='syria'&&target===site)fly(2)
+ if(site.id==='syria'&&target===site)fly(routeMax())
 }
 function selectSite(site,fromList=false){
  if(!site||!inSpace())return;

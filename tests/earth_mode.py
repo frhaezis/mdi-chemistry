@@ -867,20 +867,18 @@ def embedded_bridge(browser):
     page = account(browser, 'teacher', 'teacher-test-90', 390, 844)
     page.goto(url+'#physics/earth/site/syria/bridge')
     frame = page.frame_locator('iframe[name=earth]')
-    # An old bridge bookmark and the ordinary places menu both open the
-    # same journey. The parent must not reload the scene at each landmark.
+    # Reduced motion skips the flight. Legacy bookmarks and the places
+    # menu must still land on the same leaf, without a second selection.
     for w,h in [(390,844), (1280,720)]:
         page.set_viewport_size(dict(width=w, height=h))
         if w == 1280:
             frame.locator('#locations').tap()
             frame.locator('#route-syria').tap()
-        expect(frame.locator('h1')).to_have_text('Дейр-эз-Зор')
-        expect(frame.locator('h1')).to_have_text('Мост через Евфрат')
-        expect(frame.locator('dialog[open]')).to_have_count(0)
+        expect(frame.locator('h1')).to_have_text('Флаговый лист')
+        expect(frame.locator('dialog[open], #wheat-parts, #wheat-note')).to_have_count(0)
         expect(page.locator('#earth-close')).to_be_visible()
-        screenshot(page, 'deir-bridge-'+str(w))
-        expect(frame.locator('#wheat-parts')).to_be_visible()
         expect(page).to_have_url(url+'#physics/earth/site/syria')
+        screenshot(page, 'deir-leaf-'+str(w))
         frame.locator('#home').tap()
         expect(frame.locator('h1')).to_have_text('Земля')
     page.close()
@@ -888,7 +886,9 @@ def embedded_bridge(browser):
 
 
 def exercise(browser):
-    protected = ['wheat.js', 'images/syria-bridge.webp', 'images/syria-journey.webp', 'atlas-mode.js', 'microscope.js', 'fieldbook.js', 'study.js', 'atlas-mode.css',
+    protected = ['wheat.js', 'images/syria-bridge.webp', 'images/syria-journey.webp',
+                 'images/syria-town.webp', 'images/syria-crossing.webp', 'images/syria-rows.webp', 'images/syria-stalks.webp',
+                 'atlas-mode.js', 'microscope.js', 'fieldbook.js', 'study.js', 'atlas-mode.css',
                  'images/leaflet-pamir.webp', 'field-layout.js', 'cosmos/journey.js', 'cosmos/dawn.webp',
                  'solar.js', 'cosmos/view.js', 'reactions.js', 'genetics-study.js', 'images/catalog.webp',
                  'silk.js', 'images/silk-cloud.jpg', 'images/silk-noise.jpg',
