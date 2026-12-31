@@ -143,6 +143,8 @@ header button{width:var(--unit);height:var(--unit);padding:0;display:grid;place-
 #rail #closer:before{content:'↘'}
 #rail button:hover,#compare-bar button:hover{border-color:var(--aqua);background:#263145}
 #rail #closer{color:var(--peach)}
+#rail #wheat-follow{color:var(--peach)}
+#rail #wheat-follow:before{content:'↘'}
 #rail #organelle-ribosomes:before{content:'⁕';font-size:18px}
 #rail #organelle-ribosomes[aria-pressed=true]{color:#102334;background:var(--aqua)}
 #rail #organelle-ribosomes[aria-pressed=true]:before{color:inherit}

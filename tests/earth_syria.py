@@ -42,72 +42,77 @@ def check_joins(page):
 
 
 def check_voyage(page):
-    """Run both routes from the same leaf, with reduced motion."""
-    get = page.locator
-    stage = get('#voyage-stages')
-    caption = get('#voyage-caption')
+    """Both routes use Earth navigation and open the actual microscope."""
+    scope = page.locator('#microscope')
+    heading = page.locator('h1')
+    follow = scope.locator('#wheat-follow')
+    path = scope.locator('.step-picker select')
 
-    def microscope(path, trace):
-        page.tap('#voyage-detail')
-        scope = get('#microscope')
-        expect(scope).to_be_visible()
+    def check_model(part=None, reaction=None):
+        page.wait_for_function("""([part,path]) => {
+            const view=journey.microscope?.context()
+            return !!view && (view.part??null)===part && (view.path??null)===path
+        }""",arg=[part,reaction],timeout=30000)
         expect(scope.locator('#cell-type')).to_have_value('syria')
         state = page.evaluate('journey.microscope.context()')
-        assert state['path'] == path and state['step'] == 0 and state['trace'] == trace, state
+        assert state.get('part') == part and state.get('path') == reaction, state
+        if reaction == 'calvin':
+            assert state['trace'] == 27 and state['step'] == 0, state
+
+    def go(name):
+        page.tap('main #go')
+        expect(heading).to_have_text(name)
+
+    expect(page.locator('#voyage, #voyage-transport, #voyage-detail')).to_have_count(0)
+    for water in (False, True):
+        expect(page.locator('#wheat-entry')).to_be_visible()
+        page.tap('#wheat-water' if water else '#wheat-co2')
+        expect(page.locator('main #pause')).to_be_visible()
+        expect(page.locator('main #plus')).to_be_visible()
+        if water:
+            expect(heading).to_have_text('Вода в почве')
+            for name in ['Корневой волосок', 'Кора корня', 'Эндодерма', 'Сосуд ксилемы',
+                         'Вверх по стеблю', 'Жилка листа']:
+                go(name)
+        else:
+            expect(heading).to_have_text('Поверхность листа')
+            go('Устьице')
+            page.tap('#wheat-gate')
+            expect(page.locator('main #go')).to_have_text('Синий свет')
+            go('Устьице')
+            go('Подустьичная полость')
+        go('Мезофилл')
+        page.tap('main #go')
+        check_model()
+        expect(scope.locator('#depth')).to_have_value('-1.85')
+        for part in [None, 'membrane', None, 'chloroplast']:
+            follow.tap()
+            check_model(part)
+            if part == 'membrane':
+                expect(scope.locator('#depth')).to_have_value('6.83')
+                expect(follow).to_contain_text('аквапорин' if water else 'мембрану')
+        follow.tap()
+        check_model('chloroplast','light' if water else 'calvin')
+        if water:
+            path.select_option('4')
+            scope.get_by_role('button',name='АТФ и НАДФН → цикл Кальвина').tap()
+            check_model('chloroplast','calvin')
+        path.select_option('4')
+        for title in ['Синтез крахмала', 'Экспорт углерода']:
+            scope.get_by_role('button',name=title,exact=True).tap()
+            expect(scope.locator('.lesson-title')).to_have_text(title)
+            expect(scope.locator('.study-range input')).to_be_visible()
+        scope.get_by_role('button',name='← Цикл Кальвина',exact=True).tap()
+        expect(path).to_have_value('4')
         for _ in range(6):
             scope.locator('#up').tap()
             page.wait_for_function('!journey.opening')
-            if not scope.is_visible():
+            if not page.evaluate('journey.active'):
                 break
+        assert not page.evaluate('journey.active')
+        page.tap('main #back')
+        expect(heading).to_have_text('Флаговый лист')
         expect(scope).to_be_hidden()
-        expect(get('#voyage-play')).to_have_attribute('data-action', 'play')
-
-    expect(get('#wheat-entry')).to_be_visible()
-    page.tap('#wheat-co2')
-    expect(caption).to_have_text('Поверхность листа')
-    page.tap('#voyage-forward')
-    page.tap('#wheat-dry')
-    expect(get('#voyage-forward')).to_be_disabled()
-    stage.select_option('0')
-    expect(caption).to_have_text('Устьице')
-    page.tap('#wheat-open')
-    page.tap('#voyage-forward')
-    expect(caption).to_have_text('Подустьичная полость')
-    stage.select_option('4.57')
-    page.tap('#voyage-forward')
-    expect(caption).to_have_text('Рубиско')
-    expect(get('#voyage-range')).to_have_value('5')
-    microscope('calvin', 27)
-    expect(caption).to_have_text('Рубиско')
-    stage.select_option('10')
-    expect(get('#voyage-play')).to_be_disabled()
-    page.tap('#wheat-starch')
-    expect(caption).to_have_text('Крахмал')
-    page.tap('#voyage-before')
-    page.tap('#wheat-export')
-    expect(caption).to_have_text('Экспорт углерода')
-    page.tap('main #back')
-    expect(get('#wheat-entry')).to_be_visible()
-    page.tap('#wheat-water')
-    expect(caption).to_have_text('Вода в почве')
-    for value, name in [('-2.48', 'Эндодерма'), ('-2', 'Сосуд ксилемы'), ('-0.55', 'Жилка листа'),
-                        ('0', 'Мезофилл'), ('1.98', 'Аквапорин'), ('4.57', 'Фотосистема II')]:
-        stage.select_option(value)
-        expect(caption).to_have_text(name)
-    microscope('light', 0)
-    expect(caption).to_have_text('Фотосистема II')
-    stage.select_option('6.68')
-    expect(caption).to_have_text('Образование НАДФН')
-    page.tap('#voyage-forward')
-    expect(caption).to_have_text('АТФ-синтаза')
-    stage.select_option('8')
-    expect(caption).to_have_text('Рубиско')
-    expect(get('#voyage-range')).to_have_value('8')
-    stage.select_option('10')
-    page.tap('#wheat-export')
-    expect(caption).to_have_text('Экспорт углерода')
-    page.tap('main #back')
-    expect(get('#wheat-entry')).to_be_visible()
 
 
 def exercise(browser, url, offline, reduced):
@@ -178,7 +183,7 @@ def exercise(browser, url, offline, reduced):
     expect(page.locator('#bio')).to_contain_text('Triticum aestivum')
     expect(page.locator('#fieldbook')).to_contain_text('устьица')
     page.keyboard.press('Escape')
-    page.tap('#go')
+    page.tap('main #back')
     page.wait_for_function('p===2 && goal===2')
     expect(heading).to_have_text('Мягкая пшеница')
     frame('plant-mobile' if reduced else 'plant')

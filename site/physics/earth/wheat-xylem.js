@@ -56,7 +56,7 @@ const wheatXylem=(()=>{
   return cache.get(key)
  }
  let batch;
- function release(){batch=null;cache.clear()}
+ function release(){batch=noise=texture=projection=null;cache.clear()}
  function bed(){
   return sprite('soil',2100,1480,g=>{g.translate(900,740);soil(g);rootHair(g)})
  }
@@ -68,6 +68,7 @@ const wheatXylem=(()=>{
   for(let i=0;i<9;i++)queue.push(()=>stone(i));
   queue.push(bed);
   for(const kind of ['root','sheath','green']){
+   if(kind==='sheath')queue.push(surface);
    for(let i=0;i<4;i++)queue.push(()=>cell(i,kind))
   }
   function next(){
@@ -80,42 +81,78 @@ const wheatXylem=(()=>{
   }
   schedule()
  }
- // Warm mineral grains, fine pores and glints in the hydrated film.
+ // Sample the height and pigmentation of a specimen once in object space.
+ // Its local normal controls both transmitted light and wet specular glints.
+ let noise;
+ function N(x,y){
+  const i=Math.floor(x),j=Math.floor(y),a=x-i,b=y-j;
+  const u=i&255,v=(i+1)&255,r=(j&255)<<8,s=((j+1)&255)<<8;
+  return mix(mix(noise[u+r],noise[v+r],a),mix(noise[u+s],noise[v+s],a),b)
+ }
+ function relief(g,seed,shape,gain=1){
+  if(!noise){
+   const rnd=rng(521);
+   noise=Float32Array.from({length:65536},()=>rnd()-.5)
+  }
+  const w=g.canvas.width,h=g.canvas.height,frame=g.createImageData(w,h),p=frame.data;
+  const z=new Float32Array(w*h),random=rng(seed*53061+17);
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+   const k=y*w+x,i=k*4,u=x+seed*79,v=y-seed*32;
+   const a=N(u*.021,v*.021)+.56*N(u*.052,v*.056)+.27*N(u*.136,v*.13);
+   const b=N(u*.319,v*.31)+.75*(random()-.5);
+   z[k]=shape(p,i,x,y,a,b)+gain*(1.9*a+.54*b)
+  }
+  for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){
+   const k=y*w+x,i=k*4;
+   if(!p[i+3])continue;
+   const dx=(z[k+1]-z[k-1])*.5,dy=(z[k+w]-z[k-w])*.5;
+   const n=1/Math.sqrt(1+dx*dx+dy*dy);
+   const diff=max(0,(dx*.36+dy*.70+.61)*n);
+   const spec=max(0,(dx*.19+dy*.36+.913)*n);
+   const spec4=spec*spec*spec*spec,spec12=spec4*spec4*spec4;
+   const glint=spec12*spec12*spec12*spec12*94;
+   const light=.56+.72*diff;
+   p[i]=p[i]*light+glint;
+   p[i+1]=p[i+1]*light+glint;
+   p[i+2]=p[i+2]*light+1.18*glint
+  }
+  g.putImageData(frame,0,0)
+ }
  function stone(index){
   return sprite('grain'+index,290,250,g=>{
-   const r=rng(8681+index),hue=index%3;
-   const shade=['#79563e','#8f623b','#905443'][hue],warm=['#e3b781','#f3c58b','#cc9068'][hue];
-   const p=new Path2D();
-   for(let j=0;j<90;j++){
-    const a=tau*j/90,k=.88+.063*sin(a*5+index)+.039*sin(a*9)+.04*r();
-    p.lineTo(145+132*cos(a)*k,125+111*sin(a)*k)
-   }
-   p.closePath();
-   stroke(g,p,'#15161699',33);stroke(g,p,'#5996a367',24);
-   stroke(g,p,line(g,40,8,232,224,'#fff8c7c9','#62cfc984','#599fb888'),16);
-   stroke(g,p,'#163843c4',10);
-   fill(g,p,spot(g,105,24,204,warm,shade,'#351f20','#1e1c21'));
-   g.clip(p);
-   for(let i=0;i<1070;i++){
-    const x=r()*290,y=r()*250,m=.5+Math.pow(r(),9)*6;
-    oval(g,x,y,m,m*.62,i%2?'#180f1857':'#ffc59036',x)
-   }
-   stroke(g,p,line(g,30,30,90,160,'#ffeeb799','#2e120a68'),12)
+   const rust=.56+.46*sin(index*3.1+2)**2;
+   relief(g,index,(p,i,x,y,a,b)=>{
+    const u=(x-145)/130,v=(y-125)/108;
+    const d=Math.sqrt(u*u+v*v)+.18*a+.019*b+.17*u*v+.20*N(x*.009+index*11,y*.01);
+    const body=S(.94,.85,d),wet=S(1.02,.92,d);
+    const water=wet-body;
+    const earth=(97-39*v+78*a+51*b)*rust;
+    const film=water*(137+96*a+68*b);
+    p[i]=earth*body+.48*film;
+    p[i+1]=.698*earth*body+.69*film;
+    p[i+2]=.44*earth*body+.76*film;
+    p[i+3]=255*body+193*water;
+    return 40*Math.sqrt(max(0,1.08-d*d))+11*a+3*b
+   },1.3)
   })
  }
  function soil(g){
-  slab(g,-900,-740,2100,1480,spot(g,370,-80,1160,'#426f69','#2d3736','#201b1a','#151f21'));
+  slab(g,-900,-740,2100,1480,spot(g,420,-80,1160,'#5c735d','#393931','#302118','#151d15'));
   const r=rng(114);
-  for(let i=0;i<370;i++){
-   const x=r()*2100-900,y=r()*1480-740,f=r()*25;
-   oval(g,x,y,f,f*.72,i%2?'#82533166':'#bc96654d',x)
+  for(let i=0;i<420;i++){
+   const x=r()*2100-900,y=r()*1480-740,w=38+170*r();
+   g.drawImage(stone(i%9),x-w*.5,y-w*.5,w,w)
   }
-  for(let j=0;j<6;j++){
-   const p=new Path2D(),k=j<3?1:-1,y=k*(112+j%3*235);
+  for(let j=0;j<4;j++){
+   const p=new Path2D(),k=j<2?1:-1,y=k*(185+j%2*228);
    p.moveTo(1170,y);p.bezierCurveTo(820,y-k*134,890,y+k*216,358+j*60,y+k*143);
-   g.lineCap='round';stroke(g,p,'#a6986c',54);stroke(g,p,'#dad396',44);
-   stroke(g,p,'#ede7b4',18)
+   g.lineCap='round';stroke(g,p,'#282314bc',60);stroke(g,p,'#9b955e',50);
+   stroke(g,p,'#c7c781',36);stroke(g,p,'#8e9771',18)
   }
+  // Diffuse the grains outside the focal plane before adding the near film.
+  const blur=document.createElement('canvas');blur.width=330;blur.height=220;
+  blur.getContext('2d').drawImage(g.canvas,0,0,330,220);
+  g.drawImage(blur,-900,-740,2100,1480);
   for(let j=-4;j<=4;j++)for(let i=-5;i<6;i++){
    const x=177*i+35+r()*90,y=178*j-102+56*r();
    if(Math.abs(y)<126||x>320&&Math.abs(y-hair(x))<169)continue;
@@ -127,103 +164,82 @@ const wheatXylem=(()=>{
   g.drawImage(stone(4),-108,8,317,277);
   g.drawImage(stone(3),58,-248,297,253);
   g.drawImage(stone(5),138,12,344,202);
-  for(let j=0;j<80;j++){
-   const x=700*r()-295,y=r()*440-220;
-   oval(g,x,y,r()*8,.6+r()*2,'#b3fff47a',x)
+  for(let j=0;j<2200;j++){
+   const x=1560*r()-300,y=r()*690-350;
+   oval(g,x,y,r()*2.2,.6+r()*.77,'#fffada67',x)
   }
  }
  function rootHair(g){
-  const axis=new Path2D();axis.moveTo(327,hair(327));
-  for(let x=330;x<=1160;x+=5)axis.lineTo(x,hair(x));
-  g.lineCap='round';g.lineJoin='round';
-  for(const [w,c] of [[121,'#1d2526aa'],[114,'#a68c61'],[110,'#f8e6ab'],[103,'#b3bf7b'],[94,'#e9ebac'],
-    [89,'#a29750'],[84,'#65734a'],[81,'#e7eb8f'],[75,'#bdca72'],[66,'#627e50'],[57,'#3c6650']])stroke(g,axis,c,w);
-  const r=rng(43);
-  for(let i=0;i<470;i++){
-   const x=323+846*r(),v=(r()-.5)*95;
-   oval(g,x,hair(x)+v,1+r()*4,1+r(),i%3?'#fbf8b864':'#33502a77',-.38+v*.01)
-  }
-  for(let j=0;j<7;j++){
-   const p=new Path2D(),off=-53+j*.96;
-   for(let x=325;x<=1160;x+=4)p.lineTo(x,hair(x)+off+sin(x*.06+j)*.78);
-   stroke(g,p,'#ffffdd92',.63)
-  }
-  bead(g,435,hair(435),22,'#b2b4a1','#58535e')
+  const fibre=sprite('hair',1760,520,c=>{
+   const centre=Array.from({length:1760},(_,i)=>hair(max(326,i/2+270)));
+   relief(c,403,(p,i,x,y,a,b)=>{
+    const u=min(0,x/2-56),v=y/2-122-centre[x];
+    const d=Math.sqrt(u*u+v*v)+2.4*a+.66*b;
+    const w=52+3*sin(x*.02)+1.4*sin(x*.057);
+    const rim=S(w-13,w,d),edge=S(4,0,Math.abs(w-3-d));
+    const body=83+33*a+21*b-1.09*v+74*rim+95*edge;
+    const internal=72*S(.52,.98,N(x*.027,y*.092)+.42*a+.38*b+.45);
+    p[i]=body*1.16+internal;p[i+1]=body*1.12+internal;p[i+2]=body*.73+11;
+    p[i+3]=245*S(w+3,w-1,d);
+    return 31*Math.sqrt(max(0,1-d*d/(w*w)))+3*rim+4*edge+internal*.03
+   },.83)
+  });
+  g.drawImage(fibre,270,-122,900,260)
  }
- // Rounded cells. Walls are separated by a continuous water-filled apoplast.
  function cell(index,kind){
-  return sprite('cell'+index+kind,748,600,g=>{
-   g.scale(2,2);
-   const r=rng(31+581*index),green=kind==='green',sheath=kind==='sheath';
-   const wall=green?'#bcdf67':sheath?'#9cc66e':'#f1d59a';
-   const inner=green?'#41883e':sheath?'#638951':'#b7a669';
-   const boundary=new Path2D(),vac=new Path2D(),start=r()*tau;
-   // A soft polygonal outline with subtle variation between neighbours.
-   const edgePhase=r()*tau;
-   for(let j=0;j<176;j++){
-    const a=j*tau/176,dx=cos(a),dy=sin(a);
-    const rho=(Math.abs(dx)**6+Math.abs(dy)**6)**(-1/6);
-    const k=green?1+.047*cos(a*8+edgePhase):1+.018*cos(a*5+edgePhase);
-    const x=187+dx*rho*170*k,y=150+dy*rho*134*k;
-    boundary.lineTo(x,y);
-    const d=.733+.04*cos(a*4+start)+.057*sin(a*3+edgePhase);
-    vac.lineTo(mix(187,x,d),mix(150,y,d*.954))
-   }
-   boundary.closePath();vac.closePath();
-   fill(g,boundary,spot(g,105,24,339,wall,inner,'#39503a','#1a3b33'));
-   stroke(g,boundary,'#212a1e',24);
-   stroke(g,boundary,line(g,73,4,126,287,'#fff1c1',wall,'#8e9255'),17);
-   stroke(g,boundary,'#fff5ce',3);
-   g.save();g.clip(boundary);
-   stroke(g,boundary,'#38482a',39);stroke(g,boundary,'#eef5acb8',32);stroke(g,boundary,inner,21);
-   for(let i=0;i<37;i++){
-    const rad=.93*r(),a=start+tau*r(),path=new Path2D();
-    for(let j=0;j<28;j++){
-     const v=a+j*.067,dx=cos(v),dy=sin(v);
-     const k=rad*(Math.abs(dx)**5+Math.abs(dy)**5)**(-.2)+.045*sin(i*.27+j*.32);
-     path.lineTo(187+dx*152*k,150+dy*120*k)
-    }
-    stroke(g,path,i%4?'#ffe9b541':'#1f36165e',r()*1.7)
-   }
-   stroke(g,vac,'#2c483e77',13);stroke(g,vac,'#ffffd385',6);
-   fill(g,vac,spot(g,171,162,165,green?'#277c64':'#627f6c',green?'#316748':'#4b6657','#264c40'));
-   for(let i=0;i<587;i++){
-    const x=r()*374,y=r()*300;
-    oval(g,x,y,r()*2.9,r()*2.4,i%2?'#162b1c2b':'#fcffc936',x)
-   }
-   for(let i=0;i<38;i++){
-    const a=r()*tau,dx=cos(a),dy=sin(a);
-    const k=(Math.abs(dx)**5+Math.abs(dy)**5)**(-.2);
-    const x=188+142*dx*k,y=148+104*dy*k,q=5+9*r();
-    g.save();g.translate(x,y);g.rotate(a+PI/2);g.scale(1.48,.69);
-    if(green||sheath&&i%3===0){
-     bead(g,0,0,q,'#a4e147','#285429');
-     for(let k=-2;k<3;k++)oval(g,k*q*.31,0,1.25,q*.54,'#2f612fad')
+  return sprite('cell'+index+kind,492,400,g=>{
+   const green=kind==='green',sheath=kind==='sheath';
+   const r=rng(31+581*index),offset=2*index;
+   const power=green?2.45:3.74;
+   relief(g,187+index,(p,i,x,y,a,b)=>{
+    const u=(x-246)/221,v=(y-200)/183;
+    const dx=u+.029*sin(v*5.2+offset)+.031*a;
+    const dy=v+.039*sin(u*4-offset)+.029*a;
+    const d=(Math.abs(dx)**power+Math.abs(dy)**power)**(1/power);
+    const bend=(green?.057:.019)*cos(u*8+offset)*sin(11*v+3);
+    const dist=d+bend+.005*b;
+    const shell=S(.90,.99,dist)*S(1.037,1.006,dist);
+    const lamina=S(.013,0,Math.abs(dist-.964));
+    const inner=S(.019,0,Math.abs(dist-.901));
+    const liquid=S(.907,.52,dist+.056*a+.038*b);
+    const light=1-.39*dy-.14*dx;
+    const cloud=1+.44*a+.26*b;
+    const speck=95*S(.4,.96,a+b*.71);
+    const h=(46+speck+12*(1-liquid))*light*cloud;
+    const rim=(85*shell+80*lamina+39*inner)*cloud;
+    p[i]=(green?.48:sheath?.76:1.34)*h+.92*rim;
+    p[i+1]=(green?1.67:1.40)*h+rim+10*liquid;
+    p[i+2]=(green?.42:.69)*h+.51*rim+29*liquid;
+    p[i+3]=255*S(1.058,1.012,dist);
+    return 29*Math.sqrt(max(0,1.035-dist*dist))+shell*8+lamina*3+inner*2+speck*.026
+   },.99);
+   const nucX=95+r()*287,nucY=index===0||r()>.5?310:90;
+   for(let j=0;j<100;j++){
+    const a=tau*r(),q=6.9+r()*12;
+    const dx=cos(a),dy=sin(a);
+    const k=(Math.abs(dx)**power+Math.abs(dy)**power)**(-1/power)*(.705+.18*r());
+    const x=246+dx*221*k,y=200+dy*183*k;
+    g.save();g.translate(x,y);g.rotate(a+PI/2);g.scale(1.41,.63);
+    if(green||sheath&&j%3===0){
+     oval(g,0,2,q*1.3,q*1.35,'#0e29147a');
+     oval(g,0,0,q,q,spot(g,-q*.4,-q*.32,q*1.8,'#c9ee67','#5e9f15','#255708','#0c381e'));
+     for(let k=-2;k<3;k++)oval(g,k*q*.31,0,1.25,q*.54,'#2f612f77')
     }else{
-     bead(g,0,0,q*.61,'#ffb770','#945824');
-     oval(g,0,1,q*.52,q*.29,'#8440148a')
+     oval(g,0,0,q*.61,q*.52,spot(g,-q*.2,-q*.2,q,'#e1cc91cc','#a68d44aa','#46290533'))
     }
     g.restore()
    }
-   const x=63+r()*240,y=index===0||r()>.5?230:65;
-   g.save();g.translate(x,y);g.rotate(r()*.76-.38);g.scale(1.15,.88);
-   oval(g,2,6,36,36,spot(g,2,6,36,'#1f24259d','#12091700'));
-   bead(g,0,0,23,green?'#aac8a4':'#cfa793','#564558');bead(g,6,-5,7,'#cd9588','#744a72');
-   for(let i=0;i<88;i++){
-    const k=r()*21,a=tau*r();
-    oval(g,k*sin(a),k*cos(a),1,.8,'#feeab838')
+   g.save();g.translate(nucX,nucY);g.rotate(r()*.7-.35);g.scale(1.1,.88);
+   oval(g,0,0,43,43,spot(g,5,4,36,'#514035','#12091700'));
+   oval(g,0,0,30,30,spot(g,-9,-10,47,'#d1a6a2','#845785','#46334d','#bda8a0'));
+   oval(g,6,-5,9,10,'#3f154355');
+   for(let i=0;i<216;i++){
+    const k=r()*29,a=tau*r();oval(g,k*sin(a),k*cos(a),1.5,1.8,'#feeab838')
    }
-   g.restore();
-   g.restore();stroke(g,boundary,'#ffefb2ab',2);
-   for(let j=0;j<168;j++){
-    const a=tau*r(),dx=cos(a),dy=sin(a),rho=(Math.abs(dx)**6+Math.abs(dy)**6)**(-1/6);
-    const k=(green?1+.047*cos(a*8+edgePhase):1+.018*cos(a*5+edgePhase))+.12*(r()-.47);
-    const x=187+dx*rho*170*k,y=150+dy*rho*134*k;
-    oval(g,x,y,r()*2,r()*.95,j%2?'#fffbd181':'#5f502d66',Math.atan2(dx**5,-(dy**5)))
-   }
-   fill(g,boundary,spot(g,129,99,233,'#fcf5c20a','#36442800','#031d2b63'))
+   g.restore()
   })
  }
+
  function casparian(g){
   const band=sprite('strip',196,140,c=>{
    const r=rng(48);
@@ -251,12 +267,13 @@ const wheatXylem=(()=>{
    const h=x===1903?119:138+r()*39;
    if(x>cx+view||x+w<cx-view)continue;
    for(let j=-6;j<=6;j++){
-    const y=base+h*j;
-    if(y-cy>view||cy-y-h>view)continue;
+    const stagger=j=>h*(j+.16*sin(j*2.16+i)*min(1,Math.abs(j)));
+    const y=base+stagger(j),height=stagger(j+1)-stagger(j);
+    if(y-cy>view||cy-y-height>view)continue;
     const dy=blades?0:cortex(x);
     g.save();g.translate(x,y+dy);
     if(!blades)g.transform(1,(cortex(x+w)-dy)/w,0,1,0,0);
-    g.drawImage(cell((i*3+j+8)%4,kind),1,2,w-2,h-4);
+    g.drawImage(cell((i*3+j+8)%4,kind),-w*.048,-height*.042,w*1.096,height*1.084);
     if(x===1903){
      // Casparian bands seal the thin radial walls between endodermal cells.
      casparian(g)
@@ -266,121 +283,132 @@ const wheatXylem=(()=>{
   }
  }
 
- const vesselWall=(g,x,cy,side)=>{
+ function vesselWall(g,x,cy,side){
+  const wall=sprite('wall',144,308,c=>{
+   relief(c,42,(p,i,x,y,a,b)=>{
+    const u=(x-72)/72,v=(y-154)/154;
+    const pit=Math.abs(v)+.051*a+.012*b,ring=S(.49,.21,pit),hole=S(.26,.17,pit);
+    const fibre=N(x*.45,y*.019);
+    const dye=147+59*a+35*b+32*fibre-62*u*u+29*ring;
+    p[i]=mix(dye*1.08,60+62*a,hole);
+    p[i+1]=mix(dye*.86,104+69*a,hole);
+    p[i+2]=mix(dye*.43,93+50*a,hole);
+    p[i+3]=255;
+    return 17*(1-u*u)+10*ring-22*hole+3.5*fibre+2*a
+   },1.3)
+  });
   g.save();g.translate(x,0);g.scale(side,1);
-  slab(g,0,cy-600,39,1200,line(g,0,0,39,0,'#1c3032','#b37e40','#ffe3a2','#926537','#d69f52','#59381c'));
-  for(let n=0;n<12;n++){
-   slab(g,n*3,cy-600,1,1200,n%2?'#70442094':'#fff4bf54')
-  }
-  for(let j=Math.floor(cy/88)-7;j<cy/88+7;j++){
-   const y=j*88;
-   // Water crosses a pit membrane between secondary wall thickenings.
-   oval(g,18,y,19,22,'#674425');
-   oval(g,18,y,17,18,'#c79e62');
-   slab(g,-1,y-9,43,17,line(g,-1,y-9,-1,y+8,'#2d3527','#8ac3b0','#365847'));
-   slab(g,25,y-10,2,18,'#fef4bdc4')
-  }
+  for(let n=Math.floor(cy/88)-8;n<=cy/88+8;n++)g.drawImage(wall,-.7,n*88-44.3,41,88.6);
   g.restore()
- };
+ }
+ // The same relief map wraps around a full turn of the lumen in both
+ // the longitudinal section and the flight inside the vessel.
+ let texture,projection,lastY,lastPitch;
+ function surface(){
+  if(!texture){
+   const map=document.createElement('canvas');
+   map.width=map.height=1024;
+   const c=map.getContext('2d',{willReadFrequently:true});
+   relief(c,19,(p,i,x,y,a,b)=>{
+    const u=x/1024,turn=(4*y-x)/1024+.029*a+.008*b;
+    const ridge=S(.158,.04,Math.abs(turn-Math.round(turn)));
+    const px=u*22+.14*a,py=turn-.5+.013*a;
+    const pit=Math.sqrt(((px-Math.round(px))*.28)**2+(py-Math.round(py))**2)+.018*a;
+    const rim=S(.116,.059,pit),hole=S(.074,.042,pit);
+    const fibre=N(x*.32+2*a,y*.021);
+    const dye=69+52*a+23*b+17*fibre-33*hole;
+    const amber=ridge*98+rim*68-hole*65;
+    p[i]=dye*.76+amber;
+    p[i+1]=dye+21+amber*.59;
+    p[i+2]=dye+12+amber*.08;
+    p[i+3]=255;
+    return 24*ridge+6*rim-11*hole+5*a+2*fibre
+   },1.3);
+   texture=c.getImageData(0,0,1024,1024).data;
+   // Feather the microscopic relief across both periodic seams.
+   for(const stride of [4,4096])for(let n=0;n<1024;n++){
+    const start=n*(4100-stride);
+    for(let d=0;d<21;d++)for(let channel=0;channel<3;channel++){
+     const a=start+stride*d+channel,b=start+stride*(1023-d)+channel;
+     const avg=(texture[a]+texture[b])*.5,t=S(0,21,d);
+     texture[a]=mix(avg,texture[a],t);texture[b]=mix(avg,texture[b],t)
+    }
+   }
+  }
+  return texture
+ }
+ // Perspective ray / cylinder intersection. Pitch zero is the orthographic
+ // cut. At 90 degrees the eye is inside and looks up the water column.
+ function cast(c,frame,cy,sn,cs,range){
+  const {width:w,height:h,data:p}=frame,tex=surface();
+  const inv=sn/96;
+  for(let j=0;j<h;j++){
+   const v=((j+.5)*2/h-1)*range,b=cs+v*sn*inv,d=-v*sn;
+   for(let i=0;i<w;i++){
+    const u=((i+.5)*2/w-1)*R,a=-u*inv;
+    const A=a*a+b*b,B=a*u+b*d,C=u*u+d*d-R*R;
+    const z=(-B-Math.sqrt(max(0,B*B-A*C)))/max(.0000001,A);
+    const x=u+z*a,y=v*cs+z*(sn-v*cs*inv),Z=d+z*b;
+    const U=(512+Math.atan2(x,-Z)*(1024/tau))&1023;
+    const V=Math.floor((cy+y)*(1024/592))&1023;
+    const k=4*(U+1024*V),o=4*(j*w+i);
+    const fog=S(100,1140,-z)*sn;
+    const light=(.53-.18*x/R-.56*Z/R*cs+.41*sn-.25*sn*S(180,720,-z))*(1-fog);
+    p[o]=tex[k]*light+149*fog;
+    p[o+1]=tex[k+1]*light+209*fog;
+    p[o+2]=tex[k+2]*light+184*fog+9;
+    p[o+3]=255
+   }
+  }
+  c.putImageData(frame,0,0)
+ }
+ function longitudinal(g,cy){
+  const side=sprite('section',540,1184,c=>cast(c,c.createImageData(540,1184),296,0,1,296));
+  for(let n=Math.floor(cy/592)-2;n<=cy/592+1;n++){
+   g.drawImage(side,-R,n*592-cy,2*R,592.5)
+  }
+ }
  function smallerVessels(g,y,x,dx){
   g.save();g.translate(x,0);g.scale(dx,.76);
   const mid=y/.76;
-  slab(g,-R,mid-800,2*R,1600,line(g,-R,0,R,0,'#70512b','#326263','#64947e','#1f5156','#714522'));
-  for(let j=Math.floor(mid/94)-9;j<mid/94+10;j++){
-   const p=new Path2D();p.moveTo(-R,j*94-18);p.bezierCurveTo(-112,j*94+20,61,j*94-24,136,j*94+18);
-   stroke(g,p,'#302a25ad',18);stroke(g,p,'#c38d4c',12);stroke(g,p,'#efd29a',7)
-  }
   vesselWall(g,-R,mid,-1);vesselWall(g,R,mid,1);
+  g.translate(0,mid);longitudinal(g,mid);
   g.restore()
  }
- // Fly into one open vessel. The orthographic longitudinal section becomes
- // a perspective looking up its axis. Keep the same helical wall throughout.
  function lumen(g,cy,pitch,time){
   g.save();g.translate(X,cy);
-  const sn=sin(pitch),cs=cos(pitch),f=96,inv=sn/f;
-  const vanishing=-cs*f/max(.001,sn*sn);
-  const view=new Path2D();view.rect(-R,-650,R*2,1300);g.clip(view);
-  const side=line(g,-R,0,R,0,'#202d2a','#335c55','#48867e','#3b716f','#1a474f','#152a29');
-  slab(g,-R,-650,2*R,1300,side);
-  if(pitch>0){
-   g.globalAlpha=S(.02,.85,pitch);
-   slab(g,-R,-590,2*R,1180,spot(g,0,max(-96,vanishing),104,'#b3ffea','#336675','#0c3544','#071d31'));g.globalAlpha=1
-  }
-  function project(a,y,k=R){
-   const z=k*cos(a),D=1-inv*(y*sn-z*cs);
-   const perspective=1/max(.05,D);
-   return [k*sin(a)*perspective,(y*cs+z*sn)*perspective,perspective]
-  }
-  const arc=Math.acos(-min(1,R*sn/max(1,f*cs)));
-  const far=635+sn*990,front=656-(sn**.72)*458;
-  // Longitudinal fibres appear as rays converging towards the light.
-  for(let j=-38;j<=38;j++){
-   const a=j*PI/38;
-   if(Math.abs(a)>arc)continue;
-   const [u,v]=project(a,-far),[x,y]=project(a,front);
-   const p=new Path2D();p.moveTo(x,y);p.lineTo(u,v);
-   stroke(g,p,j%2?'#16373852':'#c3ee9430',.7+j%3*.15)
-  }
-  // The secondary wall winds into the distance. Shading follows radius.
-  const gap=148;
-  const first=Math.floor((cy-far)/gap)-1,last=Math.ceil((cy+front)/gap);
-  const lit=line(g,-R,0,R,0,'#92613b','#e2b364','#fff1a7','#b57037','#edc678');
-  for(let j=first;j<=last;j++){
-   const start=j*gap-cy;
-   const alpha=(1-S(-far*.8,-far,start))*(1-S(front*.72,front,start));
-   if(alpha<=.005)continue;
-   g.globalAlpha=alpha;
-   const ring=(r,w,paint)=>{
-    const p=new Path2D(),n=pitch?44:23;
-    // Curved edges of each ridge have independent projected thicknesses.
-    for(let i=0;i<=n;i++){
-     const a=arc*(2*i/n-1),[x,y]=project(a,start+gap*a/tau-w,r);
-     p.lineTo(x,y)
-    }
-    for(let i=n;i>=0;i--){
-     const a=arc*(2*i/n-1),[x,y]=project(a,start+gap*a/tau+w,R);
-     p.lineTo(x,y)
-    }
-    p.closePath();fill(g,p,paint)
-   };
-   ring(R-12,13,'#0c202a9c');ring(R-10,10,'#92572b');ring(R-7,7,lit);ring(R-3,1.8,'#fff8c4cc');
-   for(let k=-13;k<=13;k++){
-    const a=PI*k/13;
-    if(Math.abs(a)>arc)continue;
-    const [x,y,r]=project(a,start+gap*(.54+a/tau));
-    if(r<.155||r>2||Math.abs(x)>R+20||Math.abs(y)>(pitch?82:413))continue;
-    const w=2+5*(cs*max(.1,cos(a))+sn),h=10;
-    oval(g,x,y,w*r,h*r,'#cbce88ad',-a*sn);
-    oval(g,x,y,(w-1.6)*r,(h-2)*r,'#174049cb',-a*sn);
-    oval(g,x,y-2*r,w*r*.48,4.7*r,'#9bdbb64d',-a*sn)
+  const sn=sin(pitch),cs=cos(pitch),inv=sn/96;
+  if(!pitch)longitudinal(g,cy);
+  else{
+   const plane=sprite('projection',486,324,()=>{});
+   const c=plane.getContext('2d');
+   if(!projection||lastY!==cy||lastPitch!==pitch){
+    if(!projection)projection=c.createImageData(486,324);
+    cast(c,projection,cy,sn,cs,90);
+    lastY=cy;lastPitch=pitch
    }
-  }
-  g.globalAlpha=1;
-  if(pitch>.12){
-   g.globalAlpha=S(.12,.95,pitch);
-   slab(g,-R,-320,R*2,640,spot(g,0,vanishing,92,'#a6efec','#43c5ddb9','#41cede33','#4ebbe500'));g.globalAlpha=1
+   g.drawImage(plane,-R,-90,2*R,180)
   }
   const r=rng(784);
-  for(let i=0;i<200;i++){
+  for(let i=0;i<320;i++){
    const a=tau*r()+.04*sin(time+i),radius=R*(.15+.81*r());
    const y=((r()*5100-time*(13+25*r())-cy+10200)%5100)-4410;
-   const radiusFactor=1+1.6*r();
-   if(y>front||y<-far)continue;
-   const [u,v,k]=project(a,y,radius);
-   if(k>2.2||Math.abs(u)>R||Math.abs(v)>540)continue;
-   const size=k*radiusFactor;
-   oval(g,u,v,size,size,'#c7ffffaa')
+   const factor=1+1.6*r(),z=radius*cos(a),D=1-inv*(y*sn-z*cs);
+   if(y>630||y<-1450||D<.44)continue;
+   const u=radius*sin(a)/D,v=(y*cs+z*sn)/D;
+   if(Math.abs(u)>R||Math.abs(v)>540)continue;
+   const size=factor/D;
+   oval(g,u,v,size,size,'#dcfff693')
   }
-  slab(g,-R,-625,2*R,1250,line(g,-R,0,R,0,'#11231faa','#1786a52e','#5cc6d621','#0f3d5775'));
   g.restore()
  }
  function beadWater(g,x,y,s,a){
   const water=sprite('water',156,156,g=>{
    g.translate(78,78);g.scale(19,19);
    const c=1.3*sin(.91),h=1.3*cos(.91);
-   oval(g,0,.1,4,4,spot(g,0,0,4,'#57fbffcd','#53dcff79','#00cfff00'));
+   oval(g,0,.1,4,4,spot(g,0,0,4,'#b0f5e866','#8af1ff39','#00cfff00'));
    bead(g,-c,h,.64,'#fffef7','#91c6db');
-   bead(g,0,0,1.09,'#85fff7','#008ba7');
+   bead(g,0,0,1.09,'#98e6f4','#346a87');
    bead(g,c,h,.64,'#f9ffff','#a3ccdd')
   });
   g.save();g.translate(x,y);g.rotate(a);g.drawImage(water,-4*s,-4*s,8*s,8*s);g.restore()
@@ -396,11 +424,13 @@ const wheatXylem=(()=>{
   const u=W*.5-lead*(1-swing)*cos(t*2.7),v=H*.49+lead*swing*(1-sin(pitch));
   const view=max(W,H)/s*.59+9;
   g.save();
-  g.translate(u-x*s,v-y*s);
+  g.translate(u,v);
+  g.rotate(-.128*cos(t*4.65)*S(2.42,2.1,t)+.139*S(3.38,3.8,t));
+  g.translate(-x*s,-y*s);
   g.scale(s,s);
   if(!pitch){
    const leafTone=y<leaf+732;
-   slab(g,x-W/s,y-H/s,2*W/s,2*H/s,leafTone?'#173f3b':'#304c46');
+   slab(g,x-W/s,y-H/s,2*W/s,2*H/s,leafTone?'#314b13':'#57653a');
    if(x-view<1200)g.drawImage(bed(),-900,-740);
    if(x+view>1160){
     tissue(g,y,x,view);
@@ -414,6 +444,37 @@ const wheatXylem=(()=>{
   if(x+view>X-R&&x-view<X+R)lumen(g,y,pitch,time);
   g.restore();
   g.save();
+  // The microscope's focal plane passes through the tracked molecule.
+  // Scatter only the periphery, keeping the centre optically sharp.
+  const transform=g.getTransform();
+  if(!transform.b&&!transform.c){
+   const bokeh=sprite('defocus',220,220,()=>{});
+   const c=bokeh.getContext('2d');
+   const w=Math.min(220,Math.ceil(W/5)),h=Math.min(220,Math.ceil(H/5));
+   c.save();
+   c.clearRect(0,0,220,220);
+   c.drawImage(g.canvas,transform.e,transform.f,transform.a*W,transform.d*H,0,0,w,h);
+   c.scale(w/W,h/H);
+   c.globalCompositeOperation='destination-in';
+   slab(c,0,0,W,H,spot(c,u,v,Math.hypot(W,H)*.52,'#0000','#0000','#0002','#000a','#000f'));
+   c.restore();
+   g.drawImage(bokeh,0,0,w,h,0,0,W,H)
+  }
+  const radius=Math.hypot(W,H)*.56;
+  slab(g,0,0,W,H,spot(g,u,v,radius,'#09130b00','#0c170a03','#090f0328','#040a0598'));
+  const warmth=1-.86*sin(pitch);
+  g.globalAlpha=warmth;
+  g.globalCompositeOperation='screen';
+  slab(g,0,0,W,H,spot(g,W*(.02+.11*sin(t*4)),0,radius,'#ffc34798','#f5cd543b','#ffd8950c','#eeb05100'));
+  const flecks=rng(43);
+  for(let i=0;i<38;i++){
+   const x=(W*flecks()**1.8-55*sin(t*4)+13*sin(time*.27+i));
+   const y=H*flecks()**1.6+37*cos(t*3+i)-4*cos(time*.7+i);
+   const r=.021*min(W,H)*(.3+flecks());
+   g.globalAlpha=warmth*(.08+.18*flecks())*S(.7,0,x/W+y/H);
+   oval(g,x,y,r,r,spot(g,x,y,r,'#ffec6e','#fff98c99','#fffd9a00'))
+  }
+  g.globalCompositeOperation='source-over';
   // Tiny neighbouring molecules in focus near the selected track. Their
   // random motion is superimposed on the net flow through the tissue.
   const a=min(W,H),q=rng(150);
@@ -426,7 +487,7 @@ const wheatXylem=(()=>{
    const [px,py]=pose(max(0,min(4,t+p/(s*1100))));
    const dx=mix((px-x)*s,0,swing)+drift+(q()-.5)*a*(spread+swing*.54);
    const dy=mix((py-y)*s,p,swing)+drift+(q()-.5)*a*spread;
-   g.globalAlpha=.13+.34*z;
+   g.globalAlpha=.1+.16*z;
    beadWater(g,u+dx,v+dy,(.003+z*.0047)*a,time*.54+i)
   }
   g.globalAlpha=1;

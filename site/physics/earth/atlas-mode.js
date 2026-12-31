@@ -133,6 +133,28 @@ journey=(()=>{
   layer.inert=false;
   if(next==='bio')scope.show()
  }
+ // The surface renderer looks through the pore into the actual first
+ // field of the microscope. There is no separate drawing of this cell.
+ function wheatField(enter){
+  if(mode||opening||!prepare('syria'))return;
+  if(enter){
+   fromTrail=false;
+   activate('bio');
+   scope.followWheat(!paused);
+   return
+  }
+  // Hold a single frame on the far side of the slit. Reading WebGL
+  // back for every pixel of travel would stall the camera on a phone.
+  if(!prefetch.image||prefetch.width!==W||prefetch.height!==H){
+   layer.inert=true;layer.hidden=false;
+   scope.transition(0,null);
+   const lens=layer.shadowRoot.querySelector('#living');
+   const field=surface(lens.width,lens.height);
+   field.drawImage(lens,0,0);
+   Object.assign(prefetch,{width:W,height:H,image:field.canvas})
+  }
+  return prefetch.image
+ }
  // The observation chapter borrows the live map, including the software
  // fallback. Copy in the same frame before WebGL releases its draw buffer.
  function drawEarth(destination,camera,marks){
@@ -301,7 +323,7 @@ journey=(()=>{
  if(standalone)window.addEventListener('hashchange',()=>navigate(filePath()).catch(fail));
  const first=standalone?filePath():new URLSearchParams(location.search).get('path');
  if(first)navigate(first).catch(fail);
- return {enter,update,prepare,visit,search,retry(){prefetch=null;repaint=true},
+ return {enter,update,prepare,visit,search,wheatField,retry(){prefetch=null;repaint=true},
    fieldHeight:id=>prefetch?.ready&&prefetch.cell===id?scope.fieldHeight(id,W/H):0,
    get microscope(){return mode==='bio'?scope:undefined},
    get active(){return !!mode},get opening(){return opening},get modal(){return modal()},get failed(){return prefetch?.failed},

@@ -13,6 +13,7 @@ import {joins} from './polymer-ends.js';
 import {reactionSpace} from './reaction-space.js';
 import {integrated,membraneSystem} from './membrane-system.js';
 import {exocytosis} from './exocytosis.js';
+import {wheatProducts} from './wheat-products.js';
 
 const abbreviated=new Set(['hydrolysis','transport','atp','amino','translation','secretion','respiration','light','sugars']);
 const omit=new Set(['proton','electron','water','atp','adp','amp','phosphate','ppi','nad','nadh','gtp','gdp','nadp','nadph']);
@@ -59,8 +60,14 @@ export function createView(ui,anchor){
  const choices=mechanism?['Процесс','Реакция','Схема']:['Реакция','Схема'];
  if(ui.state.trace!=null)memory.view='Реакция';
  let current=ui.state.step,step=path.steps[current],model,body,slider,readout,status;
+ const wheat=cell==='syria'&&['light','calvin'].includes(path.key);
+ const light=path.key==='light';
+ const guide=wheat&&ui.wheat?.();
+ if(guide&&light&&ui.state.trace==null)memory.view='Процесс';
+ let product='',leaving=false;
  const start=()=>secretory?({motor:.48,fusion:.50,calcium:.218})[step.key]:.11;
  let t=memory.positions[current]??start();
+ if(guide?.auto)t=0;
  if(mechanism&&anchor?.complex===step.key&&!anchor.returning){
   memory.view='Процесс';
   t=memory.positions[current]=(anchor.elapsed/7)%1
@@ -73,7 +80,7 @@ export function createView(ui,anchor){
   ui.memory[path.key].positions[current]=t;
   const origin=ui.state.part;
   const here=region(step,cell,origin)[1];
-  current=i;step=path.steps[i];t=memory.positions[i]??start();
+  current=i;step=path.steps[i];t=guide?.auto?0:memory.positions[i]??start();
   // Follow the step between compartments. Keep an explicit anchor
   // (e.g. the ribosome on the ER) across substeps at the same site.
   const follow=origin===here&&here!==region(step,cell,origin)[1];
@@ -97,11 +104,21 @@ export function createView(ui,anchor){
   if(reset)s.reset();
   body=new T.Group();s.group.add(body);
   const process=secretory?exocytosis:membraneSystem;
-  model=en()?process(ui,body,path,step,choose):reactionSpace(ui,body,step,selectTrace);
+  model=product?wheatProducts(ui,body,product):en()?process(ui,body,path,step,choose):reactionSpace(ui,body,step,selectTrace);
   model.paint(t);
   s.redraw()
  }
  mount();
+ function destination(choice){
+  if(guide)guide.auto=false;
+  product=choice;t=choice?0:.85;
+  if(choice)memory.view='Реакция';
+  mount(true);ui.refresh();ui.setRunning(!!choice);
+  ui.panel.parentElement.scrollTop=0
+ }
+ function carbon(){
+  return ui.visit({cell,part:'chloroplast',path:'calvin',step:0,trace:27})
+ }
  function selectReaction(i){memory.view=mechanism?'Процесс':'Реакция';choose(i)}
  function switchPath({p,index}){
   const dest=routeToPath(cell,p.key,index);
@@ -155,6 +172,15 @@ export function createView(ui,anchor){
  }
  function learn(){
   const {panel}=ui,grade=level(),count=path.steps.length;
+  if(product){
+   const starch=product==='starch';
+   panel.append(sub('Судьба углерода'),head(starch?'Синтез крахмала':'Экспорт углерода'),
+    text(starch?'В строме из триозофосфатов образуются гексозофосфаты. АДФ-глюкоза отдаёт остаток глюкозы растущей цепи крахмала.':
+     'Триозофосфат покидает строму в обмен на неорганический фосфат. В цитозоле его углерод может войти в состав сахарозы.'),
+    btn(starch?'Экспорт углерода':'Синтез крахмала',()=>destination(starch?'export':'starch'),'lesson-cta'),
+    btn('← Цикл Кальвина',()=>destination(''),'lesson-link'));
+   return
+  }
   const [place]=region(step,cell,ui.state.part);
   panel.append(sub(path.group),head(path.title));
   if(count>1){
@@ -164,6 +190,16 @@ export function createView(ui,anchor){
    previous.disabled=current===0;next.disabled=current===count-1;
    const menu=select(path.steps.map((r,i)=>[i,(i+1)+' из '+count+(i===current?'':'  ·  '+r.title)]),current,j=>choose(+j),'Выберите реакцию');
    nav.append(previous,menu,next);panel.append(nav)
+  }
+  if(wheat&&current===count-1){
+   if(light)panel.append(btn('АТФ и НАДФН → цикл Кальвина',carbon,'lesson-cta'));
+   else panel.append(sub('Судьба углерода'),row(
+    btn('Синтез крахмала',()=>destination('starch'),'lesson-cta'),
+    btn('Экспорт углерода',()=>destination('export'),'lesson-cta')),
+    hint('На три CO₂ расходуются девять АТФ и шесть НАДФН. Один из шести триозофосфатов можно вывести из цикла.'))
+  }
+  if(wheat&&light&&current===0&&en()){
+   panel.append(btn('Проследить кислород воды → O₂',()=>selectTrace(0),'lesson-link'))
   }
   if(grade===0)panel.append(text(path.intro));
   if(secretory&&en()){
@@ -221,6 +257,7 @@ export function createView(ui,anchor){
   return f<0?'Наружу':'Внутрь'
  }
  function statusText(){
+  if(product)return model.status(t);
   const f=activity(path);
   if(!f)return passive()?'Равновесие':'Поток остановлен';
   if(en()&&model.status)return model.status(t);
@@ -253,7 +290,7 @@ export function createView(ui,anchor){
   const {foot,tools}=ui;
   const bar=switcher(choices,choices.indexOf(memory.view),index=>display(choices[index]),'view-mode');
   status=btn('',ui.openExperiment,'path-rate','Изменить условия в лаборатории');
-  tools.append(status,bar);
+  if(!product)tools.append(status,bar);
   ui.root.classList.toggle('path-graph',diagram());
   slider=undefined;
   if(diagram()){
@@ -261,13 +298,13 @@ export function createView(ui,anchor){
    status.hidden=true;return
   }
   model.annotate();
-  const scrub=range(en()?'Ход процесса':'Реакция',0,1000,t*1000,1,value=>{
-   ui.setRunning(false);t=value/1000;memory.positions[current]=t;
+  const scrub=range(en()||product?'Ход процесса':'Реакция',0,1000,t*1000,1,value=>{
+   ui.setRunning(false);t=value/1000;if(!product)memory.positions[current]=t;
    model.paint(t);s.redraw();update()
   });
   slider=scrub.querySelector('input');readout=scrub.querySelector('output');
   slider.addEventListener('pointerdown',()=>ui.setRunning(false));
-  const note=en()?model.legend:step.detail?'Сумма этапов · Показаны начальный и конечный составы':['exchange','pump'].includes(step.key)?'Один переносчик · Сверху внеклеточная среда · Движение условно':model.paired?'Сопоставление атомов · Траектории условны':'Сводная схема · Показаны начальный и конечный составы';
+  const note=en()||product?model.legend:step.detail?'Сумма этапов · Показаны начальный и конечный составы':['exchange','pump'].includes(step.key)?'Один переносчик · Сверху внеклеточная среда · Движение условно':model.paired?'Сопоставление атомов · Траектории условны':'Сводная схема · Показаны начальный и конечный составы';
   foot.append(scrub,el('span','scrub-note',note));
   update()
  }
@@ -287,17 +324,29 @@ export function createView(ui,anchor){
   instrument:{choose,display},get title(){return path.title},scale:false,get limit(){return diagram()?1:4.8},
   build,conditions(){update();model.paint(t);s.redraw()},
   animate(dt,running){
-   if(diagram()||!running||!speed())return false;
+   if(leaving||diagram()||!running||(!product&&!speed()))return false;
+   if(product){
+    t=Math.min(1,t+dt/8);model.paint(t);update();
+    if(t===1)ui.setRunning(false);
+    return true
+   }
+   if(guide?.auto&&t+dt*speed()/(en()?7:9)>=1){
+    if(current+1<path.steps.length)choose(current+1);
+    else if(light){leaving=true;carbon().finally(()=>{leaving=false})}
+    else{guide.auto=false;ui.setRunning(false);ui.panel.parentElement.scrollTop=0}
+    return true
+   }
    const direction=!en()&&passive()&&activity(path)<0?-1:1;
    t=(1+t+direction*dt*speed()/(en()?7:9))%1;
    memory.positions[current]=t;model.paint(t);update();
    return true
   },
   label(){if(!diagram())model.label()},
-  moleculeAnchor(key,at){if(!diagram()&&!en())return model.anchor(key,at)},
-  closeUp(x,y){if(!diagram()&&!en())return model.closeUp(x,y)},
+  moleculeAnchor(key,at){if(!diagram()&&!en())return model.anchor?.(key,at)},
+  closeUp(x,y){if(!diagram()&&!en())return model.closeUp?.(x,y)},
   pick(x,y){if(!diagram())return model.pick(x,y)},
   advance(x,y){
+   if(product){if(x!=null)model.pick(x,y);return}
    if(diagram()){display(choices[0]);return}
    if(en()){
     const index=model.target?.(x,y);
@@ -309,11 +358,12 @@ export function createView(ui,anchor){
    if(near||focus())ui.openMolecule(near||focus())
   },
   out(){
+   if(product){destination('');return true}
    if(diagram()||mechanism&&!en()){display(choices[0]);return true}
    return false
   },
-  reset(){t=start();memory.positions[current]=t;display(choices[0])},
-  destroy(){ui.root.classList.remove('path-graph');memory.positions[current]=t}
+  reset(){if(product)return destination(product);t=start();memory.positions[current]=t;display(choices[0])},
+  destroy(){ui.root.classList.remove('path-graph');if(!product)memory.positions[current]=t}
  };
  return view
 }

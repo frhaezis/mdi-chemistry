@@ -2,6 +2,7 @@ import {isMesophyll} from '../../shared/cells/cell-paths.js';
 import {lensRect} from './scope-window.js';
 import * as T from '../../engine/three.module.min.js';
 import {membraneWorld,period,channels,profileFor,overhead} from './bilayer.js';
+import {permeation} from './wheat-permeation.js';
 import {wallPatch} from './wall-patch.js';
 import {envelopes} from '../../shared/cells/envelopes.js';
 import {loadSurfaces} from '../../shared/cells/cell-detail.js';
@@ -54,6 +55,9 @@ export function surfaceFlight(renderer,world,lens,ruler,id){
   let active=false,membrane,span=1,angle=0,spin=0,bearing=0,lean=0;
   let shellDistance=0,top,transit;
   const profile=profileFor(id),wall=envelopes[id],plate=wall?null:preparePlate(profile);
+  const voyage=id==='syria'?document.querySelector('main')?.dataset:null;
+  const following=()=>voyage?.voyage==='water'||voyage?.voyage==='co2';
+  let pore;
   function mount(){
     let cache=patches.get(renderer);
     if(!cache){
@@ -63,6 +67,7 @@ export function surfaceFlight(renderer,world,lens,ruler,id){
       patches.set(renderer,cache)
     }
     ({membrane,top,transit}=cache);
+    if(cache.tracer)cache.tracer.marker.visible=false;
     if(cache.profile!==profile){
       membrane.setHost(profile);
       cache.patch?.dispose();
@@ -143,7 +148,9 @@ export function surfaceFlight(renderer,world,lens,ruler,id){
     // Keep an identifiable channel at the picked point. Its neighbourhood
     // is determined by the position on the shell, never by the animation time.
     const sector=Math.floor(pivot.x*7+pivot.y*13+pivot.z*17);
-    origin.fromArray(channels[T.MathUtils.euclideanModulo(sector,channels.length)]);
+    // On the wheat sheet, channel 1 has a blue four-domain profile.
+    pore=following()?1:T.MathUtils.euclideanModulo(sector,channels.length);
+    origin.fromArray(channels[pore]);
     uniforms.site.value.copy(pivot).addScaledVector(uniforms.tangent.value,-.001*origin.x)
       .addScaledVector(uniforms.bitangent.value,-.001*origin.y);
     offset.copy(center).sub(project(pivot,zoom,fit));
@@ -329,7 +336,8 @@ export function surfaceFlight(renderer,world,lens,ruler,id){
     angle=mix(clamp(baseAngle+lean,-1.3,3.05),Math.PI*.5,descent);
     if(blend>0){
       const x=wrap(origin.x+travel.x,period.x),y=wrap(origin.y+travel.y,period.y);
-      membrane.centerOn(x,y);
+      const cache=patches.get(renderer),trace=following()&&z>=5.68&&z<7.68;
+      membrane.centerOn(x,y,trace?pore:-1);
       patchFocus.value.set(x,y);
       const channel=2.1-.33*face-1.6*sideView-2.17*inner-descent*12;
       const focus=wall?mix(mix(wall.surface*.72,wall.focus,section),channel,through):channel;
@@ -347,6 +355,16 @@ export function surfaceFlight(renderer,world,lens,ruler,id){
       camera.position.set(x+s*r,y-c*r,focus+distance*Math.cos(angle));
       camera.up.set(-s*Math.cos(angle),c*Math.cos(angle),Math.sin(angle));
       camera.lookAt(x,y,focus);
+      if(trace){
+        cache.tracer??=permeation(membrane.scene);
+        const height=cache.tracer.show(voyage.voyage,voyage.voyagePhase,origin,camera,bearing,span);
+        // Follow the crossing without copying the molecule's thermal jitter.
+        // Leave the native section, clipping plane and pore anchored together.
+        const k=smooth(z,5.75,6.42)*(1-smooth(z,7.44,7.68))*lensRect.height/span;
+        const dx=voyage.voyage==='co2'?4.3:0;
+        const dy=voyage.voyagePhase==null?0:.46*(focus-height);
+        camera.setViewOffset(lensRect.width,lensRect.height,k*dx,k*dy,lensRect.width,lensRect.height)
+      }else if(cache.tracer)cache.tracer.marker.visible=false;
       membrane.cull(camera,world.inside.userData.detail,renderer.domElement.height);
       if(wall)patches.get(renderer).patch.cull(camera,world.inside.userData.detail);
       lens.draw(1,membrane.scene,camera,distance,5);

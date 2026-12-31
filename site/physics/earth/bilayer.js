@@ -538,9 +538,9 @@ export function membraneWorld(tile=false){
     });
     border.visible=true;
   }
-  return {scene,strands,current,setHost,cull,centerOn(x,y){
+  return {scene,strands,current,setHost,cull,centerOn(x,y,trackedPore=-1){
     border.visible=false;
-    for(const ions of streams)ions.visible=true;
+    streams.forEach((ions,index)=>{ions.visible=index!==trackedPore});
     for(const {item,base,c} of chunks){
       item.position.x=base.x+period.x*Math.round((x-c.x)/period.x);
       item.position.y=base.y+period.y*Math.round((y-c.y)/period.y);

@@ -156,61 +156,15 @@
 #directory .dir-place button:is(:hover,:focus-visible){background-color:#a6c8f11f}
 #directory .dir-place button:focus-visible{outline-offset:-3px}
 
-/* Follow one molecule without leaving the Earth canvas. */
-#wheat-entry,#wheat-gate,#wheat-branch,#voyage-transport,#voyage-nav{display:flex;align-items:center;justify-content:center;gap:8px}
-#wheat-entry{margin-top:7px}
-#wheat-entry button,#wheat-gate button,#wheat-branch button,#voyage-nav,#voyage-detail{
- border-radius:28px;min-height:42px;padding:8px 17px;border:1px solid #e3f7fa57;
- background:#081927c7;backdrop-filter:blur(16px);font-size:14px;letter-spacing:.01em;line-height:1.24;gap:9px
-}
-#wheat-entry b{font-size:16px;font-weight:600;color:#ffdf9f}
-#wheat-water b{color:#8ce4fc}
-#wheat-entry button:hover,#wheat-gate button[aria-pressed=true],#wheat-branch button:hover,#voyage-detail:hover{color:#172938;background:#ffdfad;text-shadow:none}
-#wheat-entry button:hover b{color:inherit}
-main[data-voyage] :is(#position,.zoom,.center,#locations,#pause){display:none}
-#voyage{--accent:#ffdc9e;position:absolute;inset:0;text-align:center;pointer-events:none}
-main[data-voyage=water] #voyage{--accent:#8ceaff}
-#voyage-nav{position:absolute;top:var(--gap);left:50%;transform:translateX(-50%);white-space:nowrap;pointer-events:auto}
-#voyage-tag{color:var(--accent);border-right:1px solid #fff4;padding-right:13px;font-weight:600;font-size:16px}
-#voyage-stages{max-width:37vw;color:inherit;cursor:pointer;background:transparent;border:0;font:inherit;outline-offset:4px;text-overflow:ellipsis}
-#voyage-stages option{background:#0b1c2b;color:#eff8ff}
-#voyage-detail{position:absolute;right:var(--edge);bottom:var(--gap);min-height:42px;color:var(--accent)}
-#voyage-detail:after{content:"↗";font-size:16px}
-#voyage-bottom{position:absolute;bottom:var(--gap);left:50%;transform:translateX(-50%);width:min(720px,88vw);display:grid;justify-items:center;gap:8px}
-#voyage-caption{font:400 clamp(29px,min(4vw,6.1vh),66px)/1.07 Georgia,'Noto Serif',serif;letter-spacing:-.03em;margin:0;text-shadow:0 1px 15px #000b;text-wrap:balance}
-#voyage-text{margin:0 auto;max-width:58ch;line-height:1.33;color:#edf6fb;font-size:clamp(14px,1.22vw,20px);text-wrap:balance;text-shadow:0 1px 4px #041422,0 1px 14px #000}
-#voyage-transport{width:min(99%,38vw,505px);gap:3px}
-#voyage-transport button{width:39px;height:40px;flex-shrink:0}
-#voyage-play svg{stroke-width:2}
-#voyage-play:not([data-action=pause]) .vstop,#voyage-play:not([data-action=play]) .vplay,#voyage-play:not([data-action=again]) .vagain{display:none}
-#voyage-range{cursor:pointer;appearance:none;flex:1;min-width:40px;height:37px;pointer-events:auto;margin:0 6px;background:linear-gradient(90deg,var(--accent) var(--pos),#f6fbff4a var(--pos)) center / 100% 3px no-repeat}
-#voyage-range::-webkit-slider-thumb{appearance:none;width:14px;height:14px;border:2px solid #fff;background:var(--accent);border-radius:100%}
-#voyage-range::-moz-range-thumb{background:var(--accent);border:1px solid white;border-radius:100%}
-@media(max-width:850px){
- main[data-voyage] .logo{font-size:0}
- #voyage-nav{left:calc(var(--edge) + 52px);transform:none;padding:6px 11px}
- #voyage-detail{font-size:12px;padding:5px 12px}
- #voyage-transport{width:min(96%,410px)}
- #voyage-bottom{bottom:calc(var(--gap) + 47px);gap:6px}
-}
-@media(max-width:570px){
- main[data-voyage] #find{display:none}
- #voyage-stages{max-width:calc(100vw - 254px)}
- #voyage-nav{min-height:34px;font-size:12px;gap:6px;left:calc(var(--edge) + 36px)}
- #voyage-tag{font-size:13px;padding-right:6px}
- #voyage-caption{font-size:clamp(24px,6.5vw,32px)}
- #voyage-text{font-size:13px}
- #wheat-entry button,#wheat-gate button,#wheat-branch button{padding:7px 10px;font-size:13px;gap:6px}
- #wheat-entry b{font-size:14px}
-}
-@media(max-height:500px){
- #voyage-bottom{bottom:3px;gap:2px}
- #voyage-caption{font-size:22px}
- #voyage-text{font-size:12px;max-width:70vw}
- #voyage-transport{width:36vw}
- #wheat-gate,#wheat-branch{position:absolute;bottom:100%;margin-bottom:5px}
- #wheat-gate button,#wheat-branch button{font-size:12px;min-height:32px;padding:4px 11px}
- #voyage-detail{font-size:0;gap:0;min-height:34px}
- #voyage-detail:after{font-size:17px}
- main[data-voyage] footer{bottom:1px}
+#wheat-entry,.travel{display:flex;align-items:center;justify-content:center;gap:14px}
+#wheat-entry:not([hidden])+.travel{display:none}
+#wheat-entry .tip,#wheat-gate{height:44px;font-size:14px;letter-spacing:.01em;font-weight:450}
+#wheat-entry .tip{gap:4px}
+#wheat-entry .tip svg{width:17px}
+#wheat-gate{gap:8px}
+#wheat-gate:before{content:'';height:16px;border-left:1px solid #fff5}
+main[data-voyage] #go{min-width:0}
+@media(max-width:700px){
+ #wheat-entry .tip,#wheat-gate{font-size:12px}
+ #wheat-entry,.travel{gap:9px}
 }

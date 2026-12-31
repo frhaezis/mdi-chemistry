@@ -51,6 +51,84 @@ export function createMicroscope(host,links){
  let state={cell:animal},visible=false,ready=false,serial=0,loading=false;
  let running=!reduced,stamp=0,dirty=true,frame=0,fence=null,blockedUntil=0;
  let studio,studioID,studioHost,study,lab,tags=false,tour,siteOrigin,position=null,environment=normalized(),processRate=1;
+ // A guided flight drives the ordinary depth rail, organelle lens and
+ // reaction picker. A manual gesture leaves those tools in the user's hands.
+ const specimen=document.querySelector('main');
+ const follow=$('#wheat-follow');
+ let guide=null;
+ function followWheat(autoplay){
+  guide={water:specimen.dataset.voyage==='water',elapsed:0,auto:autoplay};
+  running=autoplay;play();navigation()
+ }
+ function releaseGuide(){
+  guide=null;follow.hidden=true;
+  if(specimen)delete specimen.dataset.voyagePhase
+ }
+ function followLabel(){
+  if(!guide||state.cell!=='syria'||scene.partner||tour||view||studying(state))return '';
+  if(state.part==='chloroplast')return guide.water?'К фотосистеме II':'К Рубиско';
+  if(individual(state))return '';
+  if(depth<-.4)return 'К одной клетке';
+  if(depth<6.16)return 'К клеточной стенке';
+  if(depth<7.38)return guide.water?'Через аквапорин':'Через мембрану';
+  return 'К хлоропласту'
+ }
+ function syncFollow(){
+  const label=followLabel();
+  follow.hidden=!label;
+  if(!label)return;
+  const target=(guide.water?'H₂O':'CO₂')+' · '+label;
+  if(follow.textContent!==target)follow.textContent=target;
+  $('#closer').hidden=true
+ }
+ function wheatReaction(light){
+  guide.elapsed=0;
+  position={optical:true,field:studio.field};
+  return links.visit({cell:'syria',part:'chloroplast',path:light?'light':'calvin',step:0,...(light?{}:{trace:27})})
+ }
+ function enterChloroplast(){
+  guide.elapsed=0;
+  const chloroplast=scene.labels.list.filter(p=>p.part==='chloroplast').sort((a,b)=>b.radius-a.radius)[0];
+  openPart('chloroplast',chloroplast,true)
+ }
+ follow.onclick=()=>{
+  if(loading||!followLabel())return;
+  guide.elapsed=0;
+  if(state.part==='chloroplast')return wheatReaction(guide.water);
+  if(depth>=7.38)return enterChloroplast();
+  const dest=depth<-.4?0:depth<6.16?sectionDepth:entry+.31;
+  if(guide.auto&&depth>=6.16)guide.elapsed=8;
+  if(reduced){magnify(dest-depth);syncFollow()}
+  else shift(dest-depth)
+ };
+ function guideFrame(dt){
+  if(!guide?.auto||!running||loading||!visible||scene.partner||tour||lab?.open||!mix.hidden||view||scroll.pending||state.cell!=='syria')return;
+  if(studying(state))return;
+  if(state.part==='chloroplast'){
+   guide.elapsed+=dt;
+   if(guide.water&&guide.elapsed>1.3&&studio.field>125)studio.zoom(Math.min(Math.log(studio.field/125),dt*.68));
+   if(guide.elapsed>(guide.water?9:4.7))wheatReaction(guide.water);
+   return
+  }
+  if(individual(state))return;
+  if(depth<sectionDepth-.001){
+   magnify(Math.min(dt*.94,sectionDepth-depth));return
+  }
+  guide.elapsed+=dt;
+  const u=Math.min(1,guide.elapsed/8);
+  specimen.dataset.voyagePhase=String(u);
+  const k=T.MathUtils.smoothstep(u,.26,.56)*T.MathUtils.smoothstep(1-u,.08,.23);
+  const aim=sectionDepth+.48*k+T.MathUtils.smoothstep(guide.elapsed,8,11)*(entry+.31-sectionDepth);
+  if(guide.elapsed<=11.1)magnify(aim-depth);
+  if(guide.elapsed>=12.6)enterChloroplast()
+ }
+ function explore(){
+  if(guide){guide.auto=false;guide.elapsed=0;delete specimen.dataset.voyagePhase}
+ }
+ shell.addEventListener('pointerdown',e=>{
+  if(!e.target.closest('#wheat-follow,#play'))explore()
+ },true);
+ shell.addEventListener('wheel',explore,true);
  // A route identifies the specimen. A bookmark also remembers the exact
  // pose of its parent when the user followed it through the lens.
  const parentFrames=new Map();
@@ -130,7 +208,7 @@ export function createMicroscope(host,links){
    }
    if((was<-.4)!==(depth<-.4)||(was>=entry)!==(depth>=entry))navigation()
   }
-  slider();dirty=true
+  slider();if(guide)syncFollow();dirty=true
  }
  function choose(cut,value=0){
   scroll.pending=0;view=cut;center.set(0,0);focused=null;hover.x=hover.y=null;
@@ -375,6 +453,7 @@ export function createMicroscope(host,links){
   $('#film-scale').hidden=true;
   $('#scale-two').hidden=!scene.partner;
   $('#study').hidden=!studying(state);
+  syncFollow();
   if(lab?.open)resize(true)
  }
  function resize(reframe=false){
@@ -424,6 +503,7 @@ export function createMicroscope(host,links){
  }
  const reload=()=>{navigation();setPath();lab?.sync()};
  const access={
+  wheat:()=>state.cell==='syria'?guide:null,
   context,reframe:()=>resize(true),visit:dest=>links.visit(dest),search:links.search,back:up,
   follow(dest,spot){position={...spot,optical:true};links.visit(dest)},
   setState(d,keepPanel){state=d;if(keepPanel)setPath();else reload()},
@@ -483,6 +563,7 @@ export function createMicroscope(host,links){
   anim.onfinish=()=>{snapshot.hidden=true;anim.cancel();snapshot.width=snapshot.height=1}
  }
  async function open(dest,{field=false,silent=false}={}){
+  if(dest.cell!=='syria')releaseGuide();
   const request=++serial;
   if(!cells.has(dest.cell))dest={...dest,cell:animal};
   if(dest.part&&(!Object.hasOwn(parts,dest.part)||!hasPart(hostOf(dest),dest.part)))dest={...dest,part:undefined};
@@ -618,8 +699,9 @@ export function createMicroscope(host,links){
    gl.deleteSync(fence);fence=null
   }
   const dt=stamp?clamp((ms-stamp)/1000,0,.15):0;stamp=ms;
+  if(!force)guideFrame(dt);
   const active=visible&&!force;
-  const dragging=points.size>0||ms<gestureUntil||(mode()==='living'?
+  const dragging=points.size>0||ms<gestureUntil||(guide?.auto&&running&&mode()!=='study')||(mode()==='living'?
    !!scroll.pending||a!==yaw||b!==pitch||range.matches(':active'):$('#section-plane').matches(':active'));
   // A static molecule, a reaction diagram or a stopped experiment should
   // always resolve to the original pixel density, even with playback on.
@@ -658,6 +740,7 @@ export function createMicroscope(host,links){
   if(lab?.open)lab.refresh()
  }
  function sleep(){
+  releaseGuide();
   serial++;loading=false;visible=false;
   cancelAnimationFrame(frame);frame=0;stamp=0;scroll.pending=0;submitted=0;
   scene.suspend();panel(false);lab?.close();points.clear();
@@ -678,7 +761,7 @@ export function createMicroscope(host,links){
   dirty=true;
   host.style.opacity=f;
   if(depth!==-1.85)dive(-1.85);
-  render(performance.now())
+  render(performance.now(),!plate)
  }
  function field(){
   if(scene.partner)pair(null);
@@ -726,7 +809,7 @@ export function createMicroscope(host,links){
   else if(individual(state))studio.reset();
   else defaultPose()
  };
- $('#play').onclick=()=>{running=!running;play()};
+ $('#play').onclick=()=>{running=!running;if(guide)guide.auto=running;play()};
  $('#mix').onclick=()=>panel(mix.hidden);
  $('#hide-mix').onclick=()=>panel(false);
  $('#plus-cell').onclick=()=>shift(.73);
@@ -830,6 +913,6 @@ export function createMicroscope(host,links){
  });
  window.addEventListener('resize',resize);
  resize();
- return {open,show,sleep,transition,field,context,compare,holidayLens,
+ return {open,show,sleep,transition,field,context,compare,holidayLens,followWheat,
   fieldHeight:(id,aspect)=>scene.model?.host.id===id?openingHeight(scene.model,aspect,count.valueAsNumber):0}
 }

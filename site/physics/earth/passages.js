@@ -4,8 +4,7 @@
 // optical section to a group of live cells. The reconstructed plates are
 // sized for the default group at 16:10, not calibrated microscope images.
 const passages={
- // The wheat walk ends at the flag leaf. It does not open
- // the sequoia microscope or substitute another species for wheat.
+ // At the flag leaf wheatVoyage handles both entrances to the wheat specimen.
  syria:{title:'Флаговый лист',terminal:2.86,stages:[]},
  pamir:{cell:'animal',title:'Животная клетка',terminal:1.55,stages:[
   ['pamir',.568,.455,3.98,'Снежный барс'],

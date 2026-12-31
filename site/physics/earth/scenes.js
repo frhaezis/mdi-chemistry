@@ -56,7 +56,7 @@ function pruneScenes(){
    delete images[name]
   }
   if(key==='needle')needle.release();
-  if(key==='syria')wheatXylem.release();
+  if(key==='syria'){wheatXylem.release();wheatLeaf.release()}
   if(key==='forest')for(const name in atlas)delete atlas[name];
   if(key==='forest'||key==='syria')lensBuffers.length=0
   layers.delete(key);journeys.delete(key);sceneFiles.delete(key)
@@ -64,6 +64,9 @@ function pruneScenes(){
 }
 async function prepareScene(key,files){
  const load=id=>{files.add(id);return loadImage(id)};
+ if(key==='near-syria'){
+  await Promise.all(['syria-epidermis','syria-stoma'].map(load));return
+ }
  if(key.startsWith('near-')){
   const stack=passages[key.slice(5)].frames,close=stack.slice(1);
   await Promise.all(close.map(([id])=>load(id)));

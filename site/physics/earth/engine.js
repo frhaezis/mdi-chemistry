@@ -188,7 +188,7 @@ function refresh(){
   level=index;ticks.forEach((v,j)=>v.className=j===level?'here':j<level?'on':'')
  }
  back.disabled=!target&&cam.zoom===0;
- const caption=side!==1&&p>2?'К объекту':side===1&&p>2?'К хвоинке':inSpace()&&target?'Снять выбор':p>1&&shoreRoute()?'К побережью':'К Земле';
+ const caption=wheatTrail.active()&&routeEnd()?'К растению':side!==1&&p>2?'К объекту':side===1&&p>2?'К хвоинке':inSpace()&&target?'Снять выбор':p>1&&shoreRoute()?'К побережью':'К Земле';
  if(back.querySelector('span').textContent!==caption){
    back.querySelector('span').textContent=caption;
    back.setAttribute('aria-label',caption);
@@ -208,8 +208,8 @@ function refresh(){
  }
 }
 function next(){
- if(wheatVoyage.active)return wheatVoyage.pause(!paused);
- if(wheatTrail.active()&&routeEnd())return fly(2);
+ if(wheatVoyage.active)return wheatVoyage.next();
+ if(wheatTrail.active()&&routeEnd())return wheatVoyage.start('co2');
  if(journey&&routeEnd())return journey.enter();
  if(!target)return;
  if(auto||interrupted){toggle(!!auto);return}
@@ -294,7 +294,7 @@ function toggle(v){
  if(v&&inSpace()&&!cam.tween)stopSpin();
  if(!v&&interrupted){const [dest,way]=interrupted;side=way;fly(dest)}
 }
-toggle(paused);$('#pause').onclick=()=>toggle(!paused);
+toggle(paused);$('#pause').onclick=()=>wheatVoyage.active?wheatVoyage.pause(!paused):toggle(!paused);
 const full=$('#full');
 if(!document.fullscreenEnabled)full.hidden=true,full.style.display='none';
 full.onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{full.style.display='none'}};
